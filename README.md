@@ -25,9 +25,10 @@ on Oracle Cloud.
 
 ## Setup
 
-1. Clone and enter the repository:
+1. Clone the repository via SSH (ensure your SSH key is added to your
+   GitHub account — see [GitHub's SSH setup guide](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)):
 ```bash
-   git clone https://github.com/m-abuomar/enterprise-ai-platform.git
+   git clone git@github.com:m-abuomar/enterprise-ai-platform.git
    cd enterprise-ai-platform
 ```
 
