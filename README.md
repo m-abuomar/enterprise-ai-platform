@@ -1,5 +1,7 @@
 # Enterprise AI Platform
 
+## Overview
+
 Capstone project for an AI Transformation Leader learning path — building a
 production-style enterprise AI platform from local RAG pipeline through
 multi-agent orchestration, secured APIs, observability, and CI/CD deployment
@@ -23,10 +25,50 @@ on Oracle Cloud.
 
 ## Setup
 
+1. Clone and enter the repository:
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+   git clone https://github.com/m-abuomar/enterprise-ai-platform.git
+   cd enterprise-ai-platform
 ```
 
+2. Create and activate a virtual environment:
+```bash
+   python3 -m venv .venv
+   source .venv/bin/activate        # macOS/Linux
+   # .venv\Scripts\Activate.ps1     # Windows PowerShell
+```
+
+3. Install dependencies:
+```bash
+   pip install -r requirements.txt
+```
+
+4. Copy the environment template and fill in any required values:
+```bash
+   cp .env.example .env
+```
+
+5. Install pre-commit hooks (enforces linting/formatting on every commit):
+```bash
+   pre-commit install
+```
+
+## Running Tests
+
+Run the full test suite with:
+```bash
+pytest
+```
+
+Tests live under `tests/` and mirror the structure of `src/`.
+
 ## Project Structure
+
+```
+enterprise-ai-platform/
+├── src/            # Application source code
+├── tests/          # Test suite (mirrors src/ structure)
+├── .env.example    # Environment variable template
+├── pyproject.toml  # Ruff + pytest configuration
+└── requirements.txt
+```
