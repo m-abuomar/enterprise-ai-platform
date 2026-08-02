@@ -2,7 +2,15 @@
 
 import numpy as np
 
-from src.ml_pipeline import evaluate_model, load_data, run_pipeline, split_data, train_model
+from src.ml_pipeline import (
+    compare_models,
+    evaluate_model,
+    load_data,
+    run_pipeline,
+    split_data,
+    train_model,
+    train_random_forest,
+)
 
 
 def test_load_data():
@@ -45,3 +53,17 @@ def test_run_pipeline_no_error():
     accuracy, cm = run_pipeline()
     assert isinstance(accuracy, (float, np.floating))
     assert cm.shape == (3, 3)
+
+
+def test_train_random_forest():
+    X, y = load_data()
+    X_train, X_test, y_train, y_test = split_data(X, y)
+    model = train_random_forest(X_train, y_train)
+    assert model is not None
+    assert hasattr(model, "predict")
+
+
+def test_compare_models():
+    tree_acc, forest_acc = compare_models()
+    assert 0.0 <= tree_acc <= 1.0
+    assert 0.0 <= forest_acc <= 1.0
