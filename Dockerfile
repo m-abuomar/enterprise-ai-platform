@@ -1,7 +1,15 @@
-FROM python:3.12-slim
+# ---- Base ----
+FROM python:3.12-slim AS base
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---- Dependencies ----
+FROM base AS deps
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ---- Production image ----
+FROM deps AS production
 COPY . .
-CMD ["sleep", "infinity"]
+CMD ["python", "src/main.py"]
