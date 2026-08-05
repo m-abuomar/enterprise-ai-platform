@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 FROM base AS deps
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+CMD ["sleep", "infinity"]
 
 # ---- Production image ----
 FROM deps AS production
