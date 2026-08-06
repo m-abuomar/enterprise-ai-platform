@@ -33,12 +33,17 @@ evaluating a classifier: there's no single "correct" output to check
 predictions against.
 """
 
+import os
+
 import ollama
+
+OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+_client = ollama.Client(host=OLLAMA_HOST)
 
 
 def get_completion(prompt: str, model: str = "llama3.1") -> str:
     """Send a prompt to a local Ollama model and return the completion text."""
-    response = ollama.chat(
+    response = _client.chat(
         model=model,
         messages=[{"role": "user", "content": prompt}],
     )
@@ -49,7 +54,7 @@ def get_completion_with_temperature(
     prompt: str, temperature: float, model: str = "llama3.1"
 ) -> str:
     """Send a prompt at a specific temperature and return the completion text."""
-    response = ollama.chat(
+    response = _client.chat(
         model=model,
         messages=[{"role": "user", "content": prompt}],
         options={"temperature": temperature},
