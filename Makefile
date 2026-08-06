@@ -1,4 +1,4 @@
-.PHONY: up down shell venv
+.PHONY: up down shell venv check-ollama
 
 up:
 	docker compose up -d --build
@@ -11,3 +11,6 @@ shell:
 
 venv:
 	./scripts/setup-venv.sh
+
+check-ollama:
+	python scripts/check_ollama.py
