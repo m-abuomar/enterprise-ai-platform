@@ -1,4 +1,4 @@
-.PHONY: up down shell venv check-ollama
+.PHONY: up down shell venv check-ollama test
 
 up:
 	docker compose up -d --build
@@ -14,3 +14,6 @@ venv:
 
 check-ollama:
 	docker compose exec app python scripts/check_ollama.py
+
+test:
+	docker compose exec app 
