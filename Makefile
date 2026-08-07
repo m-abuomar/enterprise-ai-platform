@@ -16,4 +16,4 @@ check-ollama:
 	docker compose exec app python scripts/check_ollama.py
 
 test:
-	docker compose exec app 
+	docker compose exec app pytest
