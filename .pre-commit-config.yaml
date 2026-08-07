@@ -5,3 +5,12 @@ repos:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: check-env-sync
+        name: Check .env.example sync with docker-compose.yml
+        entry: python scripts/check_env_sync.py
+        language: system
+        files: ^(docker-compose\.yml|\.env\.example)$
+        pass_filenames: false
