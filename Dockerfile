@@ -1,5 +1,5 @@
 # ---- Base ----
-FROM python:3.12-slim AS base
+FROM python:3.12.13-slim AS base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl git \
     && rm -rf /var/lib/apt/lists/*
