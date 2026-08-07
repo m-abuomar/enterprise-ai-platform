@@ -40,7 +40,8 @@ Two supported paths — pick one:
 3. Open the folder in VS Code and accept the **Reopen in Container** prompt
    (or Command Palette → `Dev Containers: Reopen in Container`).
    Dependencies install automatically.
-4. Common commands: `make up`, `make down`, `make shell`, `make check-ollama`.
+4. Common commands (run from a host terminal, not inside the container):
+   `make up`, `make down`, `make shell`, `make check-ollama`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -56,23 +57,26 @@ Two supported paths — pick one:
 ```bash
    pip install -r requirements.txt
 ```
+4. `make check-ollama` targets the Docker container and won't work on this
+   path. With the venv activated, run the healthcheck directly instead:
+```bash
+   python scripts/check_ollama.py
+```
 
 ### Both paths
 
-4. Copy the environment template and fill in any required values
+5. Copy the environment template and fill in any required values
    (Ollama's host differs by path — see comments in the file):
 ```bash
    cp .env.example .env
 ```
-5. Install pre-commit hooks (enforces linting/formatting on every commit):
+6. Install pre-commit hooks (enforces linting/formatting on every commit):
 ```bash
    pre-commit install
 ```
-6. This project uses [Ollama](https://ollama.com/) for local LLM inference.
-   Ensure it's installed and running, then verify connectivity:
-```bash
-   make check-ollama
-```
+7. This project uses [Ollama](https://ollama.com/) for local LLM inference.
+   Ensure it's installed and running, then verify connectivity using the
+   command for your path (see steps above).
 
 For the reasoning behind supporting two isolation strategies, see
 [`notes/dev-environment.md`](notes/dev-environment.md).
