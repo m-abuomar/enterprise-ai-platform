@@ -25,34 +25,57 @@ on Oracle Cloud.
 
 ## Setup
 
-1. Clone the repository via SSH (ensure your SSH key is added to your
+Two supported paths — pick one:
+
+### Option A: Docker / Dev Containers (recommended)
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+   and the VS Code [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
+2. Clone the repository via SSH (ensure your SSH key is added to your
    GitHub account — see [GitHub's SSH setup guide](https://docs.github.com/en/authentication/connecting-to-github-with-ssh)):
 ```bash
    git clone git@github.com:m-abuomar/enterprise-ai-platform.git
    cd enterprise-ai-platform
 ```
+3. Open the folder in VS Code and accept the **Reopen in Container** prompt
+   (or Command Palette → `Dev Containers: Reopen in Container`).
+   Dependencies install automatically.
+4. Common commands: `make up`, `make down`, `make shell`, `make check-ollama`.
 
-2. Create and activate a virtual environment:
+### Option B: Plain virtual environment (no Docker)
+
+1. Clone the repository (see step 2 above).
+2. Create and activate a virtual environment (requires Python 3.12):
 ```bash
-   python3 -m venv .venv
+   python3.12 -m venv .venv
    source .venv/bin/activate        # macOS/Linux
    # .venv\Scripts\Activate.ps1     # Windows PowerShell
 ```
-
+   Or use the scripted setup: `make venv` (runs `scripts/setup-venv.sh`).
 3. Install dependencies:
 ```bash
    pip install -r requirements.txt
 ```
 
-4. Copy the environment template and fill in any required values:
+### Both paths
+
+4. Copy the environment template and fill in any required values
+   (Ollama's host differs by path — see comments in the file):
 ```bash
    cp .env.example .env
 ```
-
 5. Install pre-commit hooks (enforces linting/formatting on every commit):
 ```bash
    pre-commit install
 ```
+6. This project uses [Ollama](https://ollama.com/) for local LLM inference.
+   Ensure it's installed and running, then verify connectivity:
+```bash
+   make check-ollama
+```
+
+For the reasoning behind supporting two isolation strategies, see
+[`notes/dev-environment.md`](notes/dev-environment.md).
 
 ## Running Tests
 
@@ -69,6 +92,9 @@ Tests live under `tests/` and mirror the structure of `src/`.
 enterprise-ai-platform/
 ├── src/            # Application source code
 ├── tests/          # Test suite (mirrors src/ structure)
+├── scripts/        # setup-venv.sh, check_ollama.py
+├── notes/          # working notes and design decisions
+├── .devcontainer/  # Dev Container configuration
 ├── .env.example    # Environment variable template
 ├── pyproject.toml  # Ruff + pytest configuration
 └── requirements.txt
