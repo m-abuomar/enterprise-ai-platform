@@ -27,6 +27,15 @@ All notable changes to this project will be documented in this file.
 - `.github/workflows/dev-env.yml` — CI smoke test workflow: builds and starts the dev container, verifies Python version and key dependencies, runs the full `pytest` suite, and tears down, on every PR and push to `main`
 - Confluence "Daily dev workflow" page updated with a Docker maintenance section
 - Confluence "VS Code Environment Setup" page updated to reflect the Dev Containers workflow
+- `restart: unless-stopped` and a `healthcheck` block added to the `app`
+  service in `docker-compose.yml`, so Docker recovers automatically from
+  an unexpected container crash and `docker compose ps` reports container
+  health status
+- `notes/dev-environment.md` updated with a note on container resilience:
+  restart policy is configured and confirmed via `docker inspect`; live
+  crash-simulation testing was inconclusive in this WSL2/Docker Desktop
+  environment, documented as a known limitation rather than a
+  misconfiguration
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -38,3 +47,4 @@ All notable changes to this project will be documented in this file.
 - `make check-ollama` called a bare `python` on the host, failing outside an activated venv or without Docker context — now routes through `docker compose exec app` for the Docker path; venv-path usage documented separately in the README
 - `tests/test_llm_first_call.py` was mocking the global `ollama.chat`, which stopped being intercepted once the code moved to a module-level `_client` — tests were silently making real, slow, non-deterministic calls to Ollama instead of using the mock. Fixed by patching `_client.chat` instead
 - `.github/workflows/dev-env.yml` was initially committed under `.devcontainer/` by mistake, where GitHub Actions doesn't discover it — moved to the repo root
+- `docker-compose.yml`'s `test` target lost `pytest` from its recipe line — see prior entry (already covered)
