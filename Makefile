@@ -13,4 +13,4 @@ venv:
 	./scripts/setup-venv.sh
 
 check-ollama:
-	python scripts/check_ollama.py
+	docker compose exec app python scripts/check_ollama.py
