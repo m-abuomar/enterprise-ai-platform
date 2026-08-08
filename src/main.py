@@ -5,3 +5,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+import this_module_does_not_exist
+def broken_syntax(
