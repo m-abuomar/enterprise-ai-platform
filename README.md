@@ -1,5 +1,7 @@
 # Enterprise AI Platform
 
+![CI](https://github.com/m-abuomar/enterprise-ai-platform/actions/workflows/dev-env.yml/badge.svg)
+
 ## Overview
 
 Capstone project for an AI Transformation Leader learning path — building a
