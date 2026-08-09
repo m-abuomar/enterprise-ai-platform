@@ -15,7 +15,7 @@ on Oracle Cloud.
 |---|---|---|
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | 🚧 In progress |
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ⬜ Not started |
-| 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | ⬜ Not started |
+| 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | 🚧 In progress |
 | 4 | Enterprise RAG (hybrid search, RAGAS eval, containerization) | ⬜ Not started |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
@@ -43,7 +43,7 @@ Two supported paths — pick one:
    (or Command Palette → `Dev Containers: Reopen in Container`).
    Dependencies install automatically.
 4. Common commands (run from a host terminal, not inside the container):
-   `make up`, `make down`, `make shell`, `make check-ollama`.
+   `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -59,16 +59,19 @@ Two supported paths — pick one:
 ```bash
    pip install -r requirements.txt
 ```
-4. `make check-ollama` targets the Docker container and won't work on this
-   path. With the venv activated, run the healthcheck directly instead:
+4. `make check-ollama` and `make check-chroma` target the Docker container
+   and won't work on this path. With the venv activated, run the
+   healthchecks directly instead:
 ```bash
    python scripts/check_ollama.py
+   # Chroma: override for host-side ports first
+   CHROMA_HOST=localhost CHROMA_PORT=8001 python scripts/check_chroma.py
 ```
 
 ### Both paths
 
 5. Copy the environment template and fill in any required values
-   (Ollama's host differs by path — see comments in the file):
+   (Ollama and Chroma hosts differ by path — see comments in the file):
 ```bash
    cp .env.example .env
 ```
@@ -79,6 +82,9 @@ Two supported paths — pick one:
 7. This project uses [Ollama](https://ollama.com/) for local LLM inference.
    Ensure it's installed and running, then verify connectivity using the
    command for your path (see steps above).
+8. This project uses [Chroma](https://www.trychroma.com/) as the local
+   vector database (runs as a Docker Compose service). Verify connectivity
+   using the command for your path (see steps above).
 
 For the reasoning behind supporting two isolation strategies, see
 [`notes/dev-environment.md`](notes/dev-environment.md).
@@ -98,7 +104,7 @@ Tests live under `tests/` and mirror the structure of `src/`.
 enterprise-ai-platform/
 ├── src/            # Application source code
 ├── tests/          # Test suite (mirrors src/ structure)
-├── scripts/        # setup-venv.sh, check_ollama.py
+├── scripts/        # setup-venv.sh, check_ollama.py, check_chroma.py
 ├── notes/          # working notes and design decisions
 ├── .devcontainer/  # Dev Container configuration
 ├── .env.example    # Environment variable template
