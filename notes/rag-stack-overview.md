@@ -44,11 +44,51 @@ sent to the LLM.
 - **Embeddings**: reuses the `sentence-transformers/all-MiniLM-L6-v2` model
   from 0.4.1's hello-world script — model is lazily loaded (not at import
   time) to avoid paying the download/load cost when just testing the
-  loader/splitter logic. Verified end-to-end on `notes/` as sample data:
-  3 docs → 22 chunks → embeddings shape (22, 384).
+  loader/splitter logic.
 - **Tests**: `tests/test_document_loader.py` — load/skip behavior, chunk
   size/overlap correctness, and a mocked embedding shape test (via
   pytest's `monkeypatch` fixture, avoids a real model download in CI).
+
+## Vector storage + retrieval (0.4.4)
+- **`src/vector_store.py`**: owns all Chroma interaction — connecting
+  (`get_client`), collection management (`get_or_create_collection`),
+  indexing (`upsert_chunks`), and retrieval (`query`). Imports
+  `get_embedding_model()` from `document_loader.py` rather than
+  re-instantiating, so indexing and querying always share one embedding
+  model — using different models for the two would silently break
+  similarity search.
+- **`src/rag_pipeline_v0.py`**: ties `document_loader.py` +
+  `vector_store.py` together into one runnable end-to-end script (load →
+  chunk → embed → store → retrieve). No LLM generation yet.
+- **Metadata schema**: each chunk stores `source` (filename) and
+  `chunk_index` alongside its embedding — enables tracing a retrieved
+  chunk back to its origin file.
+- **Idempotency / upsert strategy**: chunk IDs are deterministic, derived
+  from `sha256(filename)[:12]_{chunk_index}` — re-indexing the same file
+  overwrites existing entries instead of duplicating them.
+  - **Bug found + fixed during 0.4.4 edge-case testing**: the ID was
+    originally derived from the full source *path* (e.g.
+    `/app/notes/foo.md` vs `/home/user/.../notes/foo.md`) rather than just
+    the filename. Since the same file resolves to a different absolute
+    path depending on whether it's indexed from inside the Docker
+    container or from the host venv, this caused genuine duplicates
+    (44 chunks instead of 22) when the pipeline was run once from each
+    path. Fixed by normalizing to `os.path.basename(source)` before
+    hashing. **Trade-off accepted**: two different source directories
+    containing a same-named file (e.g. two different `notes.md`) would
+    now collide and overwrite each other — acceptable for the current
+    single-source-directory setup, revisit if multiple source directories
+    are introduced later.
+- **Edge cases tested** (0.4.4 step 5):
+  - Empty collection query → returns empty lists gracefully, no error.
+  - `k` larger than available chunks → returns all available chunks
+    (capped), no error.
+  - Re-indexing idempotency → confirmed stable (22 → 22) across repeated
+    runs *and* across host/container paths, after the path-normalization
+    fix above.
+- **Tests**: `tests/test_vector_store.py` — chunk ID determinism/
+  uniqueness, upsert call shape, idempotent IDs, query construction — all
+  mocked (no live Chroma or model needed), fast and CI-safe.
 
 ## Gotchas found
 - LangChain v1.x is a major restructure from the 0.x API most tutorials are
@@ -67,8 +107,8 @@ sent to the LLM.
   (`llama-index-embeddings-openai`, `llama-index-llms-openai`) even though
   this stack is local-first (Ollama + sentence-transformers). Decision on
   whether to swap these for `llama-index-embeddings-huggingface` /
-  `llama-index-llms-ollama` is deferred to 0.4.4 when actual retrieval code
-  is written.
+  `llama-index-llms-ollama` remains deferred — not needed yet since neither
+  LlamaIndex loader nor an OpenAI/Ollama LLM call has been wired in.
 - `app` container image must be rebuilt (`make up`, which includes
   `--build`) after adding a new package to `requirements.txt` — a plain
   `docker compose exec` against a stale image won't see newly frozen
@@ -82,3 +122,11 @@ sent to the LLM.
   default, which triggers a rate-limit warning (not an error). Not an issue
   at current usage; add HF_TOKEN to .env if downloads become slow/limited
   later.
+- Running a script directly (`python src/vector_store.py`) fails with
+  `ModuleNotFoundError: No module named 'src'` because the internal
+  `from src.document_loader import ...` import needs the project root on
+  `sys.path`, not the script's own directory. Fix: run as a module instead
+  — `python -m src.vector_store` — from the project root (works both in
+  the venv and inside the container).
+- Chunk IDs must be derived from a path-independent identifier (filename,
+  not full path) — see "Bug found + fixed" above.
