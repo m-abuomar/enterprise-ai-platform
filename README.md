@@ -98,6 +98,26 @@ pytest
 
 Tests live under `tests/` and mirror the structure of `src/`.
 
+## RAG Pipeline (v0)
+
+A minimal end-to-end retrieval pipeline: load → chunk → embed → store →
+retrieve. No LLM generation wired in yet.
+
+Requires Chroma running (`make up` starts it alongside the app container).
+
+Run it:
+```bash
+# From inside the container (make shell), or via make:
+python -m src.rag_pipeline_v0
+
+# From the host venv path, override the Chroma address first:
+CHROMA_HOST=localhost CHROMA_PORT=8001 python -m src.rag_pipeline_v0
+```
+
+By default it indexes `notes/` and runs a sample query. See
+[`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the full
+design writeup, known limitations, and testing summary.
+
 ## Project Structure
 
 ```
