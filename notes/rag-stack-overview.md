@@ -90,6 +90,44 @@ sent to the LLM.
   uniqueness, upsert call shape, idempotent IDs, query construction — all
   mocked (no live Chroma or model needed), fast and CI-safe.
 
+## Testing + debugging (0.4.5)
+- **Chunking quality**: verified against synthetic edge-case docs — a
+  very-short file produced exactly 1 chunk (no unnecessary splitting);
+  a file with a code block and a markdown table kept both fully intact
+  within a single chunk, with the boundary landing cleanly at a header
+  rather than mid-block. 800/100 defaults hold up well for this kind of
+  content.
+- **Retrieval accuracy**: built an 8-query known-answer test set spanning
+  all three notes/ files. 7/8 hit the correct chunk at rank 1 with strong
+  distances (0.57–0.94). One consistent miss: "Why was Chroma chosen over
+  Qdrant?" (dist ~1.23) — the chunk containing that decision mixes it with
+  unrelated reference detail (host/port addressing, env var defaults) in
+  the same 800-char span, diluting the embedding. **Accepted as a known
+  limitation** rather than fixed — chunk-size/splitter tuning deferred
+  until the corpus is larger and gives a better signal on whether this
+  generalizes.
+- **Stale index gotcha found**: the vector index does NOT auto-refresh
+  when source files change — editing notes/rag-stack-overview.md content
+  didn't update already-indexed chunks until the pipeline was explicitly
+  re-run. Not a bug, but a real operational gotcha: always re-run
+  `rag_pipeline_v0.py` after editing indexed source content before
+  testing retrieval against it.
+- **Vector DB layer**: confirmed idempotent upserts hold under a real
+  (non-mocked) run, including as source files grow (chunk count rose
+  22 → 27 as rag-stack-overview.md gained content, without duplication).
+  Confirmed **persistence survives a container restart**
+  (`docker compose restart chroma`) — the `chroma-data` volume genuinely
+  persists, closing the item that had been open since 0.4.2.
+- **Performance**: indexing 27 chunks took ~8.4s total, but ~6.8s of that
+  is one-time embedding model load (network + weights); actual per-chunk
+  indexing is ~53ms/chunk — no performance concern at this scale.
+- **Tests**: `tests/test_retrieval_quality.py` — turns 6 of the 8
+  known-answer queries into a live regression test (requires a running
+  Chroma instance; skips gracefully if unreachable). The 2 excluded
+  queries: the Qdrant one (known weak spot, not asserted) and the
+  duplication-bug one (too coupled to a specific point-in-time chunk
+  state to be a stable regression check).
+
 ## Gotchas found
 - LangChain v1.x is a major restructure from the 0.x API most tutorials are
   written against: `langchain` is now a thin package (mostly
