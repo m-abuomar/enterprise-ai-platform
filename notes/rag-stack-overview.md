@@ -2,10 +2,6 @@
 
 ## What each library owns
 - **LangChain**: chains, prompt templates, orchestration glue between components
-- **LlamaIndex**: data ingestion/indexing — Documents, Nodes, Index, Query Engine# RAG Stack Overview
-
-## What each library owns
-- **LangChain**: chains, prompt templates, orchestration glue between components
 - **LlamaIndex**: data ingestion/indexing — Documents, Nodes, Index, Query Engine
 - **sentence-transformers**: embedding generation (via Hugging Face models)
 - **Chroma**: vector database — stores embeddings, handles similarity search at retrieval time
@@ -32,6 +28,28 @@ sent to the LLM.
 - Persistence confirmed via the `chroma-data` volume — still need to verify
   (0.4.5) that a container restart doesn't lose indexed data.
 
+## Document loading + chunking (0.4.3)
+- **Loader**: LangChain's `DirectoryLoader` + `TextLoader`, not LlamaIndex's
+  `SimpleDirectoryReader` — `langchain-text-splitters` was already a
+  dependency, and `RecursiveCharacterTextSplitter` is the more established
+  default for general text/markdown chunking. Revisit if LlamaIndex's
+  approach turns out better suited later.
+- **Chunk defaults**: 800 chars, 100 overlap — chosen as a reasonable
+  middle ground per plan guidance (500-1000 / 50-100); no tuning done yet,
+  that's 0.4.5 (Test) territory.
+- **Error handling**: empty files, unmatched extensions, and unreadable
+  files are all skipped silently rather than raising — a directory with
+  mixed content types shouldn't block the whole load. An empty result set
+  prints a warning but doesn't raise.
+- **Embeddings**: reuses the `sentence-transformers/all-MiniLM-L6-v2` model
+  from 0.4.1's hello-world script — model is lazily loaded (not at import
+  time) to avoid paying the download/load cost when just testing the
+  loader/splitter logic. Verified end-to-end on `notes/` as sample data:
+  3 docs → 22 chunks → embeddings shape (22, 384).
+- **Tests**: `tests/test_document_loader.py` — load/skip behavior, chunk
+  size/overlap correctness, and a mocked embedding shape test (via
+  pytest's `monkeypatch` fixture, avoids a real model download in CI).
+
 ## Gotchas found
 - LangChain v1.x is a major restructure from the 0.x API most tutorials are
   written against: `langchain` is now a thin package (mostly
@@ -49,18 +67,18 @@ sent to the LLM.
   (`llama-index-embeddings-openai`, `llama-index-llms-openai`) even though
   this stack is local-first (Ollama + sentence-transformers). Decision on
   whether to swap these for `llama-index-embeddings-huggingface` /
-  `llama-index-llms-ollama` is deferred to 0.4.3/0.4.4 when the actual
-  embedding/retrieval code is written.
+  `llama-index-llms-ollama` is deferred to 0.4.4 when actual retrieval code
+  is written.
 - `app` container image must be rebuilt (`make up`, which includes
   `--build`) after adding a new package to `requirements.txt` — a plain
   `docker compose exec` against a stale image won't see newly frozen
   dependencies (`ModuleNotFoundError` on chromadb was the symptom).
-- **sentence-transformers**: embedding generation (via Hugging Face models)
-
-## How they'll fit together for the capstone
-Documents loaded → chunked → embedded (sentence-transformers) → stored in a
-vector DB → retrieved at query time → assembled into a prompt (LangChain) →
-sent to the LLM.
-
-## Gotchas found
-- (fill in as you hit them — e.g. version mismatches, model download size/time)
+- `langchain_community.document_loaders` (DirectoryLoader, TextLoader) emits
+  a deprecation warning — the package is being sunset in favor of standalone
+  integration packages. Still functional as of langchain-community 0.4.2;
+  not migrating yet to avoid chasing every deprecation individually. Revisit
+  if/when it's actually removed, or in a future consolidated migration pass.
+- sentence-transformers model downloads from HF Hub are unauthenticated by
+  default, which triggers a rate-limit warning (not an error). Not an issue
+  at current usage; add HF_TOKEN to .env if downloads become slow/limited
+  later.
