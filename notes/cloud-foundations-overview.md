@@ -96,6 +96,28 @@ core workflow (`init`, `plan`, `apply`, `destroy`) is the same regardless of
 provider; only the provider block and resource types change. Relevant given
 this Story also covers Azure — the same Terraform skills carry over.
 
+## Terraform Module (0.5.3)
+Module created under `infra/oci/`: `provider.tf` (OCI provider, using the
+`capstone` CLI profile), `variables.tf` (tenancy_ocid, compartment_name,
+compartment_description, region — tenancy_ocid has no default, supplied
+via `terraform.tfvars`, gitignored), `main.tf` (three resources).
+
+Resources created:
+- `oci_identity_compartment.capstone` — compartment "capstone-ai-platform",
+  `enable_delete = true` (required to allow future `terraform destroy`;
+  OCI compartments aren't deletable via API by default)
+- `oci_identity_group.capstone_admins` — group "capstone-admins"
+- `oci_identity_policy.capstone_policy` — policy "capstone-admins-policy",
+  currently grants broad `manage all-resources` scoped to the
+  capstone-ai-platform compartment. Intentionally broad for now —
+  narrowed to least-privilege in Sub-task 0.5.4 once actual resource
+  types in use are known.
+
+Applied via `terraform plan -out=tfplan` then `terraform apply "tfplan"`
+(plan saved to a file first so apply executes exactly what was reviewed).
+Verified post-apply via `oci iam compartment list` and `oci iam group list`
+— both show the new resources.
+
 ## Gotchas / Open Questions
 - Compartment deletion in OCI is eventually consistent, not immediate —
   worth remembering before assuming a `terraform destroy` cleaned up

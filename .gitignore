@@ -218,3 +218,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Terraform local state and cache
+infra/oci/.terraform/
+infra/oci/.terraform.lock.hcl
+
+# State files (contain resource IDs, can include sensitive data)
+infra/oci/terraform.tfstate
+infra/oci/terraform.tfstate.backup
+
+# Variable files with account-specific values
+infra/oci/terraform.tfvars
+infra/oci/*.auto.tfvars
+
+# Saved plan files
+infra/oci/tfplan
+infra/oci/*.tfplan
+
+# Crash logs
+infra/oci/crash.log
+infra/oci/crash.*.log
+
+# Override files
+infra/oci/override.tf
+infra/oci/override.tf.json
+infra/oci/*_override.tf
