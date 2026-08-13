@@ -36,6 +36,16 @@ All notable changes to this project will be documented in this file.
 - `src/document_loader.py` — document loading (LangChain `DirectoryLoader`/`TextLoader`) and chunking (`RecursiveCharacterTextSplitter`, 800/100 defaults), plus `tests/test_document_loader.py` (Story 4, 0.4.3)
 - `src/vector_store.py` — Chroma connection, collection management, chunk upsert, and query/retrieval; `src/rag_pipeline_v0.py` tying load → chunk → embed → store → retrieve into one runnable script; `tests/test_vector_store.py` (Story 4, 0.4.4)
 - `tests/test_retrieval_quality.py` — known-answer regression test for retrieval quality against `notes/` content (Story 4, 0.4.5)
+- OCI Always Free tier account setup and IAM/compartments study notes (0.5.1)
+- OCI CLI and Terraform CLI installed and verified, `capstone` OCI profile configured (0.5.2)
+- Terraform module under `infra/oci/` provisioning a dedicated OCI compartment, IAM group, and policy (0.5.3)
+- Terraform outputs (`compartment_id`, `group_id`, `policy_id`) for the OCI infrastructure module (0.5.4)
+- Makefile targets `oci-plan`, `oci-apply`, `oci-output` with fail-fast check for OCI CLI config, plus `help` target and `.DEFAULT_GOAL` (0.5.4)
+- `scripts/verify-oci-infra.sh` — known-state verification script for OCI compartment/group/policy (0.5.5)
+- README "Cloud Foundations (OCI)" section documenting `infra/oci/` usage (0.5.6)
+
+### Changed
+- IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with

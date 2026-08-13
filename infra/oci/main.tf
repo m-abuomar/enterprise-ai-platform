@@ -1,8 +1,8 @@
 resource "oci_identity_compartment" "capstone" {
   compartment_id = var.tenancy_ocid
-  name            = var.compartment_name
-  description     = var.compartment_description
-  enable_delete   = true
+  name           = var.compartment_name
+  description    = var.compartment_description
+  enable_delete  = true
 }
 
 resource "oci_identity_group" "capstone_admins" {

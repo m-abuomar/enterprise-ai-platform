@@ -118,6 +118,28 @@ By default it indexes `notes/` and runs a sample query. See
 [`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the full
 design writeup, known limitations, and testing summary.
 
+## Cloud Foundations (OCI)
+
+Infrastructure-as-code for OCI cloud resources lives under `infra/oci/`,
+provisioning a dedicated compartment, IAM group, and scoped policy for
+this project.
+
+**Prerequisites:**
+- An OCI Always Free tier account (region: ap-sydney-1)
+- API signing key configured via `oci setup config` (profile: `capstone`)
+- Terraform CLI installed
+
+**Usage:**
+```bash
+make oci-plan     # preview infrastructure changes
+make oci-apply    # apply infrastructure changes
+make oci-output   # show compartment/group/policy IDs
+make oci-verify   # run known-state verification checks
+```
+
+See `notes/cloud-foundations-overview.md` for design decisions, IAM
+concepts, and testing details.
+
 ## Project Structure
 
 ```
