@@ -118,6 +118,35 @@ Applied via `terraform plan -out=tfplan` then `terraform apply "tfplan"`
 Verified post-apply via `oci iam compartment list` and `oci iam group list`
 — both show the new resources.
 
+## Outputs, Bootstrap Tooling, and Policy Hardening (0.5.4)
+Added `outputs.tf` exposing `compartment_id`, `group_id`, `policy_id` from
+the resources created in 0.5.3 — no new infrastructure, just surfacing
+existing state for later Stories/scripts to reference without manual
+OCID copy-pasting.
+
+Added Makefile targets `oci-plan`, `oci-apply`, `oci-output` (wrapping
+`terraform -chdir=infra/oci`-equivalent commands), each checking for
+`~/.oci/config` first and failing fast with a clear message if it's
+missing, rather than surfacing a raw Terraform provider auth error.
+Also added a `help` target listing all Makefile targets, set as
+`.DEFAULT_GOAL` so bare `make` is self-documenting.
+
+IAM policy narrowed from broad `manage all-resources` (set intentionally
+broad in 0.5.3) to scoped statements: `manage` on instance-family,
+virtual-network-family, object-family, and volume-family, plus a
+`read all-resources` fallback for visibility — covers the resource types
+expected in upcoming Stories (compute, networking, object storage, block
+volumes) without granting unscoped access. Verified idempotent — a
+repeat `terraform plan` after apply shows zero changes.
+
+State ownership: Terraform state (`terraform.tfstate`) is currently local
+only, on this machine (gitignored, not in version control). If ever
+working from a second machine, state must be pulled/shared explicitly
+(or migrated to a remote backend) before running `apply` there — applying
+from two machines with separate local state pointed at the same real
+OCI compartment would cause drift or duplicate-resource errors, similar
+in spirit to the chunk-ID duplication bug found in 0.4.4.
+
 ## Gotchas / Open Questions
 - Compartment deletion in OCI is eventually consistent, not immediate —
   worth remembering before assuming a `terraform destroy` cleaned up

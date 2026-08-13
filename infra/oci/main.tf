@@ -17,6 +17,10 @@ resource "oci_identity_policy" "capstone_policy" {
   description    = "Grants capstone-admins group manage access within the capstone compartment"
 
   statements = [
-    "Allow group ${oci_identity_group.capstone_admins.name} to manage all-resources in compartment ${oci_identity_compartment.capstone.name}"
+    "Allow group ${oci_identity_group.capstone_admins.name} to manage instance-family in compartment ${oci_identity_compartment.capstone.name}",
+    "Allow group ${oci_identity_group.capstone_admins.name} to manage virtual-network-family in compartment ${oci_identity_compartment.capstone.name}",
+    "Allow group ${oci_identity_group.capstone_admins.name} to manage object-family in compartment ${oci_identity_compartment.capstone.name}",
+    "Allow group ${oci_identity_group.capstone_admins.name} to manage volume-family in compartment ${oci_identity_compartment.capstone.name}",
+    "Allow group ${oci_identity_group.capstone_admins.name} to read all-resources in compartment ${oci_identity_compartment.capstone.name}"
   ]
 }
