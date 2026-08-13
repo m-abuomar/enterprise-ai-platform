@@ -54,7 +54,58 @@ Decision: a dedicated compartment will be created for this capstone
 project rather than deploying resources into the root compartment. This
 gets implemented in Sub-task 0.5.3.
 
+## CLI / Environment Setup (0.5.2)
+API signing key pair generated locally (private key never uploaded):
+`~/.oci/oci_api_key.pem` (private, chmod 600) and
+`~/.oci/oci_api_key_public.pem` (public, uploaded via Console → Profile →
+User Settings → API Keys).
+
+Config file: `~/.oci/config`, chmod 600. Contains a DEFAULT profile
+plus a second profile named `capstone`, used for this project so CLI
+commands are explicit about which identity/config they're running
+against. Profile is selected per-command with `--profile capstone`.
+
+OCI CLI installed via the official installer script. Verified with:
+
+```
+oci iam region list --profile capstone
+```
+
+which returns the full list of OCI regions, confirming key + config +
+network are all correctly wired up.
+
+Compartment access verified with:
+
+```
+oci iam compartment list --compartment-id <tenancy-ocid> --profile capstone
+```
+
+Returns an empty result (`{}`, no `data` key) since no compartments have
+been created yet — that happens in Sub-task 0.5.3. Confirmed via `--debug`
+that the request actually succeeds (HTTP 200), the empty body is just the
+expected shape for zero results.
+
+Terraform CLI installed via HashiCorp's official apt repository (GPG key
++ repo added, then `apt install terraform`) rather than a manual binary
+download, for clean future upgrades via `apt`. Verified with
+`terraform -version` → v1.15.8.
+
+Terraform is not OCI-specific — it's a cloud-agnostic infrastructure-as-code
+tool that works through provider plugins (OCI, AWS, Azure, GCP, etc.). The
+core workflow (`init`, `plan`, `apply`, `destroy`) is the same regardless of
+provider; only the provider block and resource types change. Relevant given
+this Story also covers Azure — the same Terraform skills carry over.
+
 ## Gotchas / Open Questions
 - Compartment deletion in OCI is eventually consistent, not immediate —
   worth remembering before assuming a `terraform destroy` cleaned up
   instantly during testing later in this Story.
+- The OCI CLI prints a recurring warning about appending an `OCI_API_KEY`
+  label line to the API key file for extra security tracking. It's
+  informational, not an error — safe to ignore, or suppress with the
+  `SUPPRESS_LABEL_WARNING=True` environment variable if it gets noisy.
+- An empty OCI CLI list response (e.g. `oci iam compartment list` before
+  any compartments exist) prints nothing visible in normal output — don't
+  mistake this for a failed command; check the exit code (`echo $?`) or
+  rerun with `--debug` to confirm it actually succeeded (HTTP 200, empty
+  body).
