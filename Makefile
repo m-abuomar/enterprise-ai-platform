@@ -1,4 +1,4 @@
-.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output
+.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify
 
 .DEFAULT_GOAL := help
 
@@ -12,6 +12,7 @@ help:
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
 	@echo "  oci-apply     - Apply OCI infrastructure changes"
 	@echo "  oci-output    - Show OCI Terraform outputs"
+	@echo "  oci-verify    - Run known-state verification checks against OCI infra"
 
 up:
 	docker compose up -d --build
@@ -50,3 +51,6 @@ oci-apply:
 
 oci-output:
 	cd infra/oci && terraform output
+
+oci-verify:
+	@./scripts/verify-oci-infra.sh
