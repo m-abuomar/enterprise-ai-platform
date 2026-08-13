@@ -1,4 +1,17 @@
-.PHONY: up down shell venv check-ollama check-chroma test
+.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output
+
+.DEFAULT_GOAL := help
+
+help:
+	@echo "Available targets:"
+	@echo "  up            - Start the dev container"
+	@echo "  down          - Stop the dev container"
+	@echo "  shell         - Open a shell in the dev container"
+	@echo "  test          - Run the test suite"
+	@echo "  check-ollama  - Verify Ollama connectivity"
+	@echo "  oci-plan      - Preview OCI infrastructure changes"
+	@echo "  oci-apply     - Apply OCI infrastructure changes"
+	@echo "  oci-output    - Show OCI Terraform outputs"
 
 up:
 	docker compose up -d --build
@@ -20,3 +33,20 @@ check-chroma:
 
 test:
 	docker compose exec app pytest
+
+oci-plan:
+	@if [ ! -f ~/.oci/config ]; then \
+		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \
+		exit 1; \
+	fi
+	cd infra/oci && terraform plan
+
+oci-apply:
+	@if [ ! -f ~/.oci/config ]; then \
+		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \
+		exit 1; \
+	fi
+	cd infra/oci && terraform apply
+
+oci-output:
+	cd infra/oci && terraform output
