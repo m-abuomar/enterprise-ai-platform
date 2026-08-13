@@ -147,6 +147,59 @@ from two machines with separate local state pointed at the same real
 OCI compartment would cause drift or duplicate-resource errors, similar
 in spirit to the chunk-ID duplication bug found in 0.4.4.
 
+## Testing & Verification (0.5.5)
+Added `scripts/verify-oci-infra.sh` — re-runnable known-state checklist
+using OCI CLI with `--query`/`--output table` to check three things:
+compartment exists and is ACTIVE, group exists and is ACTIVE, policy
+statements match exactly what was hardened in 0.5.4. All three passed.
+
+### Negative/failure-mode testing
+Confirmed the Makefile fail-fast check works: temporarily renamed
+~/.oci/config, ran `make oci-plan`, got the intended clear error message
+rather than a raw Terraform provider stack trace. Restored the config
+and confirmed `make oci-plan` returned to "No changes" — recovery clean.
+
+Simulated a second-machine scenario by copying state + config to a scratch
+directory and running `terraform plan` there — showed "No changes" since
+both copies currently agree with real infrastructure. This doesn't prove
+the drift-prevention note wrong or right on its own; the real risk (two
+locations diverging before a sync) is a process risk Terraform doesn't
+detect automatically, confirming the existing 0.5.4 note is accurate as
+written.
+
+### Policy correctness testing — known limitation
+Attempted to verify least-privilege enforcement by trying an action not
+granted by the capstone-admins policy (creating an IAM group, which the
+policy doesn't grant `manage` on). The action succeeded rather than being
+denied.
+
+Root cause: testing was done using the tenancy's admin account, which is
+a member of the default Administrators group — a separate, tenancy-wide
+group that OCI creates automatically and grants full access regardless
+of what capstone-admins-policy specifically allows. OCI evaluates
+permissions as the union of all of a user's group memberships, so the
+scoped policy's restrictions don't apply to an identity that also holds
+broader access elsewhere.
+
+The policy statements themselves are believed correct as written (scoped
+`manage` on specific resource-type families, no IAM management granted).
+End-to-end enforcement was not verified against a non-admin identity —
+doing so would require provisioning a dedicated OCI user, adding them
+only to capstone-admins, and re-testing with their credentials. Accepted
+as a known gap for this capstone rather than building that extra test
+identity, similar in spirit to the Chroma decision-chunk embedding
+limitation accepted in 0.4.5.
+
+(Test group created during this check was deleted immediately after
+discovery — no lingering resources.)
+
+### Idempotency under drift
+Manually edited the compartment's description via the OCI Console,
+confirmed `terraform plan` correctly detected the drift (1 to change),
+applied to revert it back to the code's source of truth, confirmed
+`terraform plan` returned to "No changes" afterward. Terraform does not
+silently trust manual out-of-band changes.
+
 ## Gotchas / Open Questions
 - Compartment deletion in OCI is eventually consistent, not immediate —
   worth remembering before assuming a `terraform destroy` cleaned up
