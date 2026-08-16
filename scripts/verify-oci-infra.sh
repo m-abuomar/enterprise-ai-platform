@@ -24,4 +24,37 @@ oci iam policy list --compartment-id "$TENANCY_OCID" --profile "$PROFILE" \
   --query "data[?name=='$POLICY_NAME'] | [0].statements" \
   --output table
 
+echo "=== Verifying OCI networking state ==="
+
+COMPARTMENT_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw compartment_id)
+VCN_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw vcn_id)
+SUBNET_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw public_subnet_id)
+IGW_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw internet_gateway_id)
+RT_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw public_route_table_id)
+SL_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw public_security_list_id)
+
+echo "4. Checking VCN exists and is AVAILABLE..."
+oci network vcn get --vcn-id "$VCN_ID" --profile "$PROFILE" \
+  --query "data.{name:\"display-name\", cidr:\"cidr-blocks\", state:\"lifecycle-state\"}" \
+  --output table
+
+echo "5. Checking public subnet exists and is AVAILABLE..."
+oci network subnet get --subnet-id "$SUBNET_ID" --profile "$PROFILE" \
+  --query "data.{name:\"display-name\", cidr:\"cidr-block\", state:\"lifecycle-state\"}" \
+  --output table
+
+echo "6. Checking Internet Gateway is enabled..."
+oci network internet-gateway get --ig-id "$IGW_ID" --profile "$PROFILE" \
+  --query "data.{name:\"display-name\", enabled:\"is-enabled\", state:\"lifecycle-state\"}" \
+  --output table
+
+echo "7. Checking route table has default route to IGW..."
+oci network route-table get --rt-id "$RT_ID" --profile "$PROFILE" \
+  --query "data.\"route-rules\"" \
+  --output table
+
+echo "8. Checking security list ingress/egress rules..."
+oci network security-list get --security-list-id "$SL_ID" --profile "$PROFILE" \
+  --query "data.{ingress:\"ingress-security-rules\", egress:\"egress-security-rules\"}"
+
 echo "=== Verification complete ==="
