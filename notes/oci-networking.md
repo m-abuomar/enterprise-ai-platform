@@ -1,63 +1,122 @@
-# OCI Networking — Study Notes (Story 0.6)
+## Lab Runbook (0.6.2)
 
-## Core components
+Manual CLI walkthrough to validate resource relationships before writing
+Terraform. All resources created as throwaways and torn down after.
 
-- **VCN (Virtual Cloud Network)**: software-defined network scoped to a single
-  region, can span multiple Availability Domains. Supports CIDR blocks from
-  /16 to /30, up to 5 CIDR blocks per VCN. Every VCN auto-creates a default
-  route table, default security list, and default DHCP options — these can't
-  be deleted, only edited.
+### Setup
 
-- **Subnet**: subdivision of a VCN. Configuration unit = route table +
-  security list(s) + DHCP options. If not explicitly set, a subnet falls back
-  to the VCN's defaults. Public vs private is chosen at creation and can't be
-  changed later. OCI subnets are regional by default (span all ADs in the
-  region) — unlike AWS, where subnets are AZ-specific.
+```bash
+oci iam compartment list --profile capstone
+cd infra/oci && terraform output compartment_id
+export COMPARTMENT_ID=<compartment ocid>
+```
 
-- **Route table**: maps traffic (by destination CIDR) to a target/gateway —
-  the "next hop" out of the subnet.
+### 1. Create VCN
 
-- **Security List**: subnet-level virtual firewall (stateful/stateless
-  ingress + egress rules). Applies to all VNICs in the subnet. Default
-  security list only allows SSH (port 22) inbound — HTTP/HTTPS must be added
-  explicitly.
+```bash
+oci network vcn create \
+  --compartment-id $COMPARTMENT_ID \
+  --cidr-blocks '["10.0.0.0/16"]' \
+  --display-name "lab-test-vcn" \
+  --dns-label "labtestvcn" \
+  --profile capstone
+export VCN_ID=<vcn ocid>
+```
 
-- **NSG (Network Security Group)**: VNIC-level firewall, more granular than
-  security lists. Both can apply simultaneously — traffic must be permitted
-  by both if both are used. Not in scope for 0.6, but noted for later.
+### 2. Create public subnet
 
-## Gateways — comparison
+```bash
+oci network subnet create \
+  --compartment-id $COMPARTMENT_ID \
+  --vcn-id $VCN_ID \
+  --cidr-block "10.0.1.0/24" \
+  --display-name "lab-public-subnet" \
+  --dns-label "labpublic" \
+  --profile capstone
+export SUBNET_ID=<subnet ocid>
+```
 
-| Gateway | Direction | Purpose |
-|---|---|---|
-| Internet Gateway (IGW) | Bidirectional | Public subnet <-> public internet |
-| NAT Gateway | Outbound only | Private subnet -> internet (no inbound) |
-| Service Gateway | Private | Access to OCI services (Object Storage etc.) without public internet |
-| DRG (Dynamic Routing Gateway) | Bidirectional, private only | Hub for VCN peering, VPN, FastConnect — never talks to public internet directly |
+### 3. Create Internet Gateway
 
-## Planned CIDR scheme (capstone-ai-platform)
+```bash
+oci network internet-gateway create \
+  --compartment-id $COMPARTMENT_ID \
+  --vcn-id $VCN_ID \
+  --display-name "lab-igw" \
+  --is-enabled true \
+  --profile capstone
+export IGW_ID=<igw ocid>
+```
 
-- VCN: 10.0.0.0/16
-- Public subnet: 10.0.1.0/24
-- (Private subnet + NAT Gateway: deferred — single-instance setup for now,
-  revisit if compute needs a private tier)
+### 4. Wire route table to IGW
 
-## Public vs private subnet decision
+```bash
+oci network route-table list \
+  --compartment-id $COMPARTMENT_ID --vcn-id $VCN_ID --profile capstone
+export RT_ID=<default route table ocid>
 
-Given the reduced Always Free shape (2 OCPU/12GB, single modest instance),
-starting with a single public subnet only. No NAT Gateway needed yet.
-Decision to be re-confirmed in 0.6.4.
+oci network route-table update \
+  --rt-id $RT_ID \
+  --route-rules '[{"destination":"0.0.0.0/0","destinationType":"CIDR_BLOCK","networkEntityId":"'$IGW_ID'"}]' \
+  --profile capstone --force
+```
 
-## Terraform resource types (oracle/oci provider)
+### 5. Inspect default security list
 
-- `oci_core_vcn`
-- `oci_core_subnet`
-- `oci_core_internet_gateway`
-- `oci_core_route_table`
-- `oci_core_security_list`
+```bash
+oci network security-list list \
+  --compartment-id $COMPARTMENT_ID --vcn-id $VCN_ID --profile capstone
+export SL_ID=<default security list ocid>
 
-## References
+oci network security-list get \
+  --security-list-id $SL_ID --profile capstone
+```
 
-- OCI Networking Overview: docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm
-- Overview of VCNs and Subnets: docs.oracle.com/en-us/iaas/Content/Network/Tasks/Overview_of_VCNs_and_Subnets.htm
-- Terraform oracle/oci provider docs: registry.terraform.io/providers/oracle/oci/latest/docs
+Confirmed: default egress = all-protocol/0.0.0.0/0; default ingress = SSH
+(port 22) only from 0.0.0.0/0.
+
+### 6. Verify
+
+```bash
+oci network vcn list --compartment-id $COMPARTMENT_ID --profile capstone
+oci network subnet list --compartment-id $COMPARTMENT_ID --vcn-id $VCN_ID --profile capstone
+```
+
+### 7. Teardown (reverse dependency order)
+
+```bash
+# Delete subnet first
+oci network subnet delete --subnet-id $SUBNET_ID --profile capstone --force
+
+# Clear route table rules BEFORE deleting the IGW — OCI blocks IGW deletion
+# while a route rule still references it (Conflict/409 error otherwise)
+oci network route-table update \
+  --rt-id $RT_ID \
+  --route-rules '[]' \
+  --profile capstone --force
+
+# Now safe to delete the IGW
+oci network internet-gateway delete --ig-id $IGW_ID --profile capstone --force
+
+# Finally the VCN
+oci network vcn delete --vcn-id $VCN_ID --profile capstone --force
+```
+
+Route table and security list are auto-managed defaults — deleted
+automatically with the VCN, no separate delete needed. The security list
+itself needed no cleanup step (untouched from its default state in this
+lab), but its OCID was captured in step 5 for reference.
+
+### Key takeaways for Terraform (0.6.3/0.6.4)
+
+- Dependency chain: VCN → subnet + IGW (parallel) → route table rule
+  (depends on IGW existing) → security list rules
+- **Gotcha confirmed hands-on:** the IGW can't be deleted while the route
+  table still has a rule referencing it (`409 Conflict`) — the route rule
+  must be cleared (or updated to point elsewhere) first. Terraform's
+  dependency graph should handle this automatically on `destroy`, but worth
+  confirming in `terraform plan`/`destroy` output that the route table
+  update happens before the IGW deletion, not after
+- Default route table / security list IDs come back in the VCN create
+  response — useful for referencing without a separate data lookup if not
+  creating custom ones
