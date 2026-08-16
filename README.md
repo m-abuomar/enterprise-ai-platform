@@ -140,6 +140,15 @@ make oci-verify   # run known-state verification checks
 See `notes/cloud-foundations-overview.md` for design decisions, IAM
 concepts, and testing details.
 
+### OCI Networking
+
+- VCN (10.0.0.0/16) with a public subnet (10.0.1.0/24) in the
+  `capstone-ai-platform` compartment
+- Internet Gateway + route table for outbound/inbound internet access
+- Security list scoped to SSH (22) inbound only, all egress
+- Private subnet + NAT Gateway deferred until compute is provisioned
+- See `notes/oci-networking.md` for design details and verification steps
+
 ## Project Structure
 
 ```
