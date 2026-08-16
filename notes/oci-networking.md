@@ -220,3 +220,33 @@ To be revisited once an instance exists and actual SSH access needs
 (fixed IP, VPN, bastion) are known.
 
 Idempotency confirmed: `terraform plan` shows 0 changes after apply.
+
+---
+
+## Verification (0.6.5)
+
+`scripts/verify-oci-infra.sh` extended (sections 4-8) to check VCN,
+subnet, IGW, route table, and security list state, sourcing resource
+IDs from Terraform outputs.
+
+Drift detection tested: manually modified the security list via OCI
+CLI, confirmed `terraform plan` detected the drift and `terraform apply`
+reverted it cleanly.
+
+Fail-fast behavior confirmed: missing `~/.oci/config` produces a clear
+error rather than a silent hang.
+
+### Connectivity testing (0.6.5) — deferred
+
+Live connectivity (SSH inbound, outbound internet access) was not tested
+in this sub-task, as no compute instance has been provisioned yet
+(compute provisioning is out of scope for Story 0.6). Verification here
+covered configuration correctness only: resource states (AVAILABLE),
+route table rules, and security list ingress/egress rules — confirmed via
+scripts/verify-oci-infra.sh and drift-detection testing.
+
+Live connectivity testing to be performed once a compute instance is
+provisioned in a later Story, confirming:
+- SSH reachability on port 22 via the public IP
+- Outbound internet access from the instance (e.g. package installs)
+- No unexpected ports reachable (only 22 open per current security list)
