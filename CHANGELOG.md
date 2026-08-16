@@ -43,6 +43,12 @@ All notable changes to this project will be documented in this file.
 - Makefile targets `oci-plan`, `oci-apply`, `oci-output` with fail-fast check for OCI CLI config, plus `help` target and `.DEFAULT_GOAL` (0.5.4)
 - `scripts/verify-oci-infra.sh` — known-state verification script for OCI compartment/group/policy (0.5.5)
 - README "Cloud Foundations (OCI)" section documenting `infra/oci/` usage (0.5.6)
+- `notes/oci-networking.md` — OCI networking study notes: VCN/subnet/gateway/security list concepts, IGW vs NAT vs Service Gateway vs DRG comparison, planned CIDR scheme (0.6.1)
+- Hands-on lab notes documenting manual OCI CLI creation/inspection/teardown of VCN, subnet, IGW, route table, and security list, including a dependency-ordering gotcha (IGW deletion blocked while a route table rule still references it) (0.6.2)
+- `infra/oci/main.tf` extended with `oci_core_vcn`, `oci_core_internet_gateway`, `oci_core_route_table`, `oci_core_security_list`, and `oci_core_subnet` resources — VCN (10.0.0.0/16) with a public subnet (10.0.1.0/24), SSH-only ingress security list; new `vcn_cidr`/`public_subnet_cidr` variables (0.6.3)
+- Terraform outputs `vcn_id`, `public_subnet_id`, `internet_gateway_id`, `public_route_table_id`, `public_security_list_id` for the networking resources (0.6.4)
+- `scripts/verify-oci-infra.sh` extended with VCN, subnet, IGW, route table, and security list verification checks (0.6.5)
+- README "OCI Networking" section documenting the VCN/subnet/IGW/security list setup (0.6.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)

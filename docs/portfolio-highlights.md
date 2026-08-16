@@ -20,3 +20,12 @@ Cloud Infrastructure (OCI).
 **Skills demonstrated:** Infrastructure-as-Code (Terraform), OCI IAM
 and compartment design, least-privilege policy authoring, CLI-based
 verification and drift detection, technical documentation.
+
+## OCI Networking (Story 0.6)
+
+Designed and implemented core networking for the capstone cloud
+environment on Oracle Cloud Infrastructure: a VCN with a public subnet,
+Internet Gateway, route table, and security list — all as Terraform,
+following an incremental study → lab → build → test → review workflow.
+Verified via automated checks and drift-detection testing (manual
+console/CLI changes are detected and reverted by Terraform).
