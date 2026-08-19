@@ -86,3 +86,45 @@ resource "oci_core_subnet" "capstone_public_subnet" {
   security_list_ids          = [oci_core_security_list.capstone_public_sl.id]
   prohibit_public_ip_on_vnic = false
 }
+
+# ---------------------------------------------------------------------------
+# Story 0.7 — OCI Compute: Ampere A1 Always Free instance + SSH access
+# ---------------------------------------------------------------------------
+# Shape defaults to VM.Standard.E2.1.Micro (reliable Always Free capacity).
+# VM.Standard.A1.Flex is capacity-constrained in ap-sydney-1 as of Story 0.7 —
+# see notes/oci-compute.md. To switch to A1 once capacity is available, override
+# instance_shape / instance_shape_config / instance_image_id in terraform.tfvars
+# and uncomment the shape_config block below.
+
+data "oci_identity_availability_domains" "capstone_ads" {
+  compartment_id = var.tenancy_ocid
+}
+
+resource "oci_core_instance" "capstone_compute" {
+  compartment_id      = oci_identity_compartment.capstone.id
+  availability_domain = data.oci_identity_availability_domains.capstone_ads.availability_domains[0].name
+  display_name        = var.instance_display_name
+  shape               = var.instance_shape
+
+  # shape_config only applies to flexible shapes (e.g. A1.Flex). Leave commented
+  # while instance_shape is a fixed shape like E2.1.Micro; uncomment when
+  # switching to a flexible shape.
+  # shape_config {
+  #   ocpus         = var.instance_shape_config.ocpus
+  #   memory_in_gbs = var.instance_shape_config.memory_in_gbs
+  # }
+
+  create_vnic_details {
+    subnet_id        = oci_core_subnet.capstone_public_subnet.id
+    assign_public_ip = true
+  }
+
+  source_details {
+    source_type = "image"
+    source_id   = var.instance_image_id
+  }
+
+  metadata = {
+    ssh_authorized_keys = file(var.ssh_public_key_path)
+  }
+}

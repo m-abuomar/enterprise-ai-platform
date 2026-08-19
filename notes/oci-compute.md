@@ -104,3 +104,27 @@ oci compute instance launch \
 ```
 
 To switch which name gets used: comment out the current `DISPLAY_NAME` line, uncomment the other, then re-paste/re-run the block. Add further alternates the same way (additional commented `DISPLAY_NAME=` lines) as new naming needs come up.
+
+## Build (0.7.3) — Terraform
+
+`infra/oci/main.tf` extended with `oci_core_instance.capstone_compute`, parameterized via new variables in `variables.tf` (`instance_shape`, `instance_shape_config`, `instance_image_id`, `ssh_public_key_path`, `instance_display_name`) and exposed via new outputs in `outputs.tf` (`instance_id`, `instance_public_ip`, `instance_shape`).
+
+**Shape decision:** Terraform-manages `VM.Standard.E2.1.Micro` by default (reliable capacity, matches the 0.7.2 lab validation), not `VM.Standard.A1.Flex`. The `shape_config` block is present in `main.tf` but commented out, since it only applies to flexible shapes — switching to A1 later is a documented one-line variable override (`instance_shape`, `instance_shape_config`, `instance_image_id` in `terraform.tfvars`) plus uncommenting that block, no structural rewrite needed.
+
+**Provider quirk found:** the `oci_core_instance` resource's `source_details` block expects `source_id` for the image OCID, not `image_id` (the latter caused a `terraform validate` error — "Unsupported argument"). `image_id` is used elsewhere in the OCI provider (e.g. data sources) but not here.
+
+**Applied successfully** — `terraform apply` created the instance in 35s with zero capacity issues (as expected for E2.1.Micro). `terraform plan` output showed exactly `1 to add, 0 to change, 0 to destroy` before applying — confirms the new instance is fully additive, no drift or side effects on the existing compartment/VCN/subnet/security-list resources from Stories 0.5/0.6.
+
+**Verification performed:**
+- SSH confirmed against the Terraform-provisioned instance (`ubuntu@<terraform output instance_public_ip>`), using the same key from 0.7.2.
+- Idempotency confirmed: `terraform plan` immediately after apply shows "No changes. Your infrastructure matches the configuration."
+- Security List SSH ingress unchanged at `0.0.0.0/0`, consistent with the 0.7.2 decision (dynamic ISP IP makes static scoping impractical).
+
+**Instance details (this apply):** `capstone-compute-01`, shape `VM.Standard.E2.1.Micro`, public IP `152.69.169.244` (point-in-time — Always Free instance IPs aren't guaranteed stable across a stop/start), OCID `ocid1.instance.oc1.ap-sydney-1.anzxsljrnz2qhcicbyqadrujmhwd3c7r7p3elckh4myloxs2xxnue7ssk3ka`.
+
+**Makefile targets added** (`compute-output`, `compute-ssh`), matching the existing `oci-plan`/`oci-apply`/`oci-output` pattern from 0.5.4:
+- `compute-ssh` wraps the SSH command + `terraform output -raw instance_public_ip` lookup into one command — no more copy-pasting the IP.
+- `compute-output` prints instance ID/public IP/shape. **Gotcha found:** `terraform output <name1> <name2> <name3>` is invalid — the command only accepts zero args (show all) or exactly one. Fixed by calling `terraform output -raw <name>` once per value inside the recipe rather than passing multiple names to a single call. Worth remembering for any future Makefile target that wraps multiple Terraform outputs.
+
+## Status
+0.7.1 (Study), 0.7.2 (Lab), and 0.7.3 (Build) complete. Compute instance is now Terraform-managed and reproducible. Ready for 0.7.5 (Test) — note 0.7.4 is a second Build sub-task per the 7-sub-task Story template, scope TBD/may not apply here depending on how this Story's sub-tasks were laid out.
