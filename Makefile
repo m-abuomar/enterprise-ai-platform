@@ -1,7 +1,5 @@
-.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify
-
+.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify compute-output compute-ssh
 .DEFAULT_GOAL := help
-
 help:
 	@echo "Available targets:"
 	@echo "  up            - Start the dev container"
@@ -13,44 +11,42 @@ help:
 	@echo "  oci-apply     - Apply OCI infrastructure changes"
 	@echo "  oci-output    - Show OCI Terraform outputs"
 	@echo "  oci-verify    - Run known-state verification checks against OCI infra"
-
+	@echo "  compute-output - Show compute instance outputs (ID, public IP, shape)"
+	@echo "  compute-ssh    - SSH into the capstone compute instance"
 up:
 	docker compose up -d --build
-
 down:
 	docker compose down
-
 shell:
 	docker compose exec app bash
-
 venv:
 	./scripts/setup-venv.sh
-
 check-ollama:
 	docker compose exec app python scripts/check_ollama.py
-
 check-chroma:
 	docker compose exec app python scripts/check_chroma.py
-
 test:
 	docker compose exec app pytest
-
 oci-plan:
 	@if [ ! -f ~/.oci/config ]; then \
 		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \
 		exit 1; \
 	fi
 	cd infra/oci && terraform plan
-
 oci-apply:
 	@if [ ! -f ~/.oci/config ]; then \
 		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \
 		exit 1; \
 	fi
 	cd infra/oci && terraform apply
-
 oci-output:
 	cd infra/oci && terraform output
-
 oci-verify:
 	@./scripts/verify-oci-infra.sh
+compute-output:
+	@cd infra/oci && \
+	echo "instance_id: $$(terraform output -raw instance_id)" && \
+	echo "instance_public_ip: $$(terraform output -raw instance_public_ip)" && \
+	echo "instance_shape: $$(terraform output -raw instance_shape)"
+compute-ssh:
+	ssh -i ~/.ssh/oci_capstone_compute ubuntu@$$(cd infra/oci && terraform output -raw instance_public_ip)
