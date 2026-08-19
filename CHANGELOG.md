@@ -49,6 +49,13 @@ All notable changes to this project will be documented in this file.
 - Terraform outputs `vcn_id`, `public_subnet_id`, `internet_gateway_id`, `public_route_table_id`, `public_security_list_id` for the networking resources (0.6.4)
 - `scripts/verify-oci-infra.sh` extended with VCN, subnet, IGW, route table, and security list verification checks (0.6.5)
 - README "OCI Networking" section documenting the VCN/subnet/IGW/security list setup (0.6.6)
+- `notes/oci-compute.md` — OCI compute study notes: Ampere A1 shape/Always Free limits, boot image decision, SSH key strategy distinct from the IAM signing key, links to Story 0.6 networking (0.7.1)
+- Hands-on lab notes and dedicated SSH key pair (`~/.ssh/oci_capstone_compute`) for compute access; manual OCI CLI provisioning, SSH verification, Security List IP-scoping test, and clean teardown of a throwaway instance; `scripts/wait-for-a1-capacity.sh` retry-loop launcher for transient capacity/rate-limit/network errors (0.7.2)
+- `infra/oci/main.tf` extended with `oci_core_instance.capstone_compute` and a `data.oci_identity_availability_domains` lookup, wired into the existing `capstone-public-subnet`; new `instance_shape`, `instance_shape_config`, `instance_image_id`, `ssh_public_key_path`, `instance_display_name` variables in `variables.tf` (0.7.3)
+- Terraform outputs `instance_id`, `instance_display_name`, `instance_public_ip`, `instance_shape` for the compute instance (0.7.3, 0.7.5)
+- Makefile targets `compute-output` and `compute-ssh` (0.7.3)
+- `scripts/verify-oci-infra.sh` extended with compute instance state, shape, and public IP verification checks (0.7.5)
+- README "Compute (OCI)" section documenting the compute instance setup and shape decision (0.7.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -67,3 +74,5 @@ All notable changes to this project will be documented in this file.
 - `Makefile`'s `test` target had silently lost `pytest` from its recipe line, causing `make test` to fail with an argument error — corrected
 - LangChain 1.x moved `PromptTemplate` out of `langchain.prompts` into `langchain_core.prompts` — updated import (Story 4, 0.4.1)
 - Chunk IDs in `vector_store.py` were derived from the full source file path rather than just the filename, causing duplicate chunks when the same file was indexed from both the Docker container and host venv paths (different absolute paths resolve to different IDs). Fixed by hashing the filename only (Story 4, 0.4.4)
+- Terraform `oci_core_instance` resource used `image_id` in the `source_details` block, which the provider rejects — corrected to `source_id` (0.7.3)
+- `compute-output` Makefile target passed multiple names to a single `terraform output` call, which only accepts zero or one — split into individual `terraform output -raw` calls per value (0.7.3)

@@ -14,7 +14,7 @@ on Oracle Cloud.
 | Stage | Focus | Status |
 |---|---|---|
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | 🚧 In progress |
-| 2 | Cloud Foundations (OCI, IAM, Azure) | ⬜ Not started |
+| 2 | Cloud Foundations (OCI, IAM, Azure) | 🚧 In progress |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | 🚧 In progress |
 | 4 | Enterprise RAG (hybrid search, RAGAS eval, containerization) | ⬜ Not started |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
@@ -146,8 +146,34 @@ concepts, and testing details.
   `capstone-ai-platform` compartment
 - Internet Gateway + route table for outbound/inbound internet access
 - Security list scoped to SSH (22) inbound only, all egress
-- Private subnet + NAT Gateway deferred until compute is provisioned
+- Private subnet + NAT Gateway deferred until a genuine backend-role
+  instance is provisioned (e.g. a reverse-proxy tier) — see
+  `notes/oci-compute.md` for the specific revisit trigger
 - See `notes/oci-networking.md` for design details and verification steps
+
+### Compute (OCI)
+
+- A single Always Free compute instance (`capstone-compute-01`) in the
+  `capstone-public-subnet`, managed via `oci_core_instance` in
+  `infra/oci/main.tf`
+- Shape: **VM.Standard.A1.Flex (Ampere) was the original target**, but
+  Always Free A1 capacity proved unavailable throughout Story 0.7 — the
+  instance runs on **VM.Standard.E2.1.Micro** instead, a deliberate final
+  decision rather than a temporary workaround. Shape, image, and SSH key
+  are all Terraform variables, so switching to A1 later (if capacity
+  conditions change) is a config change, not a rewrite
+- Boot image: Canonical Ubuntu 24.04
+- SSH access via a dedicated key pair (separate from the IAM API signing
+  key used for OCI CLI/Terraform auth) — see `notes/oci-compute.md`
+
+**Usage:**
+```bash
+make compute-output   # show instance ID, name, public IP, shape
+make compute-ssh      # SSH into the compute instance
+```
+
+See `notes/oci-compute.md` for the full design writeup, decisions,
+gotchas encountered, and testing summary.
 
 ## Project Structure
 
