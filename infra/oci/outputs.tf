@@ -47,6 +47,11 @@ output "instance_id" {
   value       = oci_core_instance.capstone_compute.id
 }
 
+output "instance_display_name" {
+  description = "Display name of the capstone compute instance"
+  value       = oci_core_instance.capstone_compute.display_name
+}
+
 output "instance_public_ip" {
   description = "Public IP address of the capstone compute instance"
   value       = oci_core_instance.capstone_compute.public_ip
