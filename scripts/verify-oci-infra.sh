@@ -57,4 +57,40 @@ echo "8. Checking security list ingress/egress rules..."
 oci network security-list get --security-list-id "$SL_ID" --profile "$PROFILE" \
   --query "data.{ingress:\"ingress-security-rules\", egress:\"egress-security-rules\"}"
 
+echo "=== Verifying OCI compute state ==="
+
+INSTANCE_ID=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw instance_id)
+EXPECTED_IP=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw instance_public_ip)
+EXPECTED_SHAPE=$(cd "$(dirname "$0")/../infra/oci" && terraform output -raw instance_shape)
+
+echo "9. Checking compute instance exists and is RUNNING..."
+ACTUAL_STATE=$(oci compute instance get --instance-id "$INSTANCE_ID" --profile "$PROFILE" \
+  --query "data.\"lifecycle-state\"" --raw-output)
+if [ "$ACTUAL_STATE" != "RUNNING" ]; then
+  echo "FAIL: instance state is $ACTUAL_STATE, expected RUNNING"
+  exit 1
+fi
+oci compute instance get --instance-id "$INSTANCE_ID" --profile "$PROFILE" \
+  --query "data.{name:\"display-name\", shape:shape, state:\"lifecycle-state\"}" \
+  --output table
+echo "PASS: instance is RUNNING"
+
+echo "10. Checking instance shape matches Terraform output..."
+ACTUAL_SHAPE=$(oci compute instance get --instance-id "$INSTANCE_ID" --profile "$PROFILE" \
+  --query "data.shape" --raw-output)
+if [ "$ACTUAL_SHAPE" != "$EXPECTED_SHAPE" ]; then
+  echo "FAIL: shape mismatch — Terraform says $EXPECTED_SHAPE, actual is $ACTUAL_SHAPE"
+  exit 1
+fi
+echo "PASS: shape matches Terraform output ($ACTUAL_SHAPE)"
+
+echo "11. Checking public IP matches Terraform output..."
+ACTUAL_IP=$(oci compute instance list-vnics --instance-id "$INSTANCE_ID" --profile "$PROFILE" \
+  --query "data[0].\"public-ip\"" --raw-output)
+if [ "$ACTUAL_IP" != "$EXPECTED_IP" ]; then
+  echo "FAIL: public IP mismatch — Terraform says $EXPECTED_IP, actual is $ACTUAL_IP"
+  exit 1
+fi
+echo "PASS: public IP matches Terraform output ($ACTUAL_IP)"
+
 echo "=== Verification complete ==="

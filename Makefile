@@ -46,6 +46,7 @@ oci-verify:
 compute-output:
 	@cd infra/oci && \
 	echo "instance_id: $$(terraform output -raw instance_id)" && \
+	echo "instance_display_name: $$(terraform output -raw instance_display_name)" && \
 	echo "instance_public_ip: $$(terraform output -raw instance_public_ip)" && \
 	echo "instance_shape: $$(terraform output -raw instance_shape)"
 compute-ssh:
