@@ -1,15 +1,23 @@
 # Azure Foundations — Story 0.8
 
+## Scope Note
+Azure work in Story 0.8 is for multi-cloud literacy (AZ-900/AI-102 prep)
+and comparative learning only. The capstone's actual deployment target
+remains OCI (Environment tracker Section B). Azure resources created
+here are throwaway/learning artifacts, not part of the production
+architecture.
+
 ## Account Setup
 - Azure Free Account created and verified
 - Subscription: "Azure subscription 1"
   - Subscription ID: a3f53e69-47e1-48db-8fda-cd3f740985e8
   - Tenant ID: 2a6e836c-d27a-46c2-a52f-79574dd5bd83
+  - Tenant domain: mohammadabuomargmail.onmicrosoft.com
   - Account: mohammad.abuomar@gmail.com
   - State: Enabled
-- Verified via Azure Cloud Shell (`az account show`) — confirms account/
-  subscription is live. Cloud Shell is ephemeral and pre-authenticated;
-  local CLI install + `az login` still needed in 0.8.2 (out of scope here).
+- Verified via Azure Cloud Shell (`az account show`) in 0.8.1, then via
+  local Azure CLI (`az login` + `az account show`) in 0.8.2 — both
+  confirm the same subscription/tenant
 
 ## AZ-900 Concepts — OCI ↔ Azure Mapping
 
@@ -46,6 +54,12 @@
 **Compute services**
 - VMs, VM Scale Sets, App Service (PaaS web hosting), Azure Container
   Instances, AKS (Kubernetes), Azure Functions (serverless)
+- Azure Functions hosting plans compared: Consumption (Windows) chosen for
+  learning/dev work — true pay-as-you-go with its own always-free monthly
+  grant (1M requests + 400,000 GB-s), scales to zero when idle. Rejected:
+  Flex Consumption (newer, less free-tier-friendly), Functions Premium
+  (always-on minimum instance — burns credit), App Service plan (pay for
+  VM regardless of use), Container Apps (overkill for a single function)
 
 **Networking services**
 - Virtual Networks (VNets) — analog to OCI VCNs from Story 0.6
@@ -64,7 +78,7 @@
 **Cost management**
 - Pricing Calculator (estimate before deploying), TCO Calculator
   (compare on-prem vs cloud cost), Azure Cost Management + Budgets
-  (the budget alert set up above lives here)
+  (the budget alert set up below lives here)
 
 **Governance tools**
 - Azure Policy — enforce rules/compliance across resources (e.g. "only
@@ -86,6 +100,9 @@
   that directly feeds the 0.8.2 auth-strategy decision and 0.8.3/0.8.4's
   RBAC scoping work)
 - Conditional Access, MFA — security policy layer on top of identity
+- Security Defaults — baseline security feature enabled by default on
+  new/free tenants; blocks legacy auth protocols including device code
+  flow (hit this directly in 0.8.2 — see Gotchas below)
 
 ## Part 4 — Guided Projects
 
@@ -104,7 +121,8 @@ running exercises against my own Azure Free Account subscription
 
 **During the exercise**
 - [ ] Choose Free/Basic tier SKUs wherever offered (e.g. B1s VM,
-      Standard_LRS storage, F1 App Service plan)
+      Standard_LRS storage, F1 App Service plan, Consumption (Windows)
+      for Functions)
 - [ ] Avoid regions outside the free-tier-eligible list if prompted
 
 **Immediately after finishing each exercise**
@@ -118,5 +136,61 @@ running exercises against my own Azure Free Account subscription
 - [ ] Cost Management → Cost analysis → confirm spend is $0/trivial
 - [ ] All resources → confirm no orphaned resources remain
 
-## Open Questions for 0.8.2
-- Auth strategy decision: Azure CLI auth vs Service Principal (TBD)
+### Functions Sample Project — Notes
+- Azure Functions require a linked Storage Account for the
+  `AzureWebJobsStorage` app setting — this isn't auto-created in every
+  deployment path (hit this directly: `func azure functionapp publish`
+  failed with "missing host storage configuration" until a Storage
+  Account was created and wired in manually via
+  `az functionapp config appsettings set`)
+- HTTP trigger `authLevel` matters for security: `anonymous` (no key
+  needed — fine for local testing only) vs `function` (per-function key
+  required) vs `admin` (master key, full app access). Tightened
+  `GetStatus` function from `anonymous` → `function` before redeploying;
+  function key retrievable via `az functionapp function keys list`
+
+## Auth Strategy Decision (0.8.2)
+
+**Decision: Azure CLI auth** for infra/azure/ Terraform module (0.8.3+)
+
+Rationale:
+- Solo, local development — no CI/CD yet in this phase
+- Simplest option: Terraform's azurerm provider automatically uses the
+  existing `az login` session, no extra credentials to create/manage
+- Verified working: `terraform apply` against a scratch config using
+  `data "azurerm_client_config"` returned correct subscription/tenant IDs
+
+Deferred hardening: Service Principal auth — revisit if/when CI/CD or
+automation is introduced (a pipeline can't interactively `az login` as
+a personal user). Mirrors the "start functional, harden later" pattern
+already used for OCI's IAM policy (broad → scoped in 0.5.3 → 0.5.4).
+
+## Environment Tracker Update (0.8.2)
+
+Added to Section A (Local Environment), as a local tool — not a new
+Section C, since Azure is not the capstone's deployment target (OCI
+remains Section B):
+
+| Step | Task | Tool / Command | Status | Notes |
+|---|---|---|---|---|
+| 13 | Install Azure CLI (learning/comparative use only, not deployment target) | `curl -sL https://aka.ms/InstallAzureCLIDeb \| sudo bash`; `az login` | Done | Verified via `az account show`/`group list`/`list-locations` (0.8.2). WSL's `gio` can't auto-open browser — paste `az login` URL manually. Terraform `azurerm` provider auth confirmed via CLI auth (SP deferred until CI/CD needed). |
+
+## Gotchas / Debugging Log
+
+- **WSL browser auth:** `az login`'s attempt to auto-open a browser via
+  `gio` fails in WSL ("Operation not supported"). Workaround: copy the
+  printed URL manually into a Windows browser — WSL2's shared localhost
+  networking lets the loopback OAuth redirect (`http://localhost:<port>`)
+  reach back to the CLI's waiting local server regardless.
+- **Device code flow blocked:** `az login --use-device-code` failed with
+  `AADSTS530035: Access has been blocked by security defaults`. Microsoft
+  Entra Security Defaults (on by default for new/free tenants) blocks
+  legacy auth flows including device code. Resolved by using regular
+  browser-based `az login` instead (manual URL paste) rather than
+  disabling Security Defaults.
+- **Function App storage requirement:** see Functions Sample Project
+  notes above.
+
+## Open Questions for 0.8.3
+- None outstanding — auth strategy decided, ready to scaffold
+  `infra/azure/` module
