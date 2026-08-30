@@ -56,6 +56,14 @@ All notable changes to this project will be documented in this file.
 - Makefile targets `compute-output` and `compute-ssh` (0.7.3)
 - `scripts/verify-oci-infra.sh` extended with compute instance state, shape, and public IP verification checks (0.7.5)
 - README "Compute (OCI)" section documenting the compute instance setup and shape decision (0.7.6)
+- Azure Free Account created and verified; `notes/azure-foundations.md` covering the Microsoft Learn AZ-900 fundamentals path and an OCI↔Azure concept mapping (0.8.1)
+- Azure CLI installed and authenticated locally (`az login`); `azurerm` Terraform provider auth verified against a scratch config; auth-strategy decision (Azure CLI auth, Service Principal deferred) documented; Azure CLI added to the Environment tracker (0.8.2)
+- Terraform module under `infra/azure/` provisioning a dedicated `azurerm_resource_group` ("capstone-ai-platform-rg", Australia Southeast) (0.8.3)
+- Terraform outputs (`resource_group_id`, `resource_group_name`, `resource_group_location`) for the Azure infrastructure module (0.8.4)
+- Makefile targets `azure-plan`, `azure-apply`, `azure-output` with fail-fast check for Azure CLI auth (0.8.4)
+- `tags` block (`project`, `story`) added to the Azure resource group, to support a genuine drift-detection test (0.8.5)
+- `scripts/verify-azure-infra.sh` — known-state verification script for Azure CLI auth, resource group state, location, and tags (0.8.5)
+- README "Azure Foundations" section documenting `infra/azure/` usage and OCI↔Azure comparative takeaways (0.8.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -76,3 +84,5 @@ All notable changes to this project will be documented in this file.
 - Chunk IDs in `vector_store.py` were derived from the full source file path rather than just the filename, causing duplicate chunks when the same file was indexed from both the Docker container and host venv paths (different absolute paths resolve to different IDs). Fixed by hashing the filename only (Story 4, 0.4.4)
 - Terraform `oci_core_instance` resource used `image_id` in the `source_details` block, which the provider rejects — corrected to `source_id` (0.7.3)
 - `compute-output` Makefile target passed multiple names to a single `terraform output` call, which only accepts zero or one — split into individual `terraform output -raw` calls per value (0.7.3)
+- Azure CLI's `az login` browser auto-open fails in WSL via `gio` ("Operation not supported") — documented workaround of pasting the login URL manually, relying on WSL2's shared localhost networking for the OAuth loopback redirect (0.8.2)
+- `az login --use-device-code` blocked by Microsoft Entra Security Defaults (`AADSTS530035`) — resolved by using standard browser-based login instead of disabling tenant-level security defaults (0.8.2)
