@@ -222,6 +222,30 @@ infrastructure matches the configuration."
 
 **Env vars:** none introduced — still CLI auth, no .env/.tfvars needed.
 
+## Testing (0.8.5)
+
+**Verify script:** `scripts/verify-azure-infra.sh` — 4 checks: CLI auth,
+resource group provisioning state, location, tags. All passing.
+
+**Idempotency:** confirmed clean before drift test (`make azure-plan`
+→ no changes).
+
+**Drift detection:** added a `tags` block to main.tf (project, story)
+to give Terraform something mutable to test against, since resource
+group `name` is immutable in Azure (can't be renamed — would require
+creating a new RG and moving resources, out of scope for a drift test).
+Manually changed the `story` tag value in the Portal → `make azure-plan`
+correctly detected the mismatch → `make azure-apply` reverted it.
+
+**Fail-fast auth test:** `az logout` → `make azure-plan` → clean error
+("not logged in to Azure CLI. Run 'az login' first."), no raw Terraform
+stack trace, non-zero exit code. Re-authenticated successfully afterward.
+
+**RBAC scope verification:** N/A — no RBAC scaffolding exists to test
+(0.8.3 decision: personal CLI auth/Owner role only, no Service Principal
+or secondary identity). Documented as intentional, consistent with the
+same decision carried through 0.8.3/0.8.4.
+
 ## Gotchas / Debugging Log
 
 - **WSL browser auth:** `az login`'s attempt to auto-open a browser via
@@ -238,6 +262,5 @@ infrastructure matches the configuration."
 - **Function App storage requirement:** see Functions Sample Project
   notes above.
 
-## Open Questions for 0.8.5
-- None outstanding — outputs/Makefile done, ready for
-  scripts/verify-azure-infra.sh + drift/RBAC testing
+## Open Questions for 0.8.6
+- None outstanding — testing complete, ready for review/consolidation pass
