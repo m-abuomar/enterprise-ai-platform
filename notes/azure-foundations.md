@@ -175,6 +175,34 @@ remains Section B):
 |---|---|---|---|---|
 | 13 | Install Azure CLI (learning/comparative use only, not deployment target) | `curl -sL https://aka.ms/InstallAzureCLIDeb \| sudo bash`; `az login` | Done | Verified via `az account show`/`group list`/`list-locations` (0.8.2). WSL's `gio` can't auto-open browser — paste `az login` URL manually. Terraform `azurerm` provider auth confirmed via CLI auth (SP deferred until CI/CD needed). |
 
+## infra/azure/ Module (0.8.3)
+
+First real Terraform-managed Azure resource — mirrors OCI's 0.5.3
+compartment pattern.
+
+**Files:** `provider.tf`, `variables.tf`, `main.tf` in `infra/azure/`
+
+**Resource provisioned:**
+- `azurerm_resource_group.capstone` — name `capstone-ai-platform-rg`,
+  location `australiasoutheast`
+- Direct analog to OCI's `capstone-ai-platform` compartment
+
+**Verified via:**
+- `terraform apply` — clean, 1 added / 0 changed / 0 destroyed
+- `az group show --name capstone-ai-platform-rg` — confirmed
+  independently outside Terraform state
+
+## RBAC / Access Scaffolding (0.8.3)
+
+Decision: No additional RBAC scaffolding created. Personal Azure CLI
+identity (Owner role, subscription-level) is used throughout — no
+Service Principal or secondary identity has a use case in this scope
+(Azure work is comparative/learning only, not the capstone's deployment
+target, and there's no plan to introduce a non-personal identity here).
+Differs from OCI's Story 0.5 approach (dedicated capstone-admins group
++ scoped policy) because OCI is the actual production path and benefits
+from that separation; Azure doesn't have an equivalent need.
+
 ## Gotchas / Debugging Log
 
 - **WSL browser auth:** `az login`'s attempt to auto-open a browser via
@@ -191,6 +219,6 @@ remains Section B):
 - **Function App storage requirement:** see Functions Sample Project
   notes above.
 
-## Open Questions for 0.8.3
-- None outstanding — auth strategy decided, ready to scaffold
-  `infra/azure/` module
+## Open Questions for 0.8.4
+- None outstanding — resource group provisioned, RBAC decision made,
+  ready for outputs.tf + Makefile targets in 0.8.4
