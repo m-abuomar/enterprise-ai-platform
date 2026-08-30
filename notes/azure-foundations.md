@@ -203,6 +203,25 @@ Differs from OCI's Story 0.5 approach (dedicated capstone-admins group
 + scoped policy) because OCI is the actual production path and benefits
 from that separation; Azure doesn't have an equivalent need.
 
+## Outputs & Makefile (0.8.4)
+
+**outputs.tf added:** resource_group_id, resource_group_name,
+resource_group_location — verified via `terraform apply` (0 added/
+changed/destroyed, outputs populated) and `terraform output`
+
+**Makefile targets added** (mirroring oci-plan/oci-apply/oci-output):
+- `azure-plan` / `azure-apply` — fail-fast if `az account show` fails
+  (not logged in)
+- `azure-output` — show current outputs
+
+**Idempotency confirmed:** `make azure-plan` → "No changes. Your
+infrastructure matches the configuration."
+
+**RBAC narrowing:** N/A — no RBAC scaffolding was created in 0.8.3
+(personal CLI auth/Owner role used throughout), so nothing to narrow.
+
+**Env vars:** none introduced — still CLI auth, no .env/.tfvars needed.
+
 ## Gotchas / Debugging Log
 
 - **WSL browser auth:** `az login`'s attempt to auto-open a browser via
@@ -219,6 +238,6 @@ from that separation; Azure doesn't have an equivalent need.
 - **Function App storage requirement:** see Functions Sample Project
   notes above.
 
-## Open Questions for 0.8.4
-- None outstanding — resource group provisioned, RBAC decision made,
-  ready for outputs.tf + Makefile targets in 0.8.4
+## Open Questions for 0.8.5
+- None outstanding — outputs/Makefile done, ready for
+  scripts/verify-azure-infra.sh + drift/RBAC testing

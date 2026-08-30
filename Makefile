@@ -1,4 +1,4 @@
-.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify compute-output compute-ssh
+.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -13,6 +13,9 @@ help:
 	@echo "  oci-verify    - Run known-state verification checks against OCI infra"
 	@echo "  compute-output - Show compute instance outputs (ID, public IP, shape)"
 	@echo "  compute-ssh    - SSH into the capstone compute instance"
+	@echo "  azure-plan    - Preview Azure infrastructure changes"
+	@echo "  azure-apply   - Apply Azure infrastructure changes"
+	@echo "  azure-output  - Show Azure Terraform outputs"
 up:
 	docker compose up -d --build
 down:
@@ -51,3 +54,17 @@ compute-output:
 	echo "instance_shape: $$(terraform output -raw instance_shape)"
 compute-ssh:
 	ssh -i ~/.ssh/oci_capstone_compute ubuntu@$$(cd infra/oci && terraform output -raw instance_public_ip)
+azure-plan:
+	@if ! az account show > /dev/null 2>&1; then \
+		echo "Error: not logged in to Azure CLI. Run 'az login' first."; \
+		exit 1; \
+    fi
+	cd infra/azure && terraform plan
+azure-apply:
+	@if ! az account show > /dev/null 2>&1; then \
+		echo "Error: not logged in to Azure CLI. Run 'az login' first."; \
+		exit 1; \
+	fi
+	cd infra/azure && terraform apply
+azure-output:
+	cd infra/azure && terraform output
