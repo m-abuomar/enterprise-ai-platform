@@ -69,3 +69,38 @@ infrastructure work.
 compute provisioning, SSH key management, resilient automation design
 (retry/backoff logic), infrastructure verification and drift testing,
 pragmatic trade-off decision-making under real platform constraints.
+
+## Story 0.8 — Azure Foundations: Multi-Cloud Literacy
+
+Completed Microsoft's AZ-900 Azure Fundamentals path and built a small,
+Terraform-managed Azure footprint specifically to compare against this
+project's actual OCI-based production infrastructure — not to duplicate
+it.
+
+**What this demonstrates:** the ability to pick up a second cloud
+provider's core concepts quickly by actively mapping them against ones
+already deeply understood, rather than learning Azure "from scratch" as
+if OCI experience didn't exist. Concretely:
+
+- Recognized that OCI compartments, Azure resource groups, and Azure
+  subscriptions all solve the same organizational-boundary problem, just
+  with different granularity defaults
+- Applied the same "start functional, harden later" IaC discipline
+  already used for OCI's IAM policy (broad → scoped) to a different kind
+  of decision on Azure — the auth-strategy choice (CLI auth now, Service
+  Principal deferred until there's an actual automation need), rather
+  than reflexively over-engineering a learning-only environment
+- Built matching tooling on both clouds — `make oci-*` / `make azure-*`,
+  `verify-oci-infra.sh` / `verify-azure-infra.sh` — reinforcing that
+  once IaC discipline is established once, it transfers cleanly to a new
+  provider
+
+**Scope discipline:** explicitly kept Azure resources to a single
+throwaway resource group rather than mirroring the full OCI build
+(networking, compute) — a deliberate choice to avoid scope creep on a
+comparative-learning exercise, documented as a scope note directly in
+`notes/azure-foundations.md` and the README.
+
+**Skills demonstrated:** cross-cloud conceptual mapping, Infrastructure-
+as-Code discipline applied to a second provider, pragmatic scope control
+on a learning task, technical documentation.

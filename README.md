@@ -175,14 +175,57 @@ make compute-ssh      # SSH into the compute instance
 See `notes/oci-compute.md` for the full design writeup, decisions,
 gotchas encountered, and testing summary.
 
+## Azure Foundations
+
+> **Note:** Azure work is for multi-cloud literacy (AZ-900/AI-102 exam
+> prep) and comparative learning only. The capstone's actual deployment
+> target is Oracle Cloud Infrastructure — see "Cloud Foundations (OCI)"
+> and "Compute (OCI)" above.
+
+Completed the Microsoft Learn AZ-900 fundamentals path and built a
+small, throwaway Terraform-managed Azure footprint to compare against
+the OCI-based production architecture.
+
+**Account:** Azure Free Account, subscription-level access via personal
+Azure CLI auth (no Service Principal — no automation/CI-CD use case in
+this learning-only scope).
+
+**Infrastructure (`infra/azure/`):** a single `azurerm_resource_group`
+("capstone-ai-platform-rg", Australia Southeast) — analog to OCI's
+`capstone-ai-platform` compartment. Managed via the same
+plan/apply/output Terraform workflow as the OCI module, with matching
+Makefile targets and a verification script.
+
+**Usage:**
+```bash
+make azure-plan     # preview infrastructure changes
+make azure-apply    # apply infrastructure changes
+make azure-output   # show resource group ID/name/location
+./scripts/verify-azure-infra.sh   # run known-state verification checks
+```
+
+**Key comparative takeaways:**
+- OCI compartments ↔ Azure Resource Groups/Subscriptions
+- OCI IAM Policies ↔ Azure Entra ID + RBAC
+- OCI Availability Domains ↔ Azure Availability Zones
+- Both ecosystems support the same "start functional, harden later" IaC
+  pattern — OCI's IAM policy went broad→scoped (0.5.3→0.5.4); Azure
+  intentionally stayed at personal-auth scope since there's no
+  multi-identity use case here
+
+See `notes/azure-foundations.md` for the full concept writeup,
+decisions, gotchas, and testing summary.
+
 ## Project Structure
 
 ```
 enterprise-ai-platform/
 ├── src/            # Application source code
 ├── tests/          # Test suite (mirrors src/ structure)
-├── scripts/        # setup-venv.sh, check_ollama.py, check_chroma.py
+├── scripts/        # setup-venv.sh, check_ollama.py, check_chroma.py,
+│                    # verify-oci-infra.sh, verify-azure-infra.sh
 ├── notes/          # working notes and design decisions
+├── infra/          # Terraform IaC (oci/, azure/)
 ├── .devcontainer/  # Dev Container configuration
 ├── .env.example    # Environment variable template
 ├── pyproject.toml  # Ruff + pytest configuration
