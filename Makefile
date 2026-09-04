@@ -1,4 +1,4 @@
-.PHONY: help up down shell venv check-ollama check-chroma test oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help up down shell venv check-ollama check-chroma check-qdrant check-pgvector test oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -7,6 +7,9 @@ help:
 	@echo "  shell         - Open a shell in the dev container"
 	@echo "  test          - Run the test suite"
 	@echo "  check-ollama  - Verify Ollama connectivity"
+	@echo "  check-chroma  - Verify Chroma connectivity"
+	@echo "  check-qdrant  - Verify Qdrant connectivity"
+	@echo "  check-pgvector - Verify pgvector connectivity"
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
 	@echo "  oci-apply     - Apply OCI infrastructure changes"
 	@echo "  oci-output    - Show OCI Terraform outputs"
@@ -28,6 +31,10 @@ check-ollama:
 	docker compose exec app python scripts/check_ollama.py
 check-chroma:
 	docker compose exec app python scripts/check_chroma.py
+check-qdrant:
+	docker compose exec app python scripts/check_qdrant.py
+check-pgvector:
+	docker compose exec app python scripts/check_pgvector.py
 test:
 	docker compose exec app pytest
 oci-plan:

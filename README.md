@@ -43,7 +43,8 @@ Two supported paths — pick one:
    (or Command Palette → `Dev Containers: Reopen in Container`).
    Dependencies install automatically.
 4. Common commands (run from a host terminal, not inside the container):
-   `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`.
+   `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
+   `make check-qdrant`, `make check-pgvector`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -59,19 +60,24 @@ Two supported paths — pick one:
 ```bash
    pip install -r requirements.txt
 ```
-4. `make check-ollama` and `make check-chroma` target the Docker container
-   and won't work on this path. With the venv activated, run the
-   healthchecks directly instead:
+4. `make check-ollama`, `make check-chroma`, `make check-qdrant`, and
+   `make check-pgvector` target the Docker container and won't work on this
+   path. With the venv activated, run the healthchecks directly instead:
 ```bash
    python scripts/check_ollama.py
    # Chroma: override for host-side ports first
    CHROMA_HOST=localhost CHROMA_PORT=8001 python scripts/check_chroma.py
+   # Qdrant: override for host-side port
+   QDRANT_HOST=localhost python scripts/check_qdrant.py
+   # pgvector: override for host-side connection
+   PGVECTOR_HOST=localhost python scripts/check_pgvector.py
 ```
 
 ### Both paths
 
 5. Copy the environment template and fill in any required values
-   (Ollama and Chroma hosts differ by path — see comments in the file):
+   (Ollama, Chroma, and pgvector connection details differ by path — see
+   comments in the file):
 ```bash
    cp .env.example .env
 ```
@@ -82,9 +88,11 @@ Two supported paths — pick one:
 7. This project uses [Ollama](https://ollama.com/) for local LLM inference.
    Ensure it's installed and running, then verify connectivity using the
    command for your path (see steps above).
-8. This project uses [Chroma](https://www.trychroma.com/) as the local
-   vector database (runs as a Docker Compose service). Verify connectivity
-   using the command for your path (see steps above).
+8. This project uses [Chroma](https://www.trychroma.com/), [Qdrant](https://qdrant.tech/),
+   and [pgvector](https://github.com/pgvector/pgvector) as local vector
+   databases for hands-on comparison (all three run as Docker Compose
+   services). Verify connectivity using the commands for your path (see
+   steps above).
 
 For the reasoning behind supporting two isolation strategies, see
 [`notes/dev-environment.md`](notes/dev-environment.md).
@@ -117,6 +125,22 @@ CHROMA_HOST=localhost CHROMA_PORT=8001 python -m src.rag_pipeline_v0
 By default it indexes `notes/` and runs a sample query. See
 [`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the full
 design writeup, known limitations, and testing summary.
+
+## Vector Databases Overview (Chroma, Qdrant, pgvector)
+
+In addition to Chroma (the pipeline's current backing store), Qdrant and
+pgvector run locally as Docker Compose services for a hands-on comparison
+of the three approaches — embedded/library-style (Chroma), dedicated
+server-based (Qdrant), and Postgres-extension-based (pgvector).
+
+**Usage:**
+```bash
+make check-qdrant     # verify Qdrant connectivity + read/write
+make check-pgvector   # verify pgvector connectivity + read/write
+```
+
+See [`notes/vector-databases-overview.md`](notes/vector-databases-overview.md)
+for the full comparison, architectural notes, and decision rationale.
 
 ## Cloud Foundations (OCI)
 
@@ -223,6 +247,7 @@ enterprise-ai-platform/
 ├── src/            # Application source code
 ├── tests/          # Test suite (mirrors src/ structure)
 ├── scripts/        # setup-venv.sh, check_ollama.py, check_chroma.py,
+│                    # check_qdrant.py, check_pgvector.py,
 │                    # verify-oci-infra.sh, verify-azure-infra.sh
 ├── notes/          # working notes and design decisions
 ├── infra/          # Terraform IaC (oci/, azure/)
