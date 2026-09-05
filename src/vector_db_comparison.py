@@ -1,115 +1,75 @@
 """
-Sub 1.1.3 (Build, continued) — Comparison runner: indexes and queries the
-same document set across Chroma, Qdrant, and pgvector, capturing timing
-and results for each so they can be compared side by side.
-
-Reuses each DB's existing connect/upsert/query functions
-(src/vector_store.py, src/vector_store_qdrant.py, src/vector_store_pgvector.py)
-rather than duplicating logic — this script is purely orchestration + timing.
+Sub 1.1.4 — Comparison runner, refactored to use the shared
+VectorDBAdapter interface (src/vector_db_adapters.py) instead of
+per-DB wrapper functions. Also adds structured JSON output and basic
+per-DB error handling (a single DB failing doesn't stop the others).
 """
 
+import json
 import time
 from pathlib import Path
 
-from src import vector_store as chroma_store
-from src import vector_store_pgvector as pgvector_store
-from src import vector_store_qdrant as qdrant_store
 from src.document_loader import chunk_documents, get_embedding_model, load_documents
+from src.vector_db_adapters import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
 TOP_K = 3
+RESULTS_PATH = Path(__file__).parent.parent / "notes" / "vector_db_comparison_results.json"
 
 
-def _run_chroma(chunks):
-    client = chroma_store.get_client()
-    collection = chroma_store.get_or_create_collection(client)
-
-    t0 = time.perf_counter()
-    chroma_store.upsert_chunks(collection, chunks)
-    insert_ms = (time.perf_counter() - t0) * 1000
-
-    t0 = time.perf_counter()
-    raw = chroma_store.query(collection, TEST_QUERY, k=TOP_K)
-    query_ms = (time.perf_counter() - t0) * 1000
-
-    results = list(zip(raw["documents"][0], raw["metadatas"][0], raw["distances"][0]))
-    return insert_ms, query_ms, results
-
-
-def _run_qdrant(chunks):
-    client = qdrant_store.get_client()
-    collection_name = qdrant_store.get_or_create_collection(client)
-
-    t0 = time.perf_counter()
-    qdrant_store.upsert_chunks(collection_name, chunks, client=client)
-    insert_ms = (time.perf_counter() - t0) * 1000
-
-    t0 = time.perf_counter()
-    raw = qdrant_store.query(collection_name, TEST_QUERY, k=TOP_K, client=client)
-    query_ms = (time.perf_counter() - t0) * 1000
-
-    results = list(zip(raw["documents"][0], raw["metadatas"][0], raw["distances"][0]))
-    return insert_ms, query_ms, results
-
-
-def _run_pgvector(chunks):
-    conn = pgvector_store.get_client()
-    table_name = pgvector_store.get_or_create_collection(conn)
-
-    t0 = time.perf_counter()
-    pgvector_store.upsert_chunks(table_name, chunks, conn=conn)
-    insert_ms = (time.perf_counter() - t0) * 1000
-
-    t0 = time.perf_counter()
-    raw = pgvector_store.query(table_name, TEST_QUERY, k=TOP_K, conn=conn)
-    query_ms = (time.perf_counter() - t0) * 1000
-
-    results = list(zip(raw["documents"][0], raw["metadatas"][0], raw["distances"][0]))
-    return insert_ms, query_ms, results
-
-
-RUNNERS = {
-    "chroma": _run_chroma,
-    "qdrant": _run_qdrant,
-    "pgvector": _run_pgvector,
-}
-
-
-def run_comparison() -> dict:
+def run_comparison(
+    dataset_dir: str | None = None, query_text: str = TEST_QUERY, k: int = TOP_K
+) -> dict:
     """
-    Load and chunk the shared document set once, then run it through all
-    three DBs. A single DB failing doesn't stop the others — the error is
-    captured and reported instead (see notes/vector-databases-overview.md
-    Known Limitations once documented in Test/Review).
+    Load and chunk the shared document set once, then run it through
+    every registered adapter. A single adapter failing is caught and
+    reported, not raised — the rest of the comparison still completes.
     """
-    notes_dir = Path(__file__).parent.parent / "notes"
-    documents = load_documents(str(notes_dir))
+    notes_dir = dataset_dir or str(Path(__file__).parent.parent / "notes")
+    documents = load_documents(notes_dir)
     chunks = chunk_documents(documents)
     print(f"Loaded {len(documents)} document(s), {len(chunks)} chunk(s)\n")
 
-    # Pre-warm the embedding model before timing starts — otherwise
-    # whichever DB runs first absorbs the one-time model-load cost in
-    # its insert timing, making cross-DB comparisons unfair.
     print("Pre-warming embedding model...")
     get_embedding_model()
     print("Model ready.\n")
 
     results = {}
-    for name, runner in RUNNERS.items():
-        print(f"Running {name}...")
+    for adapter in get_all_adapters():
+        print(f"Running {adapter.name}...")
         try:
-            insert_ms, query_ms, top_results = runner(chunks)
-            results[name] = {
+            adapter.connect()
+            adapter.reset()  # start from a clean slate each comparison run
+
+            t0 = time.perf_counter()
+            adapter.upsert(chunks)
+            insert_ms = (time.perf_counter() - t0) * 1000
+
+            t0 = time.perf_counter()
+            raw = adapter.query(query_text, k=k)
+            query_ms = (time.perf_counter() - t0) * 1000
+
+            top_results = list(zip(raw["documents"][0], raw["metadatas"][0], raw["distances"][0]))
+            results[adapter.name] = {
                 "status": "ok",
-                "insert_time_ms": insert_ms,
-                "query_time_ms": query_ms,
-                "top_results": top_results,
+                "insert_time_ms": round(insert_ms, 1),
+                "query_time_ms": round(query_ms, 1),
+                "top_results": [
+                    {"text": doc[:200], "source": meta.get("source", "unknown"), "distance": dist}
+                    for doc, meta, dist in top_results
+                ],
             }
         except Exception as e:
-            print(f"  {name} FAILED: {e}")
-            results[name] = {"status": "error", "error": str(e)}
+            print(f"  {adapter.name} FAILED: {e}")
+            results[adapter.name] = {"status": "error", "error": str(e)}
 
     return results
+
+
+def save_results(results: dict, path: Path = RESULTS_PATH) -> None:
+    with open(path, "w") as f:
+        json.dump(results, f, indent=2)
+    print(f"\nResults saved to {path}")
 
 
 def print_report(results: dict) -> None:
@@ -123,12 +83,15 @@ def print_report(results: dict) -> None:
             print(f"  FAILED: {r['error']}")
             continue
 
-        print(f"  insert: {r['insert_time_ms']:.1f}ms  query: {r['query_time_ms']:.1f}ms")
-        for i, (doc, meta, dist) in enumerate(r["top_results"]):
-            source = meta.get("source", "unknown")
-            print(f"  [{i}] (distance={dist:.4f}, source={source}) {doc[:80]}...")
+        print(f"  insert: {r['insert_time_ms']}ms  query: {r['query_time_ms']}ms")
+        for i, res in enumerate(r["top_results"]):
+            print(
+                f"  [{i}] (distance={res['distance']:.4f}, "
+                f"source={res['source']}) {res['text'][:80]}..."
+            )
 
 
 if __name__ == "__main__":
     results = run_comparison()
     print_report(results)
+    save_results(results)
