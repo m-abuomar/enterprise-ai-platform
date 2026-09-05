@@ -52,6 +52,26 @@
 - Same deterministic chunk-ID scheme (hash of filename + chunk index) reused across all three for idempotent upserts
 - Qdrant needed an extra translation step: point IDs must be int/UUID, not the string ID Chroma/pgvector accept — solved by hashing the shared string ID down to a stable int
 
+## Implementation Notes (from Sub 1.1.4 Build, continued)
+
+### Comparison runner refactored behind a shared adapter interface
+- src/vector_db_adapters.py introduces a VectorDBAdapter base class with connect()/reset()/upsert()/query(), implemented by ChromaAdapter/QdrantAdapter/PgvectorAdapter
+- src/vector_db_comparison.py now loops over get_all_adapters() instead of three near-duplicate functions — adding a fourth DB later means writing one new adapter class, not touching the runner
+- Results saved to structured JSON (notes/vector_db_comparison_results.json) rather than console-only output
+
+### Stale duplicate chunks bug (found + fixed)
+- Chunk IDs are derived from each chunk's global index in the full chunk list (see 1.1.3 notes) — this index shifts whenever notes/ content changes (95 chunks in 1.1.3, grew to 104 by 1.1.4 after editing this very file)
+- Qdrant and pgvector both persist data across `docker compose down`/`up` (only the containers restart, not the named volumes) — Chroma does too, but the bug didn't surface there in testing
+- Net effect: after editing notes/ content, old chunks (under their old global-index IDs) stuck around alongside new chunks that happened to contain the same text, producing duplicate top-k results
+- Fixed by adding a reset() method to each adapter that wipes the collection/table before every comparison run — appropriate here since this script's purpose is a clean, repeatable, from-scratch benchmark, not incremental indexing
+- Note: the production RAG pipeline (src/vector_store.py, Story 4) intentionally keeps incremental upserts — this bug and fix are scoped to the comparison script only
+- Underlying fragility (global-index-based IDs) is still present and would need a content-hash-based ID scheme to fully resolve — logged as an open question below
+
+### Error handling verified
+- Stopped the qdrant container mid-comparison-run — Qdrant adapter failed cleanly with a caught connection error, Chroma and pgvector still completed successfully
+- Confirmed clean recovery once Qdrant was restarted, no leftover bad state
+
 ## Open questions for Lab/Build
-- Should the comparison runner (src/vector_db_comparison.py) be refactored into a shared adapter interface (planned for Sub 1.1.4)?
+- ~~Should the comparison runner be refactored into a shared adapter interface?~~ Done in 1.1.4 (src/vector_db_adapters.py)
+- Should chunk IDs move from global-index-based to content-hash-based (e.g. hash of source + page_content) to avoid the stale-duplicate issue more fundamentally, rather than relying on reset() to paper over it?
 - Worth normalizing distance scores to a common metric before Test (1.1.5) so cross-DB result quality can be judged fairly, not just ranking order?
