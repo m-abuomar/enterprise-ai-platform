@@ -104,3 +104,49 @@ comparative-learning exercise, documented as a scope note directly in
 **Skills demonstrated:** cross-cloud conceptual mapping, Infrastructure-
 as-Code discipline applied to a second provider, pragmatic scope control
 on a learning task, technical documentation.
+
+## Story 1.1 — Vector Database Comparison (Chroma, Qdrant, pgvector)
+
+Ran Chroma, Qdrant, and pgvector side by side on the same document set
+and query set, using a shared adapter interface so the three genuinely
+different architectures — embedded/library-style, dedicated
+server-based, and Postgres-extension-based — could be compared fairly
+rather than anecdotally.
+
+**What was built:**
+- Connect/upsert/query implementations for all three DBs sharing a
+  consistent interface and the same deterministic chunk-ID scheme, so
+  indexing and querying logic stayed comparable across backends
+  (`src/vector_store.py`, `src/vector_store_qdrant.py`,
+  `src/vector_store_pgvector.py`)
+- A shared `VectorDBAdapter` abstraction
+  (`src/vector_db_adapters.py`) wrapping all three behind a common
+  connect/reset/upsert/query shape — adding a fourth vector DB later
+  is a new adapter class, not a rewrite of the comparison logic
+- A comparison runner producing structured, reusable output (timing +
+  top-k results as JSON) rather than one-off console prints
+- 28 mocked unit tests plus live known-answer retrieval tests validating
+  actual query correctness against real running services, not just
+  mocked logic
+
+**Two real findings, investigated and documented rather than
+hand-waved:**
+- A genuine data-integrity bug: chunk IDs derived from global list
+  position combined with persistent Qdrant/pgvector storage meant
+  editing the source documents left stale duplicate entries in query
+  results after reindexing. Root-caused and fixed with a clean
+  reset-before-index step — and explicitly scoped that fix to the
+  comparison tooling only, since the production RAG pipeline's
+  incremental-upsert behavior is intentional and correct as-is.
+- A cross-DB behavioral difference: Chroma's default distance metric
+  (L2) ranked one borderline query differently than Qdrant/pgvector's
+  cosine metric. Rather than tuning the test until it passed, the
+  finding was verified as a genuine metric-driven difference (not a
+  bug), documented with root cause, and marked as an explicit expected
+  failure in the test suite — visible in every CI run, not silently
+  hidden.
+
+**Skills demonstrated:** comparative technical evaluation
+methodology, adapter/interface design for pluggable backends, root-cause
+debugging of data-integrity issues, test design that surfaces known
+limitations rather than concealing them, technical documentation.

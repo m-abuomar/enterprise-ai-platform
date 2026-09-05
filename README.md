@@ -13,8 +13,8 @@ on Oracle Cloud.
 
 | Stage | Focus | Status |
 |---|---|---|
-| 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | 🚧 In progress |
-| 2 | Cloud Foundations (OCI, IAM, Azure) | 🚧 In progress |
+| 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
+| 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | 🚧 In progress |
 | 4 | Enterprise RAG (hybrid search, RAGAS eval, containerization) | ⬜ Not started |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
@@ -131,16 +131,28 @@ design writeup, known limitations, and testing summary.
 In addition to Chroma (the pipeline's current backing store), Qdrant and
 pgvector run locally as Docker Compose services for a hands-on comparison
 of the three approaches — embedded/library-style (Chroma), dedicated
-server-based (Qdrant), and Postgres-extension-based (pgvector).
+server-based (Qdrant), and Postgres-extension-based (pgvector). All three
+share a common adapter interface (`src/vector_db_adapters.py`) so they can
+be indexed and queried uniformly.
 
 **Usage:**
 ```bash
 make check-qdrant     # verify Qdrant connectivity + read/write
 make check-pgvector   # verify pgvector connectivity + read/write
+
+# Run the full comparison (indexes notes/ into all three, times insert/query,
+# saves results):
+python -m src.vector_db_comparison
 ```
 
-See [`notes/vector-databases-overview.md`](notes/vector-databases-overview.md)
-for the full comparison, architectural notes, and decision rationale.
+Comparison results are saved to
+[`notes/vector_db_comparison_results.json`](notes/vector_db_comparison_results.json).
+Test coverage includes 28 unit tests (mocked) plus live known-answer
+retrieval tests across all three DBs — see
+[`notes/vector-databases-overview.md`](notes/vector-databases-overview.md)
+for the full comparison, architectural notes, decision rationale, and known
+limitations (including a documented case where Chroma's default distance
+metric ranks a query differently than Qdrant/pgvector's).
 
 ## Cloud Foundations (OCI)
 
@@ -201,7 +213,7 @@ gotchas encountered, and testing summary.
 
 ## Azure Foundations
 
-> **Note:** Azure work is for multi-cloud literacy (AZ-900/AI-102 exam
+> **Note:** Azure work is for multi-cloud literacy (AI-901/AZ-305 exam
 > prep) and comparative learning only. The capstone's actual deployment
 > target is Oracle Cloud Infrastructure — see "Cloud Foundations (OCI)"
 > and "Compute (OCI)" above.

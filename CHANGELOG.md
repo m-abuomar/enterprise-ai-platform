@@ -64,9 +64,16 @@ All notable changes to this project will be documented in this file.
 - `tags` block (`project`, `story`) added to the Azure resource group, to support a genuine drift-detection test (0.8.5)
 - `scripts/verify-azure-infra.sh` — known-state verification script for Azure CLI auth, resource group state, location, and tags (0.8.5)
 - README "Azure Foundations" section documenting `infra/azure/` usage and OCI↔Azure comparative takeaways (0.8.6)
+- `notes/vector-databases-overview.md` — Chroma/Qdrant/pgvector study notes: architectural comparison (embedded vs client/server vs Postgres extension), when to choose each (1.1.1)
+- `qdrant` and `pgvector` added as Docker Compose services with persistent volumes; `QDRANT_*`/`PGVECTOR_*` environment variables added to `.env.example` and the `app` service; `make check-qdrant`/`make check-pgvector` Makefile targets and `scripts/check_qdrant.py`/`scripts/check_pgvector.py` healthchecks; `qdrant-client`/`psycopg2-binary` added to `requirements.txt` (1.1.2)
+- `src/vector_store_qdrant.py` and `src/vector_store_pgvector.py` — connect/upsert/query implementations for Qdrant and pgvector, matching `src/vector_store.py`'s interface and deterministic chunk-ID scheme; `src/vector_db_comparison.py` — runner indexing and querying the same document set across all three DBs with timing capture (1.1.3)
+- `src/vector_db_adapters.py` — shared `VectorDBAdapter` interface (`ChromaAdapter`/`QdrantAdapter`/`PgvectorAdapter`) with `connect()`/`reset()`/`upsert()`/`query()`; `src/vector_db_comparison.py` refactored to loop over `get_all_adapters()`, save structured results to `notes/vector_db_comparison_results.json`, and handle per-DB errors without aborting the full run (1.1.4)
+- `tests/test_vector_store_qdrant.py`, `tests/test_vector_store_pgvector.py`, `tests/test_vector_db_adapters.py` — 28 mocked unit tests covering point-ID/chunk-ID determinism, idempotent upserts, adapter wiring, and connection-failure edge cases; `tests/test_vector_db_comparison_quality.py` — live known-answer retrieval tests across all three DBs, skips gracefully without live services (1.1.5)
+- README "Vector Databases Overview" section documenting the Chroma/Qdrant/pgvector comparison setup and usage (1.1.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
+- `notes/vector-databases-overview.md` reorganized from a chronological sub-task log into a topic-based doc (Summary, Concepts, Setup, Implementation, Decisions, Test Results, Known Limitations, Status) (1.1.6)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -86,3 +93,9 @@ All notable changes to this project will be documented in this file.
 - `compute-output` Makefile target passed multiple names to a single `terraform output` call, which only accepts zero or one — split into individual `terraform output -raw` calls per value (0.7.3)
 - Azure CLI's `az login` browser auto-open fails in WSL via `gio` ("Operation not supported") — documented workaround of pasting the login URL manually, relying on WSL2's shared localhost networking for the OAuth loopback redirect (0.8.2)
 - `az login --use-device-code` blocked by Microsoft Entra Security Defaults (`AADSTS530035`) — resolved by using standard browser-based login instead of disabling tenant-level security defaults (0.8.2)
+- `qdrant-client` 1.19.0 removed `.search()` (deprecated since 1.10+) — updated to `.query_points()`, with the renamed `query=` parameter and results read from `response.points` (1.1.3)
+- Comparison timing was misleading on the first run — the embedding model's one-time load cost was absorbed entirely by whichever DB ran first (Chroma), inflating its insert time relative to Qdrant/pgvector — fixed by pre-warming the model before the timed comparison loop (1.1.3)
+- Qdrant/pgvector data persisting across `docker compose down`/`up`, combined with global-chunk-index-based chunk IDs, produced stale duplicate entries in comparison results after editing `notes/` content — fixed by adding a `reset()` step to each adapter before every comparison run (1.1.4)
+
+### Known Limitations
+- Chroma's default L2 distance metric can rank results differently than Qdrant/pgvector's cosine distance on borderline queries — investigated on a live known-answer query, confirmed as an expected metric-driven difference rather than a bug, documented in `notes/vector-databases-overview.md` and marked `pytest.mark.xfail` in `tests/test_vector_db_comparison_quality.py` (1.1.5)
