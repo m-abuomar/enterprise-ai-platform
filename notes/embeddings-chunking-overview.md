@@ -46,6 +46,22 @@ _TBD — filled in during 1.2.6 (Review)._
 - Added to venv + `requirements.txt`: `langchain-text-splitters==1.1.2`, `tiktoken==0.13.0`, `ollama==0.6.2` — no stale-pin issues this time, versions consistent with existing `langchain` family already installed
 - New notebook: `notebooks/02_embeddings_chunking_exploration.ipynb`
 
+**Chunking comparison (real content, notebook step 3):**
+```
+Character (separator="\n\n", chunk_size=500, overlap=50): 21 chunks
+  — hit a "Created a chunk of size 701, which is longer than the
+  specified 500" warning, because a paragraph in the source text had
+  no \n\n to split on and CharacterTextSplitter has no fallback
+Recursive (chunk_size=500, overlap=50): 22 chunks — no warnings,
+  falls back through smaller separators (paragraph → sentence → word)
+  when the primary separator isn't present
+Token (chunk_size=200, overlap=20): 16 chunks
+All 22 recursive-split chunks embedded successfully at 768 dims —
+  confirms the embedding call path works across a real batch, not
+  just the single-chunk smoke test
+```
+Takeaway: `CharacterTextSplitter`'s single-separator limitation is a concrete, observed reason (not just theoretical) to prefer `RecursiveCharacterTextSplitter` as the default strategy going into 1.2.3.
+
 **Gotcha — Jupyter kernel couldn't resolve `localhost` for Ollama:**
 ```
 Jupyter kernel (VS Code) couldn't resolve `localhost` for Ollama's API,
@@ -101,6 +117,7 @@ _TBD — filled in during 1.2.5 (Test)._
 
 ## Known limitations
 - Dimensionality mismatch between production (`all-MiniLM-L6-v2`, 384-dim) and the Ollama path validated in this sub-task (`nomic-embed-text`, 768-dim) — see Setup section above. Unresolved until 1.2.3.
+- `CharacterTextSplitter` produces oversized chunks (no fallback separator) when the source text lacks the configured separator — informs preferring `RecursiveCharacterTextSplitter` as default in 1.2.3.
 
 ## Status
-**In Progress** — Story 1.2.2 (Lab)
+**In Progress** — Story 1.2.2 (Lab) complete, starting 1.2.3 (Build)
