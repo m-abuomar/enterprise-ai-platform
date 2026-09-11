@@ -1,0 +1,15 @@
+"""
+Importing this package registers every chunking strategy with
+src.chunking's registry (via each module's @register_strategy
+decorator, triggered on import).
+
+Adding a new strategy:
+  1. Create src/chunking_strategies/<new_strategy>.py, subclassing
+     ChunkingStrategy and decorating with @register_strategy("<name>")
+  2. Add one import line below
+No existing strategy file or src/chunking.py needs to change.
+"""
+
+from . import recursive, token  # noqa: F401 — imported for registration side effect
+
+__all__ = ["recursive", "token"]

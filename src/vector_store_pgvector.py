@@ -3,20 +3,23 @@ Sub 1.1.3 — pgvector connect/upsert/query, mirroring src/vector_store.py's
 Chroma implementation so all three vector DBs share the same interface
 for a fair comparison.
 
-Uses the same sentence-transformers embedding model and deterministic
-chunk-ID scheme as src/vector_store.py.
+As of 1.2.3: embedding is via an explicit EmbeddingProvider passed by
+the caller. IMPORTANT pgvector-specific constraint: Postgres's vector(N)
+column type fixes N at table-creation time — unlike Qdrant/Chroma,
+switching embedding providers against an EXISTING table isn't just a
+different-sized upsert, it's a hard dimension-mismatch error. The table
+must be dropped and recreated (see reset() in VectorDBAdapter) when
+changing providers.
 """
 
 import os
 
 import psycopg2
-from langchain_core.documents import Document
 
-from src.document_loader import get_embedding_model
-from src.vector_store import _chunk_id
+from src.chunking import Chunk
+from src.embeddings import EmbeddingProvider
 
 DEFAULT_TABLE = "capstone_docs"
-EMBEDDING_DIM = 384  # all-MiniLM-L6-v2 output dim
 
 
 def get_client() -> psycopg2.extensions.connection:
@@ -38,13 +41,21 @@ def get_client() -> psycopg2.extensions.connection:
 
 def get_or_create_collection(
     conn: psycopg2.extensions.connection,
+    embedder: EmbeddingProvider,
     name: str = DEFAULT_TABLE,
 ) -> str:
     """
-    Get or create the pgvector table. Idempotent — safe to call
-    repeatedly. Returns the table name (pgvector's "collection" is just
-    a table with a vector column, unlike Chroma/Qdrant's dedicated
-    collection concept).
+    Get or create the pgvector table. Idempotent IF the table doesn't
+    already exist with a different embedding dimension — CREATE TABLE
+    IF NOT EXISTS is a no-op against an existing table, so calling this
+    with a different embedder.dimension than the table was originally
+    created with does NOT resize the column; upsert_chunks() will then
+    fail with a Postgres dimension-mismatch error. Use reset() to drop
+    and recreate the table when switching providers.
+
+    Returns the table name (pgvector's "collection" is just a table
+    with a vector column, unlike Chroma/Qdrant's dedicated collection
+    concept).
     """
     with conn.cursor() as cur:
         cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
@@ -55,7 +66,7 @@ def get_or_create_collection(
                 text text NOT NULL,
                 source text NOT NULL,
                 chunk_index integer NOT NULL,
-                embedding vector({EMBEDDING_DIM})
+                embedding vector({embedder.dimension})
             );
             """
         )
@@ -65,29 +76,27 @@ def get_or_create_collection(
 
 def upsert_chunks(
     table_name: str,
-    chunks: list[Document],
+    chunks: list[Chunk],
+    embedder: EmbeddingProvider,
     conn: psycopg2.extensions.connection | None = None,
 ) -> int:
     """
     Embed and upsert chunks into the table.
 
-    Idempotent: re-running on the same chunks overwrites existing rows
-    (same deterministic chunk_id via ON CONFLICT) rather than duplicating
-    them — same guarantee as src/vector_store.py's Chroma upsert.
+    Idempotent: chunk.id is content-hash-derived, so re-running on
+    unchanged content overwrites existing rows (ON CONFLICT) rather
+    than duplicating them.
     """
     if not chunks:
         return 0
     if conn is None:
         conn = get_client()
 
-    model = get_embedding_model()
-    texts = [c.page_content for c in chunks]
-    embeddings = model.encode(texts).tolist()
+    texts = [c.text for c in chunks]
+    embeddings = embedder.embed(texts)
 
     with conn.cursor() as cur:
-        for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
-            source = chunk.metadata.get("source", "unknown")
-            chunk_id = _chunk_id(source, i)
+        for chunk, emb in zip(chunks, embeddings):
             cur.execute(
                 f"""
                 INSERT INTO {table_name} (chunk_id, text, source, chunk_index, embedding)
@@ -98,7 +107,7 @@ def upsert_chunks(
                     chunk_index = EXCLUDED.chunk_index,
                     embedding = EXCLUDED.embedding;
                 """,
-                (chunk_id, chunk.page_content, source, i, emb),
+                (chunk.id, chunk.text, chunk.source_id, chunk.chunk_index, emb),
             )
     conn.commit()
     return len(chunks)
@@ -107,6 +116,7 @@ def upsert_chunks(
 def query(
     table_name: str,
     query_text: str,
+    embedder: EmbeddingProvider,
     k: int = 3,
     conn: psycopg2.extensions.connection | None = None,
 ) -> dict:
@@ -114,14 +124,18 @@ def query(
     Embed a query and retrieve the top-k nearest chunks via cosine
     distance (<=> operator).
 
+    `embedder` must be the SAME provider used to index this table —
+    a mismatched dimension will fail the query outright (Postgres
+    rejects a vector literal of the wrong size), which is at least a
+    loud failure rather than silently wrong results.
+
     Returns a dict shaped like Chroma's query() return value, so
     comparison code can treat all three DBs uniformly.
     """
     if conn is None:
         conn = get_client()
 
-    model = get_embedding_model()
-    query_embedding = model.encode([query_text]).tolist()[0]
+    query_embedding = embedder.embed([query_text])[0]
 
     with conn.cursor() as cur:
         cur.execute(
@@ -143,26 +157,44 @@ def query(
 
 
 if __name__ == "__main__":
+    import os
     from pathlib import Path
 
-    from src.document_loader import chunk_documents, load_documents
+    import src.chunking_strategies  # noqa: F401
+    import src.embedding_providers  # noqa: F401
+    from src.chunking import get_chunking_strategy
+    from src.document_loader import load_documents
+    from src.embeddings import get_embedding_provider
 
     notes_dir = Path(__file__).parent.parent / "notes"
 
     documents = load_documents(str(notes_dir))
     print(f"Loaded {len(documents)} document(s)")
 
-    chunks = chunk_documents(documents)
-    print(f"Split into {len(chunks)} chunk(s)")
+    strategy = get_chunking_strategy(
+        os.environ.get("CHUNKING_STRATEGY", "recursive"),
+        chunk_size=int(os.environ.get("CHUNK_SIZE", "500")),
+        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "50")),
+    )
+    chunks: list[Chunk] = []
+    for doc in documents:
+        source_id = doc.metadata.get("source", "unknown")
+        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+    print(f"Split into {len(chunks)} chunk(s) via '{strategy.name}' strategy")
+
+    embedder = get_embedding_provider(
+        os.environ.get("EMBEDDING_PROVIDER", "sentence_transformers"),
+        model_name=os.environ.get("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2"),
+    )
 
     conn = get_client()
-    table_name = get_or_create_collection(conn)
+    table_name = get_or_create_collection(conn, embedder)
 
-    n_indexed = upsert_chunks(table_name, chunks, conn=conn)
+    n_indexed = upsert_chunks(table_name, chunks, embedder, conn=conn)
     print(f"Indexed {n_indexed} chunk(s) into '{table_name}'")
 
     test_query = "How does Docker Compose handle container restarts?"
-    results = query(table_name, test_query, k=3, conn=conn)
+    results = query(table_name, test_query, embedder, k=3, conn=conn)
 
     print(f"\nQuery: {test_query!r}")
     for i, (doc, meta, dist) in enumerate(
