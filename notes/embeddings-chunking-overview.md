@@ -92,6 +92,7 @@ resolves correctly as normal.
 2. **Chroma volume wiped via `docker volume rm enterprise-ai-platform_chroma-data`** to migrate off the old index-based chunk-ID scheme, rather than the (also-built, since removed) `vector_store.py --reset` flag — Docker access needed re-enabling via WSL integration anyway, so the volume route was equally convenient in the moment. Confirmed empty (count=0) post-recreation via a container-side check; host-side venv checks need `CHROMA_HOST=localhost`/`CHROMA_PORT=8001` override since `chroma` only resolves on Docker's internal network.
 3. **`src/`, `vector_store_adapters/` file layout, and a possible `src/capstone/` package rename were all considered and explicitly deferred to 1.2.6** (or later) — general tidiness, not blocking 1.2.3, and better done as one deliberate pass with full visibility rather than piecemeal mid-Build.
 4. **Test suite left broken on purpose.** Confirmed via repo-wide grep: `rag_pipeline_v0.py` (now fixed) plus six test files (`test_document_loader.py`, `test_vector_store.py`, `test_vector_store_qdrant.py`, `test_vector_store_pgvector.py`, `test_vector_db_comparison_quality.py`, `test_retrieval_quality.py`) reference now-removed functions (`chunk_documents`, `get_embedding_model`, `_chunk_id`). Updating them is explicitly 1.2.5 (Test) scope — CI will show red in the interim; this is a known, deliberate state, not an oversight.
+5. **CI confirmed red as expected** (`build-and-smoke-test` on PR #72) — **and surfaced one file not caught by the earlier grep**: `tests/test_vector_db_adapters.py` imports `ChromaAdapter`/`QdrantAdapter`/`PgvectorAdapter` directly from `src.vector_db_adapters`, which no longer exports them (moved to `src/vector_store_adapters/` during this sub-task's registry refactor — missed by the grep since it doesn't reference `get_embedding_model`/`chunk_documents`/`_chunk_id`). Same 1.2.5 fix scope, just an addition to the known list. Confirmed `build-and-smoke-test` is **not a required/blocking status check** on `main`, so the PR can merge with this red state as planned.
 
 ## Test results
 <!-- 1.2.5: retrieval-quality comparison, batching performance numbers -->
@@ -103,7 +104,7 @@ _TBD — filled in during 1.2.5 (Test). Manual end-to-end smoke test passed: 10 
 - Cleanup candidates flagged but not actioned: whether `llm_first_call.py`, `rag_stack_hello.py`, and other early-Story scratch files are still needed — for 1.2.6's code consistency check.
 - `CharacterTextSplitter` produces oversized chunks (no fallback separator) when source text lacks the configured separator — informs preferring `RecursiveCharacterTextSplitter` as default.
 - `rag_pipeline_v0.py`'s vector DB choice is hardcoded to Chroma (via `ChromaAdapter`), not config-selectable like chunking/embedding — deliberate, candidate for 1.2.6.
-- Test suite currently broken (see Decisions #4) — six test files + fixed as of this sub-task in production code only. 1.2.5 owns the fix.
+- Test suite currently broken (see Decisions #4, #5) — 7 files total (6 from the original grep + `test_vector_db_adapters.py`, found via actual CI run). Production code is unaffected. 1.2.5 owns the fix. Confirmed non-blocking for merge.
 
 ## Status
 **In Progress** — Story 1.2.3 (Build) complete, starting 1.2.4
