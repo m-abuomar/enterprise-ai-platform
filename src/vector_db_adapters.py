@@ -3,91 +3,85 @@ Sub 1.1.4 — Shared adapter interface wrapping the three vector DB
 implementations (src/vector_store.py, src/vector_store_qdrant.py,
 src/vector_store_pgvector.py) behind a common connect/upsert/query
 shape, so the comparison runner treats all three uniformly.
+
+As of 1.2.3: same self-registering registry pattern as src/chunking.py
+and src/embeddings.py, for consistency. Concrete adapters live in
+src/vector_store_adapters/ and register themselves via @register_adapter
+on import — adding a new vector DB never requires editing this file.
+
+Each adapter takes an EmbeddingProvider explicitly (constructor arg),
+since embedder.dimension now varies by provider rather than being a
+fixed 384 — connect() creates/gets the DB-native collection/table sized
+for that embedder's dimension.
 """
 
-from langchain_core.documents import Document
+from __future__ import annotations
 
-from src import vector_store as chroma_store
-from src import vector_store_pgvector as pgvector_store
-from src import vector_store_qdrant as qdrant_store
+from src.chunking import Chunk
+from src.embeddings import EmbeddingProvider
 
 
 class VectorDBAdapter:
-    """Common interface all three DB adapters implement."""
+    """Common interface all vector DB adapters implement."""
 
     name: str
 
+    def __init__(self, embedder: EmbeddingProvider):
+        self.embedder = embedder
+
     def connect(self) -> None:
         raise NotImplementedError
 
     def reset(self) -> None:
         raise NotImplementedError
 
-    def upsert(self, chunks: list[Document]) -> int:
+    def upsert(self, chunks: list[Chunk]) -> int:
         raise NotImplementedError
 
     def query(self, query_text: str, k: int = 3) -> dict:
         raise NotImplementedError
 
 
-class ChromaAdapter(VectorDBAdapter):
-    name = "chroma"
-
-    def connect(self) -> None:
-        self.client = chroma_store.get_client()
-        self.collection = chroma_store.get_or_create_collection(self.client)
-
-    def reset(self) -> None:
-        self.client.delete_collection(self.collection.name)
-        self.collection = chroma_store.get_or_create_collection(self.client)
-
-    def upsert(self, chunks: list[Document]) -> int:
-        return chroma_store.upsert_chunks(self.collection, chunks)
-
-    def query(self, query_text: str, k: int = 3) -> dict:
-        return chroma_store.query(self.collection, query_text, k=k)
+# Populated by side effect when adapter modules are imported via
+# @register_adapter — never edited directly, never hardcoded here.
+_ADAPTERS: dict[str, type[VectorDBAdapter]] = {}
 
 
-class QdrantAdapter(VectorDBAdapter):
-    name = "qdrant"
+def register_adapter(name: str):
+    """Decorator — any VectorDBAdapter subclass using this registers
+    itself under `name`. New adapters never require editing this file;
+    they just need their module imported once
+    (see vector_store_adapters/__init__.py)."""
 
-    def connect(self) -> None:
-        self.client = qdrant_store.get_client()
-        self.collection_name = qdrant_store.get_or_create_collection(self.client)
+    def decorator(cls: type[VectorDBAdapter]) -> type[VectorDBAdapter]:
+        if name in _ADAPTERS:
+            raise ValueError(f"Vector DB adapter '{name}' already registered")
+        cls.name = name
+        _ADAPTERS[name] = cls
+        return cls
 
-    def reset(self) -> None:
-        if self.client.collection_exists(self.collection_name):
-            self.client.delete_collection(self.collection_name)
-        self.collection_name = qdrant_store.get_or_create_collection(self.client)
-
-    def upsert(self, chunks: list[Document]) -> int:
-        return qdrant_store.upsert_chunks(self.collection_name, chunks, client=self.client)
-
-    def query(self, query_text: str, k: int = 3) -> dict:
-        return qdrant_store.query(self.collection_name, query_text, k=k, client=self.client)
+    return decorator
 
 
-class PgvectorAdapter(VectorDBAdapter):
-    name = "pgvector"
+def get_all_adapters(embedder: EmbeddingProvider) -> list[VectorDBAdapter]:
+    """Fresh instance of every registered adapter — fresh instances
+    avoid any accidental state leaking between runs. All returned
+    adapters share the SAME embedder instance, so a comparison run is
+    apples-to-apples (same model, same dimension) across DBs.
 
-    def connect(self) -> None:
-        self.conn = pgvector_store.get_client()
-        self.table_name = pgvector_store.get_or_create_collection(self.conn)
-
-    def reset(self) -> None:
-        with self.conn.cursor() as cur:
-            cur.execute(f"DROP TABLE IF EXISTS {self.table_name};")
-        self.conn.commit()
-        self.table_name = pgvector_store.get_or_create_collection(self.conn)
-
-    def upsert(self, chunks: list[Document]) -> int:
-        return pgvector_store.upsert_chunks(self.table_name, chunks, conn=self.conn)
-
-    def query(self, query_text: str, k: int = 3) -> dict:
-        return pgvector_store.query(self.table_name, query_text, k=k, conn=self.conn)
+    Requires src.vector_store_adapters to have been imported first (so
+    registration has happened).
+    """
+    return [cls(embedder) for cls in _ADAPTERS.values()]
 
 
-def get_all_adapters() -> list[VectorDBAdapter]:
-    """Factory returning a fresh instance of every registered adapter —
-    fresh instances avoid any accidental state leaking between runs."""
-    return [ChromaAdapter(), QdrantAdapter(), PgvectorAdapter()]
+def get_adapter(name: str, embedder: EmbeddingProvider) -> VectorDBAdapter:
+    """Resolve a single adapter by name — for callers that want one
+    specific DB rather than the full comparison set."""
+    try:
+        adapter_cls = _ADAPTERS[name]
+    except KeyError:
+        raise ValueError(
+            f"Unknown vector DB adapter '{name}'. Available: {list(_ADAPTERS)}"
+        ) from None
+    return adapter_cls(embedder)
