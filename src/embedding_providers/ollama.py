@@ -6,16 +6,25 @@ NOT compatible with existing Chroma/Qdrant/pgvector collections
 See notes/embeddings-chunking-overview.md, "Dimensionality mismatch"
 (flagged in 1.2.2).
 
-Uses an explicit host, not the ollama package's default client, per
-the 1.2.2 gotcha: a Jupyter kernel running outside the Dev Container
-failed to resolve `localhost` for Ollama's API even though curl/CLI
-worked fine from the same terminal. Inside the Dev Container (the
-project's actual runtime), OLLAMA_HOST=host.docker.internal resolves
-correctly — this provider reads that from config rather than
-hardcoding an override, so it works correctly in both contexts.
+Uses an explicit host, not the ollama package's default client. Reads
+OLLAMA_HOST from config rather than hardcoding an override, so it
+works correctly both inside the Dev Container (host.docker.internal)
+and on the host (127.0.0.1) — see the 1.2.2 kernel/localhost gotcha in
+notes/embeddings-chunking-overview.md for background on why an
+explicit host matters here at all.
+
+As of 1.2.4: uses Ollama's /api/embed endpoint (client.embed(), plural
+"embeddings" in the response), which genuinely accepts a batch of
+inputs in one request. 1.2.2/1.2.3 used /api/embeddings
+(client.embeddings(), singular), which only takes one prompt per call —
+embed() previously looped over that endpoint, one call per text, which
+was documented honestly as fake batching rather than claimed as real.
+That workaround is no longer needed.
 """
 
 from __future__ import annotations
+
+import os
 
 import ollama
 
@@ -28,13 +37,10 @@ _NOMIC_EMBED_TEXT_DIMENSION = 768
 
 @register_provider("ollama")
 class OllamaEmbeddings(EmbeddingProvider):
-    def __init__(
-        self,
-        model_name: str = "nomic-embed-text",
-        host: str = "http://localhost:11434",
-    ):
+    def __init__(self, model_name: str = "nomic-embed-text", host: str | None = None):
         self.model_name = model_name
-        self._client = ollama.Client(host=host)
+        resolved_host = host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+        self._client = ollama.Client(host=resolved_host)
         self._dimension = (
             _NOMIC_EMBED_TEXT_DIMENSION
             if model_name == "nomic-embed-text"
@@ -45,20 +51,32 @@ class OllamaEmbeddings(EmbeddingProvider):
         """Fallback for any Ollama embedding model other than
         nomic-embed-text — embed a throwaway string once to learn its
         output size, rather than hardcoding a table of every model."""
-        sample = self._client.embeddings(model=self.model_name, prompt="probe")
-        return len(sample["embedding"])
+        sample = self._client.embed(model=self.model_name, input="probe")
+        return len(sample["embeddings"][0])
 
     @property
     def dimension(self) -> int:
         return self._dimension
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        # Ollama's /api/embeddings takes one prompt per call — no
-        # native batch endpoint as of the version tested in 1.2.2, so
-        # batching here means "loop with one shared client", not a
-        # single batched request. 1.2.4 revisits whether a newer
-        # Ollama version adds real batch support.
-        return [
-            self._client.embeddings(model=self.model_name, prompt=text)["embedding"]
-            for text in texts
-        ]
+        """Single request via /api/embed — genuinely batched, not a
+        loop over the single-prompt /api/embeddings endpoint (see
+        module docstring for the 1.2.4 change from the earlier
+        loop-based version).
+
+        Fail-fast on error (1.2.4): a timeout/connection/API error
+        from Ollama is re-raised with context (provider, batch size)
+        rather than silently dropping the batch or returning partial
+        results — for this project's small, controllable corpus, a
+        loud failure that names what happened is more useful than
+        skip-and-log, which would need the caller to separately notice
+        something got silently skipped.
+        """
+        try:
+            response = self._client.embed(model=self.model_name, input=texts)
+        except Exception as e:
+            raise RuntimeError(
+                f"Ollama embedding call failed (model={self.model_name!r}, "
+                f"batch_size={len(texts)}): {e}"
+            ) from e
+        return response["embeddings"]

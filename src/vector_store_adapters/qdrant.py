@@ -1,30 +1,156 @@
-"""Qdrant adapter, wrapping src/vector_store_qdrant.py behind the
-common VectorDBAdapter interface."""
+"""
+Qdrant adapter — implements VectorDBAdapter directly against the
+Qdrant client, rather than wrapping a separate vector_store_qdrant.py
+module. See vector_store_adapters/chroma.py's docstring for why this
+consolidation happened in 1.2.4 rather than being deferred to 1.2.6.
+
+Qdrant point IDs must be an unsigned int or UUID, not an arbitrary
+string like Chroma/pgvector accept — _stable_point_id() hashes the
+content-hash chunk.id string down to a stable positive int. Payload
+also stores chunk_id (the original string) so get_ids_for_source()/
+delete() can operate in the same chunk.id string space every other
+adapter uses — Qdrant is the only one of the three where the DB's
+native ID isn't already that string.
+"""
 
 from __future__ import annotations
 
-from src import vector_store_qdrant as qdrant_store
+import hashlib
+import os
+
+from qdrant_client import QdrantClient
+from qdrant_client.http.models import PointStruct
+from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, VectorParams
+
 from src.chunking import Chunk
 from src.vector_db_adapters import VectorDBAdapter, register_adapter
+
+DEFAULT_COLLECTION = "capstone_docs"
+
+
+def _stable_point_id(chunk_id_str: str) -> int:
+    """Hash a content-hash chunk.id string down to a stable positive
+    int, since Qdrant point IDs can't be arbitrary strings."""
+    return int(hashlib.sha256(chunk_id_str.encode()).hexdigest()[:12], 16)
 
 
 @register_adapter("qdrant")
 class QdrantAdapter(VectorDBAdapter):
     def connect(self) -> None:
-        self.client = qdrant_store.get_client()
-        self.collection_name = qdrant_store.get_or_create_collection(self.client, self.embedder)
+        """
+        Connect to Qdrant using QDRANT_HOST/QDRANT_PORT env vars.
+
+        Defaults match the Docker-internal address (qdrant:6333) set in
+        .env.example. Override to localhost when running from the host
+        venv path outside Docker.
+        """
+        host = os.environ.get("QDRANT_HOST", "qdrant")
+        port = int(os.environ.get("QDRANT_PORT", "6333"))
+        self.client = QdrantClient(host=host, port=port)
+        self.collection_name = self._get_or_create_collection()
+
+    def _get_or_create_collection(self) -> str:
+        """
+        Idempotent — safe to call repeatedly. Vector size comes from
+        self.embedder.dimension, not a fixed constant, so switching
+        providers doesn't silently create a mismatched collection.
+
+        NOTE: if a collection already exists with a DIFFERENT vector
+        size than self.embedder.dimension, Qdrant will reject upserts
+        with a dimension-mismatch error — call reset() first.
+        """
+        if not self.client.collection_exists(DEFAULT_COLLECTION):
+            self.client.create_collection(
+                collection_name=DEFAULT_COLLECTION,
+                vectors_config=VectorParams(size=self.embedder.dimension, distance=Distance.COSINE),
+            )
+        return DEFAULT_COLLECTION
 
     def reset(self) -> None:
         if self.client.collection_exists(self.collection_name):
             self.client.delete_collection(self.collection_name)
-        self.collection_name = qdrant_store.get_or_create_collection(self.client, self.embedder)
+        self.collection_name = self._get_or_create_collection()
 
     def upsert(self, chunks: list[Chunk]) -> int:
-        return qdrant_store.upsert_chunks(
-            self.collection_name, chunks, self.embedder, client=self.client
-        )
+        """
+        Idempotent: chunk.id is content-hash-derived, so re-running on
+        unchanged content overwrites existing points (same derived
+        point ID) rather than duplicating them.
+        """
+        if not chunks:
+            return 0
+
+        texts = [c.text for c in chunks]
+        embeddings = self.embedder.embed(texts)
+
+        points = [
+            PointStruct(
+                id=_stable_point_id(chunk.id),
+                vector=emb,
+                payload={
+                    "chunk_id": chunk.id,
+                    "text": chunk.text,
+                    "source": chunk.source_id,
+                    "chunk_index": chunk.chunk_index,
+                },
+            )
+            for chunk, emb in zip(chunks, embeddings)
+        ]
+
+        self.client.upsert(collection_name=self.collection_name, points=points)
+        return len(chunks)
 
     def query(self, query_text: str, k: int = 3) -> dict:
-        return qdrant_store.query(
-            self.collection_name, query_text, self.embedder, k=k, client=self.client
+        """
+        Returns a dict shaped like {"documents": [...], "metadatas":
+        [...], "distances": [...]} to match Chroma's return shape, so
+        comparison code can treat all three DBs uniformly.
+        """
+        query_embedding = self.embedder.embed([query_text])[0]
+
+        response = self.client.query_points(
+            collection_name=self.collection_name, query=query_embedding, limit=k
         )
+        results = response.points
+
+        return {
+            "documents": [[r.payload["text"] for r in results]],
+            "metadatas": [
+                [
+                    {"source": r.payload["source"], "chunk_index": r.payload["chunk_index"]}
+                    for r in results
+                ]
+            ],
+            "distances": [[1 - r.score for r in results]],  # cosine sim -> distance
+        }
+
+    def get_ids_for_source(self, source_id: str) -> set[str]:
+        """Returns chunk.id strings (from the chunk_id payload field),
+        NOT Qdrant's internal hashed int point IDs."""
+        ids: set[str] = set()
+        next_offset = None
+        while True:
+            points, next_offset = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=Filter(
+                    must=[FieldCondition(key="source", match=MatchValue(value=source_id))]
+                ),
+                with_payload=["chunk_id"],
+                limit=256,
+                offset=next_offset,
+            )
+            ids.update(p.payload["chunk_id"] for p in points)
+            if next_offset is None:
+                break
+        return ids
+
+    def delete(self, ids: set[str]) -> int:
+        """Takes chunk.id strings — re-derives each one's hashed point
+        ID via _stable_point_id(), same as upsert() does, so callers
+        never need to know Qdrant uses a different native ID scheme
+        than the other two DBs."""
+        if not ids:
+            return 0
+        point_ids = [_stable_point_id(chunk_id) for chunk_id in ids]
+        self.client.delete(collection_name=self.collection_name, points_selector=point_ids)
+        return len(ids)

@@ -19,8 +19,7 @@ from src.chunking import ChunkingStrategy, register_strategy
 @register_strategy("recursive")
 class RecursiveChunking(ChunkingStrategy):
     def __init__(self, chunk_size: int = 500, chunk_overlap: int = 50):
-        self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
+        super().__init__(chunk_size, chunk_overlap)
         self._splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size, chunk_overlap=chunk_overlap
         )

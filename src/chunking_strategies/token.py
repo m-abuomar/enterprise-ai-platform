@@ -13,8 +13,7 @@ from src.chunking import ChunkingStrategy, register_strategy
 @register_strategy("token")
 class TokenChunking(ChunkingStrategy):
     def __init__(self, chunk_size: int = 200, chunk_overlap: int = 20):
-        self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
+        super().__init__(chunk_size, chunk_overlap)
         self._splitter = TokenTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
     def split(self, text: str) -> list[str]:

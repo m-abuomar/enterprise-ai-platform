@@ -42,6 +42,24 @@ def make_chunk_id(source_id: str, text: str) -> str:
     return f"{source_id}::{digest[:16]}"
 
 
+def validate_chunk_size_overlap(chunk_size: int, chunk_overlap: int) -> None:
+    """Shared validation for any strategy taking chunk_size/chunk_overlap
+    constructor args (not every strategy necessarily will — e.g. a
+    future semantic strategy might not use these at all, hence this
+    isn't baked into ChunkingStrategy's constructor itself).
+
+    Fails loudly at construction, not silently at split time — an
+    overlap >= size either infinite-loops or produces degenerate
+    chunking depending on the underlying splitter's handling. A config
+    typo should be caught immediately, not discovered from confusing
+    chunk output later.
+    """
+    if chunk_overlap >= chunk_size:
+        raise ValueError(
+            f"chunk_overlap ({chunk_overlap}) must be smaller than chunk_size ({chunk_size})"
+        )
+
+
 class ChunkingStrategy(ABC):
     """Common interface every chunking strategy implements.
 
@@ -52,11 +70,37 @@ class ChunkingStrategy(ABC):
 
     name: str
 
+    def __init__(self, chunk_size: int | None = None, chunk_overlap: int | None = None):
+        """Optional base __init__ for the common chunk_size/chunk_overlap
+        case — NOT every strategy necessarily has these (e.g. a future
+        semantic strategy might split on meaning shifts with no fixed
+        size at all), so both default to None and validation only runs
+        when both are actually provided.
+
+        Subclasses that DO use chunk_size/chunk_overlap should call
+        super().__init__(chunk_size, chunk_overlap) instead of
+        re-validating and re-assigning these themselves — centralizes
+        both the validation call and the attribute assignment, so a
+        new strategy can't forget one or the other."""
+        if chunk_size is not None and chunk_overlap is not None:
+            validate_chunk_size_overlap(chunk_size, chunk_overlap)
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+
     @abstractmethod
     def split(self, text: str) -> list[str]:
         raise NotImplementedError
 
     def chunk(self, text: str, source_id: str, metadata: dict | None = None) -> list[Chunk]:
+        if not text or not text.strip():
+            # Empty/whitespace-only text produces zero chunks rather
+            # than erroring — load_documents() already filters
+            # zero-byte files, but this guards any other caller that
+            # might pass empty text directly (e.g. a future
+            # preprocessing step). A document smaller than one chunk
+            # is NOT an error case — the underlying splitters already
+            # handle that correctly, returning a single chunk.
+            return []
         pieces = self.split(text)
         base_metadata = metadata or {}
         return [

@@ -3,13 +3,25 @@ Sub 1.1.4 — Comparison runner, refactored to use the shared
 VectorDBAdapter interface (src/vector_db_adapters.py) instead of
 per-DB wrapper functions. Also adds structured JSON output and basic
 per-DB error handling (a single DB failing doesn't stop the others).
+
+As of 1.2.3: chunking and embedding go through src/chunking.py and
+src/embeddings.py rather than document_loader.py's removed
+chunk_documents()/get_embedding_model(). The embedding provider is
+resolved once and shared across all three adapters, so a comparison
+run is apples-to-apples (same model, same dimension) across DBs.
 """
 
 import json
+import os
 import time
 from pathlib import Path
 
-from src.document_loader import chunk_documents, get_embedding_model, load_documents
+import src.chunking_strategies  # noqa: F401 — registers chunking strategies
+import src.embedding_providers  # noqa: F401 — registers embedding providers
+import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+from src.chunking import Chunk, get_chunking_strategy
+from src.document_loader import load_documents
+from src.embeddings import EmbeddingProvider, get_embedding_provider_from_env
 from src.vector_db_adapters import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
@@ -18,24 +30,46 @@ RESULTS_PATH = Path(__file__).parent.parent / "notes" / "vector_db_comparison_re
 
 
 def run_comparison(
-    dataset_dir: str | None = None, query_text: str = TEST_QUERY, k: int = TOP_K
+    dataset_dir: str | None = None,
+    query_text: str = TEST_QUERY,
+    k: int = TOP_K,
+    embedder: EmbeddingProvider | None = None,
 ) -> dict:
     """
     Load and chunk the shared document set once, then run it through
     every registered adapter. A single adapter failing is caught and
     reported, not raised — the rest of the comparison still completes.
+
+    `embedder` defaults to EMBEDDING_PROVIDER/EMBEDDING_MODEL_NAME from
+    config if not passed explicitly — same resolution as rag_pipeline_v0.py
+    and reset_vector_db.py, kept consistent across entry points.
     """
     notes_dir = dataset_dir or str(Path(__file__).parent.parent / "notes")
     documents = load_documents(notes_dir)
-    chunks = chunk_documents(documents)
-    print(f"Loaded {len(documents)} document(s), {len(chunks)} chunk(s)\n")
 
-    print("Pre-warming embedding model...")
-    get_embedding_model()
-    print("Model ready.\n")
+    strategy = get_chunking_strategy(
+        os.environ.get("CHUNKING_STRATEGY", "recursive"),
+        chunk_size=int(os.environ.get("CHUNK_SIZE", "500")),
+        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "50")),
+    )
+    chunks: list[Chunk] = []
+    for doc in documents:
+        source_id = doc.metadata.get("source", "unknown")
+        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+    print(f"Loaded {len(documents)} document(s), {len(chunks)} chunk(s) via '{strategy.name}'\n")
 
-    results = {}
-    for adapter in get_all_adapters():
+    if embedder is None:
+        embedder = get_embedding_provider_from_env()
+    print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})\n")
+
+    results = {
+        "_meta": {
+            "chunking_strategy": strategy.name,
+            "embedding_provider": embedder.name,
+            "embedding_dimension": embedder.dimension,
+        }
+    }
+    for adapter in get_all_adapters(embedder):
         print(f"Running {adapter.name}...")
         try:
             adapter.connect()
@@ -73,11 +107,19 @@ def save_results(results: dict, path: Path = RESULTS_PATH) -> None:
 
 
 def print_report(results: dict) -> None:
+    meta = results.get("_meta", {})
     print(f"\n{'=' * 60}")
     print(f"Comparison for query: {TEST_QUERY!r}")
+    if meta:
+        print(
+            f"Strategy: {meta['chunking_strategy']}  "
+            f"Provider: {meta['embedding_provider']} (dim={meta['embedding_dimension']})"
+        )
     print(f"{'=' * 60}")
 
     for name, r in results.items():
+        if name == "_meta":
+            continue
         print(f"\n--- {name} ---")
         if r["status"] == "error":
             print(f"  FAILED: {r['error']}")
