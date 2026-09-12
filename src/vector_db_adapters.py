@@ -41,6 +41,25 @@ class VectorDBAdapter:
     def query(self, query_text: str, k: int = 3) -> dict:
         raise NotImplementedError
 
+    def get_ids_for_source(self, source_id: str) -> set[str]:
+        """Return the set of chunk.id values currently stored for this
+        source document. Used to detect orphaned chunks when a document
+        is re-ingested after editing (1.2.4) — the content-hash IDs of
+        unchanged chunks stay the same, but a changed paragraph produces
+        a new ID, leaving the old one stranded unless something notices
+        it's no longer in the new chunk set.
+
+        Returns chunk.id strings regardless of the DB's internal ID
+        representation (e.g. Qdrant's int point IDs) — each adapter is
+        responsible for mapping back to the original string."""
+        raise NotImplementedError
+
+    def delete(self, ids: set[str]) -> int:
+        """Delete chunks by chunk.id (same string ID space as
+        get_ids_for_source, not the DB's internal representation).
+        Returns the number deleted."""
+        raise NotImplementedError
+
 
 # Populated by side effect when adapter modules are imported via
 # @register_adapter — never edited directly, never hardcoded here.
@@ -85,3 +104,30 @@ def get_adapter(name: str, embedder: EmbeddingProvider) -> VectorDBAdapter:
             f"Unknown vector DB adapter '{name}'. Available: {list(_ADAPTERS)}"
         ) from None
     return adapter_cls(embedder)
+
+
+def reconcile_source_chunks(
+    adapter: VectorDBAdapter, source_id: str, new_chunks: list[Chunk]
+) -> dict:
+    """Re-ingest a single source document's chunks, deleting anything
+    orphaned by an edit rather than leaving stale chunks alongside the
+    new ones (1.2.4 — the trade-off flagged/deferred in 1.2.3).
+
+    Content-hash chunk IDs already make unchanged content idempotent
+    (same ID -> overwrite, not duplicate). This handles the other half:
+    a changed paragraph produces a NEW id, so the OLD id for that same
+    position needs explicit cleanup, or it lingers in the collection
+    forever as a stale, orphaned entry.
+
+    Scoped to one source document at a time — comparing the full old
+    vs. new ID set only makes sense within a single document's chunks,
+    not across the whole corpus.
+    """
+    existing_ids = adapter.get_ids_for_source(source_id)
+    new_ids = {c.id for c in new_chunks}
+    orphaned_ids = existing_ids - new_ids
+
+    n_deleted = adapter.delete(orphaned_ids) if orphaned_ids else 0
+    n_upserted = adapter.upsert(new_chunks)
+
+    return {"source_id": source_id, "upserted": n_upserted, "deleted": n_deleted}
