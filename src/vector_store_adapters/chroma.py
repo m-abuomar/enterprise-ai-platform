@@ -33,6 +33,7 @@ import os
 import chromadb
 
 from src.chunking import Chunk
+from src.embeddings import EmbeddingProvider
 from src.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -40,6 +41,17 @@ DEFAULT_COLLECTION = "capstone_docs"
 
 @register_adapter("chroma")
 class ChromaAdapter(VectorDBAdapter):
+    def __init__(self, embedder: EmbeddingProvider, collection_name: str = DEFAULT_COLLECTION):
+        """collection_name defaults to the production collection, but
+        is overridable — needed for test isolation (a dedicated test
+        collection, not production data). This was implicit in the
+        original vector_store.py's get_or_create_collection(name=...)
+        parameter, lost when 1.2.4 hardcoded connect() to
+        DEFAULT_COLLECTION; restored here once test-writing (1.2.5)
+        surfaced the regression."""
+        super().__init__(embedder)
+        self.collection_name = collection_name
+
     def connect(self) -> None:
         """
         Connect to Chroma using CHROMA_HOST/CHROMA_PORT env vars.
@@ -51,11 +63,11 @@ class ChromaAdapter(VectorDBAdapter):
         host = os.environ.get("CHROMA_HOST", "chroma")
         port = int(os.environ.get("CHROMA_PORT", "8000"))
         self.client = chromadb.HttpClient(host=host, port=port)
-        self.collection = self.client.get_or_create_collection(DEFAULT_COLLECTION)
+        self.collection = self.client.get_or_create_collection(self.collection_name)
 
     def reset(self) -> None:
         self.client.delete_collection(self.collection.name)
-        self.collection = self.client.get_or_create_collection(DEFAULT_COLLECTION)
+        self.collection = self.client.get_or_create_collection(self.collection_name)
 
     def upsert(self, chunks: list[Chunk]) -> int:
         """

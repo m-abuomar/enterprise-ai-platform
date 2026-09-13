@@ -5,12 +5,25 @@ Known-answer queries against notes/ content — verifies retrieval keeps
 working as expected as the corpus, chunking, or embedding model change.
 Requires a live Chroma instance and indexed notes/ content; skipped if
 Chroma isn't reachable (e.g. in CI without the service running).
+
+As of 1.2.5: uses a DEDICATED test collection (via ChromaAdapter's
+overridable collection_name — see src/vector_store_adapters/chroma.py),
+not production capstone_docs. This was implicit in the pre-1.2.3
+version of this test and got silently regressed by 1.2.4's
+consolidation, which hardcoded the adapter to the production
+collection name — restored here.
 """
 
 import pytest
 
-from src.document_loader import chunk_documents, load_documents
-from src.vector_store import get_client, get_or_create_collection, query, upsert_chunks
+import src.chunking_strategies  # noqa: F401 — registers chunking strategies
+import src.embedding_providers  # noqa: F401 — registers embedding providers
+from src.chunking import Chunk, get_chunking_strategy
+from src.document_loader import load_documents
+from src.embeddings import get_embedding_provider_from_env
+from src.vector_store_adapters.chroma import ChromaAdapter
+
+TEST_COLLECTION_NAME = "retrieval_quality_test"
 
 KNOWN_ANSWER_CASES = [
     ("Why do I need extra_hosts host-gateway in docker-compose?", "host.docker.internal"),
@@ -26,23 +39,32 @@ KNOWN_ANSWER_CASES = [
 
 
 @pytest.fixture(scope="module")
-def indexed_collection():
-    """Index notes/ into a dedicated test collection, skip if Chroma unreachable."""
+def indexed_adapter():
+    """Index notes/ into a dedicated test collection via ChromaAdapter,
+    skip if Chroma unreachable. Returns the connected adapter, not a
+    raw collection object — tests call adapter.query() directly."""
+    embedder = get_embedding_provider_from_env()
+    adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
+
     try:
-        client = get_client()
-        collection = get_or_create_collection(client, name="retrieval_quality_test")
+        adapter.connect()
     except Exception:
         pytest.skip("Chroma not reachable — skipping retrieval quality test")
 
+    strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
     docs = load_documents("notes")
-    chunks = chunk_documents(docs)
-    upsert_chunks(collection, chunks)
-    return collection
+    chunks: list[Chunk] = []
+    for doc in docs:
+        source_id = doc.metadata.get("source", "unknown")
+        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+
+    adapter.upsert(chunks)
+    return adapter
 
 
 @pytest.mark.parametrize("question,expected_keyword", KNOWN_ANSWER_CASES)
-def test_known_answer_retrieval(indexed_collection, question, expected_keyword):
-    results = query(indexed_collection, question, k=1)
+def test_known_answer_retrieval(indexed_adapter, question, expected_keyword):
+    results = indexed_adapter.query(question, k=1)
     top_doc = results["documents"][0][0]
     assert expected_keyword.lower() in top_doc.lower(), (
         f"Expected {expected_keyword!r} in top result for {question!r}, got: {top_doc[:150]!r}"

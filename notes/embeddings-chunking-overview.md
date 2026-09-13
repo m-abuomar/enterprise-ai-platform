@@ -1,125 +1,113 @@
 # Embeddings & Chunking Strategies — Overview
 
 ## Summary
-<!-- 1.2.6: 2-3 sentence summary of what was built and the key takeaway, once Story 1.2 is complete -->
-_TBD — filled in during 1.2.6 (Review)._
+Built a config-selectable chunking (`recursive`/`token`) and embedding (`sentence_transformers`/`ollama`) layer behind self-registering plugin registries, replacing Story 1.1's hardcoded single-model pipeline. Content-hash chunk IDs and a `reconcile_source_chunks` helper fixed the stale-duplicate-chunk issue from 1.1.4 and added safe re-ingestion on document edit. The test suite (deliberately left broken across 1.2.3/1.2.4) is now fully fixed and substantially expanded — 98 tests, all passing live (97 passed, 1 documented `xfail`) against real Chroma/Qdrant/pgvector/Ollama services.
 
 ## Concepts
 
 ### Embeddings
 - An embedding is a dense vector representation of text — semantically similar text maps to nearby vectors
 - Similarity metrics: cosine vs L2 (Euclidean) vs dot product
-  - Note: Story 1.1.5 found a real Chroma-vs-Qdrant/pgvector ranking difference traced to L2 vs cosine — worth cross-referencing that finding once revisited in 1.2.5 testing
+  - Story 1.1.5's Chroma L2-vs-cosine ranking difference remains a documented `xfail`, confirmed still reproducing in 1.2.5's live test run
 
 ### Chunking strategies
-- **Fixed-size (character) chunking** — simplest, splits on raw character count + separator, ignores document structure
-- **Token-based chunking** — splits by token count (via `tiktoken`), more accurate for LLM context-window budgeting than raw character counts
-- **Recursive/structure-aware chunking** — tries structural separators first (paragraphs → sentences → words), falls back gracefully; generally the best default (LangChain's `RecursiveCharacterTextSplitter`)
-- **Semantic chunking** — embedding-based breakpoints, splits where meaning shifts rather than at fixed sizes
-- **Sliding-window overlap** — adjacent chunks share a few sentences/tokens so context isn't lost at chunk boundaries; typical starting point is ~10-20% of chunk size
+- **Fixed-size (character) chunking** — simplest, ignores document structure
+- **Token-based chunking** — splits by token count (`tiktoken`), more accurate for LLM context-window budgeting
+- **Recursive/structure-aware chunking** — tries structural separators first, falls back gracefully; the project's default
+- **Semantic chunking** — embedding-based breakpoints (not implemented in this project)
+- **Sliding-window overlap** — typical starting point ~10-20% of chunk size
+- **Important cross-strategy pitfall (found in 1.2.5):** `chunk_size`/`chunk_overlap` are NOT directly comparable across strategies — recursive counts characters, token counts tokens (~4 chars/token average in English). Using the same numeric value for both confounds any comparison with a granularity difference, not just a strategy difference.
 
 ## Model comparison
 
 | Model | Library | Dimensions | Notes |
 |---|---|---|---|
-| `all-MiniLM-L6-v2` | sentence-transformers | 384 | **Production default** (`EMBEDDING_PROVIDER=sentence_transformers`) |
-| `nomic-embed-text` | Ollama | 768 | Comparison/experimentation provider (`EMBEDDING_PROVIDER=ollama`) |
-| `llama3.1` | Ollama | 4096 | Already pulled locally (Story 2/3) — completion/tools model, not embedding-capable |
+| `all-MiniLM-L6-v2` | sentence-transformers | 384 | **Production default** |
+| `nomic-embed-text` | Ollama | 768 | Comparison/experimentation provider |
+| `llama3.1` | Ollama | 4096 | Completion/tools model, not embedding-capable |
 
 ## Resources log
 
 | Resource | Link | Takeaway |
 |---|---|---|
-| Ollama `OllamaEmbeddings` reference | https://reference.langchain.com/python/langchain-ollama/embeddings/OllamaEmbeddings | Confirmed the `ollama pull` → embed workflow; ended up using the raw `ollama` client directly instead |
-| Ollama model library | https://ollama.com/library | Source for `nomic-embed-text` and other pullable embedding models |
-| MTEB Leaderboard | https://huggingface.co/spaces/mteb/leaderboard | Filter to Retrieval task specifically — that's what matters for RAG, not overall average |
-| LangChain Text Splitters docs | https://docs.langchain.com/oss/python/integrations/splitters/index | Reference for `RecursiveCharacterTextSplitter`, `CharacterTextSplitter`, `TokenTextSplitter` |
-| "Breaking up is hard to do" (Pinecone/Stack Overflow) | https://stackoverflow.blog/2024/06/06/breaking-up-is-hard-to-do-chunking-in-rag-applications | Chunk size directly trades off embedding specificity vs context loss |
-| Greg Kamradt — 5 Levels of Text Splitting (video) | https://youtu.be/8OJC21T2SL4 | Standard walkthrough: character → recursive → document-specific → semantic → agentic chunking |
-| ChunkViz | https://github.com/gkamradt/ChunkViz | Visual intuition-builder for chunk_size/overlap before writing code |
-| Ollama Embeddings docs (`/api/embed`) | https://docs.ollama.com/capabilities/embeddings | Confirmed a genuine batch endpoint exists, distinct from the single-prompt `/api/embeddings` used in 1.2.2/1.2.3 |
+| Ollama `OllamaEmbeddings` reference | https://reference.langchain.com/python/langchain-ollama/embeddings/OllamaEmbeddings | Confirmed the pull → embed workflow |
+| Ollama model library | https://ollama.com/library | Source for pullable embedding models |
+| MTEB Leaderboard | https://huggingface.co/spaces/mteb/leaderboard | Filter to Retrieval task, not overall average |
+| LangChain Text Splitters docs | https://docs.langchain.com/oss/python/integrations/splitters/index | Reference for splitter classes |
+| "Breaking up is hard to do" (Pinecone/Stack Overflow) | https://stackoverflow.blog/2024/06/06/breaking-up-is-hard-to-do-chunking-in-rag-applications | Chunk size trades off specificity vs context loss |
+| Greg Kamradt — 5 Levels of Text Splitting (video) | https://youtu.be/8OJC21T2SL4 | Standard walkthrough of chunking approaches |
+| ChunkViz | https://github.com/gkamradt/ChunkViz | Visual intuition-builder |
+| Ollama Embeddings docs (`/api/embed`) | https://docs.ollama.com/capabilities/embeddings | Confirmed the genuine batch endpoint |
 
 ## Setup
-
-**Environment (1.2.2):**
-- `nomic-embed-text` pulled via Ollama (274 MB), confirmed live via `/api/embeddings`, 768-dim
-- Added to venv + `requirements.txt`: `langchain-text-splitters==1.1.2`, `tiktoken==0.13.0`, `ollama==0.6.2`
-- `notebooks/02_embeddings_chunking_exploration.ipynb` — compared Character (21 chunks, hit a "chunk longer than specified" warning), Recursive (22 chunks, no warnings), Token (16 chunks) on real content
-
-**Gotcha — Jupyter kernel couldn't resolve `localhost` for Ollama (host-side venv only):**
-```
-Jupyter kernel (VS Code) couldn't resolve `localhost` for Ollama's API,
-even though `curl http://localhost:11434` worked fine from the terminal.
-Fix: use `ollama.Client(host="http://127.0.0.1:11434")` explicitly.
-Scoped to running OUTSIDE the Dev Container (plain venv on host) —
-inside the container, use OLLAMA_HOST=host.docker.internal instead;
-127.0.0.1 inside the container refers to the container itself, not
-the host machine, and will fail to connect (confirmed directly during
-1.2.4 verification — see Test results).
-```
+Environment setup (Ollama pull, chunking libraries, kernel/localhost gotcha) — see git history for full 1.2.2 detail; condensed here to keep this file's size manageable.
 
 ## Implementation
 
-**Chunking (`src/chunking.py` + `src/chunking_strategies/`) — 1.2.3, extended 1.2.4:**
-- `Chunk` dataclass (frozen/immutable): `id`, `text`, `source_id`, `chunk_index`, `metadata`
-- `make_chunk_id(source_id, text)` — SHA-256 hash of `source_id:text`, truncated to 16 hex chars. Replaces Story 1.1.4's `{filename_hash}_{chunk_index}` scheme.
-- `ChunkingStrategy` abstract base — subclasses implement `.split(text) -> list[str]` only. Base class also provides an **optional `__init__(chunk_size=None, chunk_overlap=None)`**: when both are given, it runs `validate_chunk_size_overlap()` and sets `self.chunk_size`/`self.chunk_overlap` — subclasses that use these call `super().__init__(chunk_size, chunk_overlap)` instead of duplicating validation + assignment themselves. Both default to `None` so a future strategy with no fixed size/overlap concept (e.g. semantic chunking) isn't forced to have them.
-- Self-registering strategy pattern via `@register_strategy("name")` + `get_chunking_strategy(name, **kwargs)`.
-- Two strategies: `recursive` (default) and `token`.
-- `chunk()` returns `[]` for empty/whitespace-only text rather than erroring.
-- `validate_chunk_size_overlap(chunk_size, chunk_overlap)` raises `ValueError` if `chunk_overlap >= chunk_size` — called once, from the base `__init__`, not per-strategy.
+**Chunking, Embeddings, Vector DB Adapters (1.2.3/1.2.4)** — self-registering plugin registries (`@register_strategy`, `@register_provider`, `@register_adapter`), content-hash chunk IDs, `reconcile_source_chunks` for re-chunking on document edit, real Ollama batching via `/api/embed`, centralized `get_embedding_provider_from_env()`. Full detail in git history for those sub-tasks.
 
-**Embeddings (`src/embeddings.py` + `src/embedding_providers/`) — 1.2.3, extended 1.2.4:**
-- `EmbeddingProvider` abstract base — `dimension` (abstract property), `embed(texts) -> list[list[float]]` (abstract method), `embed_one()` convenience wrapper.
-- Self-registering pattern: `@register_provider("name")` + `get_embedding_provider(name, **kwargs)`.
-- Two providers: `sentence_transformers` (production default, 384-dim) and `ollama` (`nomic-embed-text`, 768-dim, comparison only).
-- **Real Ollama batching, confirmed working:** `OllamaEmbeddings.embed()` uses the genuine `/api/embed` batch endpoint (`client.embed(model=..., input=[...])`), not the single-prompt `/api/embeddings` looped per-text from 1.2.2/1.2.3. **Verified live** (container, via `host.docker.internal`): 2 input texts → 2 embeddings returned, 768-dim each, single request.
-- Fail-fast error handling: both providers' `embed()` wrap failures in a `RuntimeError` naming provider/model/batch size, chained via `from e`.
-- **Fixed dead-config bug:** `EMBEDDING_MODEL_NAME` was read regardless of `EMBEDDING_PROVIDER`, with a `sentence_transformers`-only default hardcoded at every call site — `EMBEDDING_PROVIDER=ollama` would've silently tried the wrong model name. `OLLAMA_EMBEDDING_MODEL` existed as an unused workaround. Fixed with centralized `get_embedding_provider_from_env()` (`embeddings.py`) + a `_DEFAULT_MODEL_NAMES` dict keyed by provider. Every entry point now calls this one function. `OLLAMA_EMBEDDING_MODEL` removed from `.env`/`.env.example`.
+**Test suite (1.2.5) — the bulk of this sub-task's work:**
 
-**Vector DB adapters (`src/vector_db_adapters.py` + `src/vector_store_adapters/`) — 1.2.3, restructured 1.2.4:**
-- Self-registering registry: `@register_adapter("name")`, `get_all_adapters(embedder)`, `get_adapter(name, embedder)`.
-- **Consolidated the raw store modules directly into their adapters.** `src/vector_store.py`, `vector_store_qdrant.py`, `vector_store_pgvector.py` deleted; logic now lives directly on `ChromaAdapter`/`QdrantAdapter`/`PgvectorAdapter`. Done in 1.2.4 rather than deferred to 1.2.6 since every real caller already used the adapter layer exclusively — only each raw module's own duplicate `__main__` smoke test was lost, already covered by `rag_pipeline_v0.py`/`vector_db_comparison.py`/`reset_vector_db.py`.
-- **Re-chunking on document edit — implemented and verified working end-to-end.** `get_ids_for_source(source_id)`/`delete(ids)` added to every adapter (Qdrant's payload now stores `chunk_id` to reverse-map from its hashed int point IDs). New `reconcile_source_chunks(adapter, source_id, new_chunks)` helper diffs old vs. new chunk IDs per document, deletes orphans, upserts the rest. Wired into `rag_pipeline_v0.py`, which reconciles per-document rather than one flat batch upsert. **Trade-off:** one extra `get_ids_for_source()` round-trip per document during ingestion — negligible at current corpus size. `vector_db_comparison.py` deliberately does NOT use this — it resets the collection before every run, so no orphaned-chunk scenario applies there.
-- **Qdrant `_stable_point_id` collision check — run and passed.** 310 chunks from the real `notes/` corpus → 310 unique point IDs, zero collisions. (Chunk count is 310 here vs. 294 in 1.2.3's original smoke test — the `notes/` folder itself grew during this sub-task, since this very overview file lives there and was being actively edited across 1.2.1–1.2.4. Not a bug; worth remembering the corpus is a moving target while work is in flight.)
-- pgvector's `vector(N)` column fixed at table-creation time — `reset()`'s `DROP TABLE` required, not optional, when switching providers (unchanged since 1.2.3).
+- **Fixed all 7 originally-broken files** (confirmed via fresh `pytest --collect-only`, zero `ImportError`s): `test_document_loader.py`, `test_retrieval_quality.py`, `test_vector_db_adapters.py`, `test_vector_db_comparison_quality.py`, `test_vector_store.py`, `test_vector_store_qdrant.py`, `test_vector_store_pgvector.py`.
+- **Consolidated three files into one.** `test_vector_store.py`/`_qdrant.py`/`_pgvector.py` tested raw store modules that no longer exist separately from their adapters (1.2.4 merged them) — every test intent from all three was folded into `test_vector_db_adapters.py` (now ~40 tests across Chroma/Qdrant/pgvector/registry/`reconcile_source_chunks`), then the three original files deleted. Kept specific valuable assertions (literal SQL content checks, `qdrant-client` 1.19.0 API-change regression comment) rather than losing them in the consolidation.
+- **Found and fixed a real regression**: 1.2.4's adapter consolidation had silently hardcoded every adapter to the production collection/table name, removing the test-isolation capability the original pre-1.2.3 code had (a dedicated `retrieval_quality_test` collection). Restored `collection_name`/`table_name` as an optional constructor parameter on all three adapters, defaulting to production so no existing caller breaks.
+- **New test files** (zero coverage existed before, even pre-Story-1.2): `test_chunking.py` (Chunk/make_chunk_id semantics, both strategies, validation, registry), `test_embeddings.py` (both providers mocked at the library boundary, fail-fast wrapping, **and the regression test for the exact `EMBEDDING_MODEL_NAME`/`OLLAMA_EMBEDDING_MODEL` dead-config bug found in 1.2.4** — guards against it silently reappearing), `test_rag_pipeline_v0.py` (the pipeline's own orchestration logic — per-document reconciliation looping, embedder defaulting — never tested before this sub-task).
+- **Live integration test, new**: `test_reconciliation_live.py` — the one item explicitly carried from 1.2.4. Edits a real document (changes one paragraph, leaves another untouched), re-ingests via `reconcile_source_chunks`, confirms via `get_ids_for_source()` against a real Chroma instance that the collection ends up with exactly the new chunk set. **Passed** when run inside the Dev Container.
+- **Fixed a test-authoring bug found during a live run**: `test_reconcile_source_chunks_deletes_orphans_and_upserts` had an unconfigured `MagicMock` returned from `fake_adapter.delete()` instead of an explicit `return_value=2` — the production code (`reconcile_source_chunks`) was correct throughout; only the test's mock setup was wrong.
+- **Fixed an unrelated deprecation warning** surfaced during a test run: `sentence_transformers`'s `get_sentence_embedding_dimension()` → renamed `get_embedding_dimension()`.
+- **Filename typo caught and fixed**: `test_chuncking.py` → `test_chunking.py` (matching `src/chunking.py`'s spelling).
 
-**Reset tooling (`src/reset_vector_db.py`):**
-- Generic CLI reusing each adapter's `.reset()` — `python -m src.reset_vector_db --db {chroma|qdrant|pgvector|all}`. Uses the centralized `get_embedding_provider_from_env()`.
+**Verification results:**
+- Host venv (mocked/no live services): 88 passed, 10 skipped (all expected — live-service tests skip gracefully).
+- **Dev Container (live services, full run): 97 passed, 1 xfailed, 0 failed, 0 errors.** All 6 `test_retrieval_quality.py` known-answer cases passed; `test_vector_db_comparison_quality.py`'s documented Chroma L2-vs-cosine `xfail` reproduced exactly as expected; both `test_reconciliation_live.py` tests passed.
 
-**Pipeline wiring:**
-- `document_loader.py`: just `load_documents()`.
-- `vector_db_comparison.py`, `rag_pipeline_v0.py`: updated for the 1.2.4 consolidation (import from `src.vector_store_adapters.*` directly) and centralized embedding-provider resolution.
-- `rag_pipeline_v0.py` still hardcoded to Chroma via `ChromaAdapter` — config-selectable DB choice (`VECTOR_DB=...`) remains an open decision: explicitly considered again during 1.2.4 wrap-up, still deferred to 1.2.6 as of this note.
+**Measurement script (1.2.5, `scripts/measure_1_2_5.py`)** — not a pytest test, a one-off script logging real numbers for the two "softer" plan items:
+- Uses dedicated test collections (`strategy_compare_recursive`/`_token`), doesn't touch production data.
+- First run used the same numeric `chunk_size`/`chunk_overlap` for both strategies — confounded by the character-vs-token unit mismatch (see Concepts). Corrected to scale token's config by ~4 (500→125, 50→12) for roughly comparable granularity.
 
 ## Decisions
 
-1. **Dimensionality mismatch (1.2.2) — resolved as Option (c):** support both providers, config-selectable, `sentence_transformers` default.
-2. **Chroma volume wiped** to migrate off the old chunk-ID scheme. Confirmed empty post-recreation.
-3. **General `src/` cleanup, possible `src/capstone/` rename** — deferred to 1.2.6.
-4. **Test suite left broken on purpose (1.2.3), wider blast radius expected after 1.2.4's consolidation** (anything importing the now-deleted `src.vector_store`/`vector_store_qdrant`/`vector_store_pgvector` directly). Confirmed non-blocking for merge; fixing tests is 1.2.5 scope.
-5. **Vector store modules consolidated directly into their adapters (1.2.4)**, not deferred to 1.2.6 — justified since every real caller already used the adapter layer exclusively.
-6. **Ollama's fake batching resolved via the real `/api/embed` endpoint** — confirmed working live (2 texts → 2 embeddings, 768-dim, single request).
-7. **`OLLAMA_EMBEDDING_MODEL` dead-config bug found and fixed** during 1.2.4's config-surface pass.
-8. **`validate_chunk_size_overlap` centralized into `ChunkingStrategy`'s base `__init__`** (optional params) rather than called separately by each strategy — removes duplicated validation calls and duplicated `self.chunk_size`/`self.chunk_overlap` assignment.
-9. **README documentation for extending the plugin pattern (chunking strategy / embedding provider / vector DB adapter) — needed, deferred to 1.2.6**, along with the stale Roadmap table fix already queued there.
-10. **`rag_pipeline_v0.py`'s vector DB choice — reconsidered again at end of 1.2.4, still deferred to 1.2.6.** No new information changed the original reasoning (reverses a deliberate Story 1.1 decision; 1.2.4 already grew larger than planned).
+1. Dimensionality mismatch (1.2.2) resolved as Option (c): both providers, config-selectable, `sentence_transformers` default. *(carried from 1.2.3)*
+2. Chroma volume wiped to migrate off the old chunk-ID scheme. *(carried from 1.2.3)*
+3. General `src/` cleanup, possible `src/capstone/` rename — deferred to 1.2.6. *(carried)*
+4. Vector store modules consolidated directly into adapters (1.2.4), not deferred. *(carried)*
+5. Ollama's fake batching resolved via real `/api/embed`. *(carried from 1.2.4)*
+6. `OLLAMA_EMBEDDING_MODEL` dead-config bug found and fixed; **now has a dedicated regression test** (`test_embeddings.py`) so it can't silently reappear.
+7. README docs for the plugin pattern, and `rag_pipeline_v0.py`'s config-selectable DB choice — both reconsidered again during 1.2.5, still deferred to 1.2.6, no new reasoning to change either call.
+8. **Test-file consolidation** (`test_vector_store*.py` → `test_vector_db_adapters.py`) done deliberately, matching 1.2.4's own production-code consolidation — one file per current architecture layer, not one file per historical module boundary.
+9. **`EMBEDDING_MODEL_NAME` precedence clarified in `.env.example`**: an explicit value always overrides the per-provider default, even across a provider switch — documented explicitly after nearly re-triggering the exact bug it was meant to prevent, this time via a different path (an explicit `.env` value silently overriding an inline `EMBEDDING_PROVIDER` override).
+10. **Chunking-strategy/batching measurements are a one-off script, not pytest tests** — they're numbers to log and interpret, not pass/fail assertions; kept clearly separate rather than forcing them into the test suite.
 
 ## Test results
-- **1.2.3 manual smoke test:** 10 docs → 294 chunks (recursive) → 384-dim embeddings → indexed into Chroma → relevant top result (distance 0.41).
-- **1.2.4 verification — all three items confirmed:**
-  - Ollama `/api/embed` real batching: 2 input texts → 2 embeddings, 768-dim each, single request. Confirmed from inside the Dev Container via `host.docker.internal` (NOT `127.0.0.1` — that only applies to the host-side venv/kernel context from 1.2.2's gotcha; using it inside the container fails with a connection error, confirmed directly).
-  - Qdrant `_stable_point_id` collision check: 310 chunks (real `notes/` corpus, recursive strategy) → 310 unique point IDs, zero collisions.
-  - `reconcile_source_chunks` end-to-end (edit + re-ingest): implemented and wired in; explicit re-run-and-confirm test still deferred to 1.2.5 per original plan (this is the one item NOT independently re-verified this session, since it requires an actual document edit + two pipeline runs to observe).
-- Retrieval-quality comparison across chunking strategies, batching performance numbers, and fixing the (now larger) broken test-file set are 1.2.5 scope.
+
+**Full suite (Dev Container, live services): 97 passed, 1 xfailed, 111s runtime.**
+
+**Chunking strategy comparison** (corrected methodology — token's `chunk_size`/`overlap` scaled to ~125/12 for comparable granularity to recursive's 500/50):
+
+| Query | Recursive (312 chunks) | Token (266 chunks) |
+|---|---|---|
+| Docker Compose restarts | 0.27 — correct, precise | 0.50 — wrong excerpt |
+| Supervised vs unsupervised | 0.43 — correct | **0.33 — better** |
+| RAG existence | 0.33 — correct, precise | 0.57 — correct topic, less precise |
+
+Not a clean "one strategy wins" result — recursive won 2/3 on precision, but token beat it on one query. Genuine, inconclusive-by-design finding at this sample size (3 queries, one small corpus) — not enough to generalize a universal recommendation from. An earlier, uncorrected run used the same numeric `chunk_size` for both strategies and showed recursive winning all 3 — that result is now known to be confounded by the character-vs-token granularity mismatch, not a clean strategy signal. Kept here for the record, but the corrected run above is the credible one.
+
+**Batching performance** (real `/api/embed` vs. individual `embed_one()` calls, 312 chunks):
+
+| Provider | Batched | Unbatched (looped) | Speedup |
+|---|---|---|---|
+| sentence_transformers | 7,495.6 ms | 11,071.6 ms | 1.5x |
+| ollama (`nomic-embed-text`) | 36,343.2 ms | 53,212.7 ms | 1.5x |
+
+The ollama row is the number that actually validates 1.2.4's fix (that provider had the loop-based workaround; sentence_transformers already batched internally via `.encode()` regardless of this Story's work). Real, meaningful ~1.5x speedup confirmed on the provider that mattered. Side finding, not originally asked for but worth noting: Ollama is ~5x slower overall than sentence_transformers for this workload at these settings — a real practical data point for future provider choice. Both providers landing on the identical 1.5x figure could be a real pattern or coincidental at this sample size — not claimed as more than an observation.
 
 ## Known limitations
-- Cleanup candidates flagged but not actioned: `llm_first_call.py`, `rag_stack_hello.py`, other early-Story scratch files — for 1.2.6's code consistency check.
+- Cleanup candidates flagged but not actioned: `llm_first_call.py`, `rag_stack_hello.py`, other early-Story scratch files — for 1.2.6.
 - `CharacterTextSplitter` produces oversized chunks (no fallback separator) when source text lacks the configured separator.
-- `rag_pipeline_v0.py`'s vector DB choice is hardcoded to Chroma — deliberate, still under consideration for 1.2.6.
-- README doesn't yet document how to add a new chunking strategy/embedding provider/vector DB adapter (all three are self-registering plugin patterns as of Story 1.2) — queued for 1.2.6.
-- Test suite broken (7+ files from 1.2.3, wider after 1.2.4's module consolidation) — 1.2.5 owns the fix. Confirmed non-blocking for merge.
-- `reconcile_source_chunks`'s actual edit-and-re-ingest behavior has not been independently exercised end-to-end yet (logic implemented, unit-level reasoning sound, but no live "edit a note, re-run pipeline, confirm old chunk gone" test performed) — carry into 1.2.5.
+- `rag_pipeline_v0.py`'s vector DB choice hardcoded to Chroma — deliberate, still under consideration for 1.2.6.
+- README doesn't document the self-registering plugin pattern (chunking strategy / embedding provider / vector DB adapter) — queued for 1.2.6.
+- Chunking strategy comparison is inconclusive at 3 queries / one small corpus — a real finding (strategy choice measurably changes results) but not enough data to recommend one strategy over the other in general.
+- Two new test collections (`strategy_compare_recursive`, `strategy_compare_token`) persist in Chroma from the measurement script — harmless, clearly named, low priority cleanup candidate.
 
 ## Status
-**Complete** — Story 1.2.4 (Build, continued). All three items flagged for verification confirmed except the re-chunking end-to-end run, explicitly carried into 1.2.5 (Test) as originally planned.
+**Complete** — Story 1.2.5 (Test). Test suite fully fixed, substantially expanded (98 tests), and verified live (97 passed, 1 documented xfail, 0 failures). Both remaining measurement items (chunking comparison, batching numbers) closed with honest methodology notes. Ready for Story 1.2.6 (Review).
