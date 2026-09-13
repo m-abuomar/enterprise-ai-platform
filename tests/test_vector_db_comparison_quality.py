@@ -3,11 +3,27 @@ Sub 1.1.5 — Live known-answer retrieval quality tests across all three
 vector DBs, extending the approach from tests/test_retrieval_quality.py
 (0.4.5). Skips gracefully if any DB is unreachable, so this doesn't break
 CI or a machine without Docker running.
+
+As of 1.2.5: uses src.chunking/src.embeddings instead of the removed
+document_loader.chunk_documents(), and get_all_adapters() now requires
+an explicit embedder (dimension varies by provider).
+
+NOTE: unlike test_retrieval_quality.py (which deliberately uses a
+dedicated test collection), this test resets and reuses each DB's
+PRODUCTION collection/table — that was the original 1.1.5 design
+(mirrors vector_db_comparison.py's own reset-before-run behavior), not
+something changed here. Worth knowing if you run this locally while
+also relying on production data being present.
 """
 
 import pytest
 
-from src.document_loader import chunk_documents, load_documents
+import src.chunking_strategies  # noqa: F401 — registers chunking strategies
+import src.embedding_providers  # noqa: F401 — registers embedding providers
+import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+from src.chunking import Chunk, get_chunking_strategy
+from src.document_loader import load_documents
+from src.embeddings import get_embedding_provider_from_env
 from src.vector_db_adapters import get_all_adapters
 
 KNOWN_ANSWER_QUERIES = [
@@ -32,9 +48,20 @@ KNOWN_ANSWER_QUERIES = [
 ]
 
 
+def _build_chunks() -> list[Chunk]:
+    strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
+    documents = load_documents("notes/")
+    chunks: list[Chunk] = []
+    for doc in documents:
+        source_id = doc.metadata.get("source", "unknown")
+        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+    return chunks
+
+
 def _adapters_reachable():
     try:
-        for adapter in get_all_adapters():
+        embedder = get_embedding_provider_from_env()
+        for adapter in get_all_adapters(embedder):
             adapter.connect()
         return True
     except Exception:
@@ -48,10 +75,10 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def indexed_adapters():
-    documents = load_documents("notes/")
-    chunks = chunk_documents(documents)
+    chunks = _build_chunks()
+    embedder = get_embedding_provider_from_env()
 
-    adapters = get_all_adapters()
+    adapters = get_all_adapters(embedder)
     for adapter in adapters:
         adapter.connect()
         adapter.reset()

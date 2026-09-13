@@ -21,7 +21,7 @@ class SentenceTransformerEmbeddings(EmbeddingProvider):
         # get_embedding_model(). One instance per provider object,
         # its lifetime is whatever the caller decides.
         self._model = SentenceTransformer(model_name)
-        self._dimension = self._model.get_sentence_embedding_dimension()
+        self._dimension = self._model.get_embedding_dimension()
 
     @property
     def dimension(self) -> int:

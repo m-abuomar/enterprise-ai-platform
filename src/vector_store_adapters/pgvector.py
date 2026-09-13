@@ -26,6 +26,12 @@ DEFAULT_TABLE = "capstone_docs"
 
 @register_adapter("pgvector")
 class PgvectorAdapter(VectorDBAdapter):
+    def __init__(self, embedder, table_name: str = DEFAULT_TABLE):
+        """table_name overridable for test isolation — see
+        ChromaAdapter's __init__ docstring for why."""
+        super().__init__(embedder)
+        self.table_name = table_name
+
     def connect(self) -> None:
         """
         Connect to pgvector (Postgres) using PGVECTOR_* env vars.
@@ -57,7 +63,7 @@ class PgvectorAdapter(VectorDBAdapter):
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
             cur.execute(
                 f"""
-                CREATE TABLE IF NOT EXISTS {DEFAULT_TABLE} (
+                CREATE TABLE IF NOT EXISTS {self.table_name} (
                     chunk_id text PRIMARY KEY,
                     text text NOT NULL,
                     source text NOT NULL,
@@ -67,7 +73,7 @@ class PgvectorAdapter(VectorDBAdapter):
                 """
             )
         self.conn.commit()
-        return DEFAULT_TABLE
+        return self.table_name
 
     def reset(self) -> None:
         # Table DROP is REQUIRED here, not optional, when switching

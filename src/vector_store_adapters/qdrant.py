@@ -36,6 +36,12 @@ def _stable_point_id(chunk_id_str: str) -> int:
 
 @register_adapter("qdrant")
 class QdrantAdapter(VectorDBAdapter):
+    def __init__(self, embedder, collection_name: str = DEFAULT_COLLECTION):
+        """collection_name overridable for test isolation — see
+        ChromaAdapter's __init__ docstring for why."""
+        super().__init__(embedder)
+        self.collection_name = collection_name
+
     def connect(self) -> None:
         """
         Connect to Qdrant using QDRANT_HOST/QDRANT_PORT env vars.
@@ -59,12 +65,12 @@ class QdrantAdapter(VectorDBAdapter):
         size than self.embedder.dimension, Qdrant will reject upserts
         with a dimension-mismatch error — call reset() first.
         """
-        if not self.client.collection_exists(DEFAULT_COLLECTION):
+        if not self.client.collection_exists(self.collection_name):
             self.client.create_collection(
-                collection_name=DEFAULT_COLLECTION,
+                collection_name=self.collection_name,
                 vectors_config=VectorParams(size=self.embedder.dimension, distance=Distance.COSINE),
             )
-        return DEFAULT_COLLECTION
+        return self.collection_name
 
     def reset(self) -> None:
         if self.client.collection_exists(self.collection_name):
