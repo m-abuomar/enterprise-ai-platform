@@ -1,0 +1,98 @@
+"""
+Application settings, split into two objects matching two different
+kinds of configuration:
+
+- DeploymentSettings: secrets and deployment-dependent values (DB
+  hosts/ports/credentials, API keys). Sourced from .env / real
+  environment variables via pydantic-settings — never committed to
+  git, varies per environment (host venv vs Dev Container vs a real
+  deployment later).
+
+- AppConfig: tunable defaults with sensible values, version-controlled
+  in config.yml (chunking strategy/size/overlap, embedding provider,
+  vector DB choice). These aren't secrets and aren't environment-
+  specific — they're product behavior, meant to be reviewed and
+  changed deliberately via a PR, not hidden in an untracked .env file.
+
+Two objects rather than one merged settings object — see
+notes/embeddings-chunking-overview.md, 1.2.6 Decisions, for the
+two-vs-one tradeoff writeup. In short: at this project's scale (one
+YAML file, one .env file, no CLI-arg overrides), a single merged
+object's main advantage (uniform precedence across many sources)
+isn't a problem this project has, while two objects map directly
+onto the .env-vs-config.yml mental model and are easier to review.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_CONFIG_PATH = Path(__file__).parent.parent / "config.yml"
+
+
+class DeploymentSettings(BaseSettings):
+    """Secrets and deployment-dependent values — sourced from .env /
+    real environment variables. Field names match the existing
+    .env/.env.example variable names exactly, so no renaming is
+    needed anywhere else in the codebase.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
+
+    app_env: str = Field(default="development", alias="APP_ENV")
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+
+    ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
+
+    chroma_host: str = Field(default="chroma", alias="CHROMA_HOST")
+    chroma_port: int = Field(default=8000, alias="CHROMA_PORT")
+
+    qdrant_host: str = Field(default="qdrant", alias="QDRANT_HOST")
+    qdrant_port: int = Field(default=6333, alias="QDRANT_PORT")
+
+    pgvector_host: str = Field(default="pgvector", alias="PGVECTOR_HOST")
+    pgvector_port: int = Field(default=5432, alias="PGVECTOR_PORT")
+    pgvector_user: str = Field(default="capstone", alias="PGVECTOR_USER")
+    pgvector_password: str = Field(default="", alias="PGVECTOR_PASSWORD")
+    pgvector_db: str = Field(default="capstone_vectors", alias="PGVECTOR_DB")
+
+
+class ChunkingConfig(BaseModel):
+    strategy: str = "recursive"
+    chunk_size: int = 500
+    chunk_overlap: int = 50
+
+
+class EmbeddingConfig(BaseModel):
+    provider: str = "sentence_transformers"
+    # None -> let get_embedding_provider_from_config()'s per-provider
+    # default table decide (see src/embeddings.py) — an explicit value
+    # here always overrides that default, same precedence rule
+    # documented in .env.example for EMBEDDING_MODEL_NAME.
+    model_name: str | None = None
+
+
+class AppConfig(BaseModel):
+    """Tunable, version-controlled defaults — loaded from config.yml.
+    Not secrets, not environment-specific; product behavior meant to
+    be reviewed via a normal PR when changed."""
+
+    vector_db: str = "chroma"
+    chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
+    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+
+    @classmethod
+    def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
+        """Load from config.yml. Missing file falls back to all
+        defaults above, rather than raising — a fresh checkout without
+        a config.yml should still run with sensible behavior."""
+        path = Path(path)
+        if not path.exists():
+            return cls()
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+        return cls(**data)

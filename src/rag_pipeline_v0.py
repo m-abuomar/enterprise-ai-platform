@@ -5,23 +5,19 @@ load -> chunk -> embed -> store -> retrieve, wired together in one
 runnable script. No LLM generation yet — that's later Story 4 / Story 5
 territory once MCP/orchestration comes in.
 
-As of 1.2.3: chunking and embedding go through src/chunking.py and
-src/embeddings.py (config-selectable strategy/provider) rather than
-document_loader.py's removed chunk_documents(). See
-notes/embeddings-chunking-overview.md.
+As of 1.2.6: chunking strategy/size/overlap, embedding provider/model,
+and vector DB choice are all read from AppConfig (config.yml) — these
+are tunable product behavior, not deployment secrets, so they live in
+version-controlled config rather than .env/env vars. See
+src/settings.py and notes/embeddings-chunking-overview.md.
 
-Storage goes through ChromaAdapter (src/vector_store_adapters/chroma.py)
-— its implementation was originally in a separate vector_store.py
-module, merged directly into the adapter as of 1.2.4 (see chroma.py's
-docstring). Deliberately still hardcoded to Chroma, not
-config-selectable: Story 1.1 decided Chroma is the production backing
-store, Qdrant/pgvector are comparison-only (vector_db_comparison.py).
-Making the pipeline's vector DB itself config-selectable (VECTOR_DB=...
-via get_adapter()) would reverse that decision — considered out of
-scope for 1.2.3, a candidate for 1.2.6 if still wanted then.
+The vector DB is now genuinely config-selectable (config.yml's
+vector_db field) via the adapter registry (get_adapter), reversing
+the earlier decision to hardcode ChromaAdapter — Story 1.1's "Chroma
+is production" default is now just config.yml's *default value*,
+not something baked into this file.
 """
 
-import os
 from pathlib import Path
 
 import src.chunking_strategies  # noqa: F401 — registers chunking strategies
@@ -29,24 +25,26 @@ import src.embedding_providers  # noqa: F401 — registers embedding providers
 import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from src.chunking import Chunk, get_chunking_strategy
 from src.document_loader import load_documents
-from src.embeddings import EmbeddingProvider, get_embedding_provider_from_env
-from src.vector_db_adapters import reconcile_source_chunks
-from src.vector_store_adapters.chroma import ChromaAdapter
+from src.embeddings import EmbeddingProvider, get_embedding_provider_from_config
+from src.settings import AppConfig
+from src.vector_db_adapters import get_adapter, reconcile_source_chunks
 
 
 def run_pipeline(
     source_dir: str,
     test_query: str,
     embedder: EmbeddingProvider | None = None,
+    config: AppConfig | None = None,
     k: int = 3,
 ) -> dict:
     """Run the full load -> chunk -> embed -> store -> retrieve pipeline.
 
-    `embedder` defaults to config (EMBEDDING_PROVIDER/EMBEDDING_MODEL_NAME)
-    if not passed explicitly — same resolution used across every other
-    entry point (vector_db_comparison.py, reset_vector_db.py), kept
-    consistent so a pipeline run behaves the same way unless the
-    caller deliberately overrides it.
+    `config` defaults to AppConfig.load() (config.yml) if not passed
+    explicitly — controls chunking strategy/size/overlap and which
+    vector DB adapter is used. `embedder` independently defaults to
+    config.embedding's resolution if not passed explicitly — kept as
+    a separate override so callers (tests, the measurement script) can
+    swap just the embedder without needing a whole different config.yml.
 
     Chunks are reconciled per source document (src.vector_db_adapters.
     reconcile_source_chunks), not upserted as one flat batch — this is
@@ -54,21 +52,25 @@ def run_pipeline(
     (old content-hash IDs no longer present in the new chunk set) get
     deleted, not left stranded alongside the new ones (1.2.4).
     """
+    if config is None:
+        config = AppConfig.load()
+
     documents = load_documents(source_dir)
     print(f"Loaded {len(documents)} document(s) from {source_dir}")
 
     strategy = get_chunking_strategy(
-        os.environ.get("CHUNKING_STRATEGY", "recursive"),
-        chunk_size=int(os.environ.get("CHUNK_SIZE", "500")),
-        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "50")),
+        config.chunking.strategy,
+        chunk_size=config.chunking.chunk_size,
+        chunk_overlap=config.chunking.chunk_overlap,
     )
 
     if embedder is None:
-        embedder = get_embedding_provider_from_env()
+        embedder = get_embedding_provider_from_config(config)
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
-    adapter = ChromaAdapter(embedder)
+    adapter = get_adapter(config.vector_db, embedder)
     adapter.connect()
+    print(f"Using vector DB adapter '{adapter.name}'")
 
     total_upserted = 0
     total_deleted = 0

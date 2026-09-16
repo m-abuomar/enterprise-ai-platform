@@ -1,0 +1,14 @@
+# Tunable application defaults — version-controlled, reviewed via PR.
+# Deployment-dependent values (DB hosts, ports, credentials) live in
+# .env instead, not here. See src/settings.py for the split rationale.
+
+vector_db: chroma  # chroma | qdrant | pgvector
+
+chunking:
+  strategy: recursive  # recursive | token
+  chunk_size: 500
+  chunk_overlap: 50
+
+embedding:
+  provider: sentence_transformers  # sentence_transformers | ollama
+  model_name: null  # null -> per-provider default (see src/embeddings.py)

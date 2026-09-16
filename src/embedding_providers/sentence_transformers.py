@@ -2,7 +2,7 @@
 Production default: sentence-transformers/all-MiniLM-L6-v2 (384-dim).
 Matches existing Chroma/Qdrant/pgvector collections from Story 1.1 —
 this is the provider get_embedding_provider() resolves to unless
-config explicitly overrides EMBEDDING_PROVIDER.
+config.yml's embedding.provider explicitly overrides it.
 """
 
 from __future__ import annotations

@@ -18,7 +18,6 @@ in 1.2.2 notes as exactly the pattern to move away from).
 
 from __future__ import annotations
 
-import os
 from abc import ABC, abstractmethod
 
 
@@ -85,29 +84,41 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
     return provider_cls(**kwargs)
 
 
-# Per-provider default model name, used only when EMBEDDING_MODEL_NAME
-# isn't set — each provider's own class default would otherwise only
-# apply to sentence_transformers (whichever provider was hardcoded
-# first at each call site), silently wrong for any other provider.
-# 1.2.4 found EMBEDDING_MODEL_NAME being read regardless of
-# EMBEDDING_PROVIDER at every call site (rag_pipeline_v0.py,
-# vector_db_comparison.py, reset_vector_db.py) — a leftover
-# OLLAMA_EMBEDDING_MODEL var was declared in .env.example but never
-# actually consumed anywhere. Centralizing here instead of fixing each
-# call site separately, so it can't drift out of sync again.
+# Per-provider default model name, used only when config.yml's
+# embedding.model_name is null/unset — each provider's own class
+# default would otherwise only apply to sentence_transformers,
+# silently wrong for any other provider. 1.2.4 found this exact bug
+# with the equivalent env-var-based design; kept as a per-provider
+# table here for the same reason, now serving config.yml instead.
 _DEFAULT_MODEL_NAMES = {
     "sentence_transformers": "all-MiniLM-L6-v2",
     "ollama": "nomic-embed-text",
 }
 
 
-def get_embedding_provider_from_env() -> EmbeddingProvider:
-    """Resolve the embedding provider from EMBEDDING_PROVIDER/
-    EMBEDDING_MODEL_NAME env vars, with a correct per-provider default
-    model name if EMBEDDING_MODEL_NAME isn't set. Single source of
-    truth for this resolution — every entry point should call this
-    rather than reading the env vars directly, so the default-model
-    logic only exists once."""
-    provider_name = os.environ.get("EMBEDDING_PROVIDER", "sentence_transformers")
-    model_name = os.environ.get("EMBEDDING_MODEL_NAME", _DEFAULT_MODEL_NAMES.get(provider_name, ""))
+def get_embedding_provider_from_config(config=None) -> EmbeddingProvider:
+    """Resolve the embedding provider from AppConfig (config.yml),
+    with a correct per-provider default model name if
+    config.embedding.model_name isn't set. Single source of truth for
+    this resolution — every entry point should call this rather than
+    reading config.yml directly, so the default-model logic only
+    exists once.
+
+    As of 1.2.6: provider/model choice moved from EMBEDDING_PROVIDER/
+    EMBEDDING_MODEL_NAME env vars to config.yml — these are tunable
+    product behavior, not deployment secrets, so they belong in
+    version-controlled config rather than .env. See
+    notes/embeddings-chunking-overview.md, 1.2.6 Decisions.
+
+    `config` defaults to AppConfig.load() if not passed explicitly —
+    accepting it as a parameter (rather than always loading internally)
+    keeps this testable without needing a real config.yml on disk.
+    """
+    from src.settings import AppConfig
+
+    if config is None:
+        config = AppConfig.load()
+
+    provider_name = config.embedding.provider
+    model_name = config.embedding.model_name or _DEFAULT_MODEL_NAMES.get(provider_name, "")
     return get_embedding_provider(provider_name, model_name=model_name)

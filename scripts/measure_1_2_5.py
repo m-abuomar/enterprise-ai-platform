@@ -23,7 +23,7 @@ import src.chunking_strategies  # noqa: F401 — registers chunking strategies
 import src.embedding_providers  # noqa: F401 — registers embedding providers
 from src.chunking import Chunk, get_chunking_strategy
 from src.document_loader import load_documents
-from src.embeddings import get_embedding_provider_from_env
+from src.embeddings import get_embedding_provider_from_config
 from src.vector_store_adapters.chroma import ChromaAdapter
 
 QUERIES = [
@@ -46,7 +46,7 @@ STRATEGY_CONFIGS = {
 
 
 def compare_strategies():
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
     documents = load_documents("notes")
 
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
@@ -75,7 +75,7 @@ def compare_strategies():
 
 
 def measure_batching():
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
     documents = load_documents("notes")
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
     chunks: list[Chunk] = []

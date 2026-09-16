@@ -4,15 +4,16 @@ VectorDBAdapter interface (src/vector_db_adapters.py) instead of
 per-DB wrapper functions. Also adds structured JSON output and basic
 per-DB error handling (a single DB failing doesn't stop the others).
 
-As of 1.2.3: chunking and embedding go through src/chunking.py and
-src/embeddings.py rather than document_loader.py's removed
-chunk_documents()/get_embedding_model(). The embedding provider is
-resolved once and shared across all three adapters, so a comparison
-run is apples-to-apples (same model, same dimension) across DBs.
+As of 1.2.6: chunking strategy/size/overlap and embedding provider/
+model are read from AppConfig (config.yml) — tunable product behavior,
+not deployment secrets. NOTE: this tool deliberately does NOT use
+config.yml's vector_db field — it exists specifically to compare ALL
+three DBs regardless of which one is configured as the active choice
+elsewhere (rag_pipeline_v0.py). Unlike the pipeline, this file keeps
+using get_all_adapters(), not get_adapter().
 """
 
 import json
-import os
 import time
 from pathlib import Path
 
@@ -21,7 +22,8 @@ import src.embedding_providers  # noqa: F401 — registers embedding providers
 import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from src.chunking import Chunk, get_chunking_strategy
 from src.document_loader import load_documents
-from src.embeddings import EmbeddingProvider, get_embedding_provider_from_env
+from src.embeddings import EmbeddingProvider, get_embedding_provider_from_config
+from src.settings import AppConfig
 from src.vector_db_adapters import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
@@ -34,23 +36,28 @@ def run_comparison(
     query_text: str = TEST_QUERY,
     k: int = TOP_K,
     embedder: EmbeddingProvider | None = None,
+    config: AppConfig | None = None,
 ) -> dict:
     """
     Load and chunk the shared document set once, then run it through
     every registered adapter. A single adapter failing is caught and
     reported, not raised — the rest of the comparison still completes.
 
-    `embedder` defaults to EMBEDDING_PROVIDER/EMBEDDING_MODEL_NAME from
-    config if not passed explicitly — same resolution as rag_pipeline_v0.py
-    and reset_vector_db.py, kept consistent across entry points.
+    `config` defaults to AppConfig.load() (config.yml) for chunking
+    strategy/size/overlap. `embedder` independently defaults to
+    config.embedding's resolution if not passed explicitly — same
+    pattern as rag_pipeline_v0.py, kept consistent across entry points.
     """
+    if config is None:
+        config = AppConfig.load()
+
     notes_dir = dataset_dir or str(Path(__file__).parent.parent / "notes")
     documents = load_documents(notes_dir)
 
     strategy = get_chunking_strategy(
-        os.environ.get("CHUNKING_STRATEGY", "recursive"),
-        chunk_size=int(os.environ.get("CHUNK_SIZE", "500")),
-        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "50")),
+        config.chunking.strategy,
+        chunk_size=config.chunking.chunk_size,
+        chunk_overlap=config.chunking.chunk_overlap,
     )
     chunks: list[Chunk] = []
     for doc in documents:
@@ -59,7 +66,7 @@ def run_comparison(
     print(f"Loaded {len(documents)} document(s), {len(chunks)} chunk(s) via '{strategy.name}'\n")
 
     if embedder is None:
-        embedder = get_embedding_provider_from_env()
+        embedder = get_embedding_provider_from_config(config)
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})\n")
 
     results = {

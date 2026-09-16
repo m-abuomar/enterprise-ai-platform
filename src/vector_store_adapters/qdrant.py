@@ -16,13 +16,14 @@ native ID isn't already that string.
 from __future__ import annotations
 
 import hashlib
-import os
 
 from qdrant_client import QdrantClient
 from qdrant_client.http.models import PointStruct
 from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, VectorParams
 
 from src.chunking import Chunk
+from src.embeddings import EmbeddingProvider
+from src.settings import DeploymentSettings
 from src.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -36,7 +37,7 @@ def _stable_point_id(chunk_id_str: str) -> int:
 
 @register_adapter("qdrant")
 class QdrantAdapter(VectorDBAdapter):
-    def __init__(self, embedder, collection_name: str = DEFAULT_COLLECTION):
+    def __init__(self, embedder: EmbeddingProvider, collection_name: str = DEFAULT_COLLECTION):
         """collection_name overridable for test isolation — see
         ChromaAdapter's __init__ docstring for why."""
         super().__init__(embedder)
@@ -44,15 +45,15 @@ class QdrantAdapter(VectorDBAdapter):
 
     def connect(self) -> None:
         """
-        Connect to Qdrant using QDRANT_HOST/QDRANT_PORT env vars.
+        Connect to Qdrant using DeploymentSettings (qdrant_host/qdrant_port,
+        sourced from .env — QDRANT_HOST/QDRANT_PORT).
 
         Defaults match the Docker-internal address (qdrant:6333) set in
         .env.example. Override to localhost when running from the host
         venv path outside Docker.
         """
-        host = os.environ.get("QDRANT_HOST", "qdrant")
-        port = int(os.environ.get("QDRANT_PORT", "6333"))
-        self.client = QdrantClient(host=host, port=port)
+        deployment = DeploymentSettings()
+        self.client = QdrantClient(host=deployment.qdrant_host, port=deployment.qdrant_port)
         self.collection_name = self._get_or_create_collection()
 
     def _get_or_create_collection(self) -> str:

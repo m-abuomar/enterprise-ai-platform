@@ -104,3 +104,112 @@ comparative-learning exercise, documented as a scope note directly in
 **Skills demonstrated:** cross-cloud conceptual mapping, Infrastructure-
 as-Code discipline applied to a second provider, pragmatic scope control
 on a learning task, technical documentation.
+
+## Story 1.1 — A Shared Interface Across Three Vector Databases
+
+Built and benchmarked Chroma, Qdrant, and pgvector locally behind a
+single common interface, turning "which vector DB should this project
+use" from a one-time guess into a hands-on, evidence-backed comparison.
+
+**What was built:**
+- A shared `VectorDBAdapter` interface (`connect()`/`reset()`/`upsert()`/
+  `query()`) implemented once per backend — an embedded/library-style
+  store (Chroma), a dedicated server-based store (Qdrant), and a
+  Postgres-extension-based store (pgvector) — so the comparison runner
+  and every downstream caller treat all three uniformly despite very
+  different underlying architectures
+- A structured comparison tool (`vector_db_comparison.py`) that indexes
+  the same document set into all three and reports timing and
+  top-k results side by side, with per-adapter error isolation so one
+  backend failing doesn't abort the run for the other two
+- 28 mocked unit tests plus live known-answer retrieval tests run
+  against all three real, running services
+
+**Real bugs found and fixed along the way, not just theoretical
+coverage:** a benchmark timing artifact where Chroma's insert time
+looked misleadingly slow because it happened to absorb the one-time
+embedding-model load cost first in the loop (fixed by pre-warming the
+model before timing); a stale-duplicate-chunk bug caused by
+index-based chunk IDs shifting whenever the source corpus changed,
+combined with two of the three DBs persisting data across container
+restarts; and a breaking `qdrant-client` API change (`.search()`
+removed in favor of `.query_points()`) caught and handled correctly.
+
+**An honest, not swept-under-the-rug finding:** one known-answer query
+returned a different, topically-related-but-less-precise result on
+Chroma than on Qdrant/pgvector — root-caused to a genuine distance-metric
+difference (Chroma's default L2/Euclidean vs. the other two's cosine),
+not a bug. Rather than hide or force-fix this, it was marked
+`pytest.mark.xfail` with the reasoning documented inline, so the test
+suite stays green while the finding stays visible in test output rather
+than silently disappearing.
+
+**Skills demonstrated:** adapter/interface design across heterogeneous
+systems, vector database internals (indexing approaches, distance
+metrics and their practical effect on ranking), benchmarking
+methodology (catching and correcting a measurement artifact),
+disciplined bug triage, honest documentation of a genuine limitation
+rather than a forced fix.
+
+## Story 1.2 — A Self-Registering Plugin Architecture, and the Config Refactor It Enabled
+
+Rebuilt the chunking and embedding layer around a self-registering
+plugin pattern, then used that new foundation to reverse an earlier
+architectural decision — closing out a limitation that had been
+carried since Story 1.1 in the process.
+
+**What was built:**
+- **A consistent plugin pattern applied across three separate swap
+  points** — chunking strategy, embedding provider, and vector DB
+  adapter. Adding a new implementation of any of the three is always
+  the same three steps (new file, implement the interface, one
+  decorator + one import line) and never requires editing the core
+  resolution code that picks between them by name.
+- **Content-hash chunk IDs, closing a limitation carried since Story
+  1.1.4.** The earlier index-based ID scheme was fragile by design — an
+  ID shifted whenever the source corpus changed, silently producing
+  duplicate or stale entries. The new scheme derives each chunk's ID
+  from its own content, and a new `reconcile_source_chunks()` helper
+  diffs old vs. new ID sets per document on re-ingestion, deleting
+  exactly the chunks an edit orphaned and upserting the rest — the
+  fragility is actually closed, not just worked around with a
+  reset-before-write pattern the way the Story 1.1 comparison script
+  had to.
+- **A deliberate architecture reversal, enabled by the plugin work
+  above:** the RAG pipeline's vector DB choice, originally hardcoded to
+  Chroma as Story 1.1's production default, is now genuinely
+  config-selectable. This wasn't possible to do cleanly until the
+  adapter-registry pattern existed to select from — a concrete example
+  of infrastructure work paying forward into a better answer for an
+  earlier decision, not just decorating new features onto the surface.
+- **A deliberate config-design trade-off:** configuration split into
+  two objects rather than one merged settings object — `.env` for
+  secrets/deployment values, `config.yml` for version-controlled
+  tunables (chunking strategy/size/overlap, embedding provider/model,
+  vector DB choice). The call was made on this project's actual scale
+  (one YAML file, one `.env`, no CLI-arg overrides), not on a
+  textbook ideal — the same "match the solution to the problem's real
+  complexity" judgment already applied to infrastructure decisions in
+  earlier Stories, this time applied to config management.
+
+**Review-sub-task rigor worth calling out on its own:** this Story's
+review pass picked up mid-flight from an interrupted prior session's
+handoff document, and treated that document's "already done" claims as
+a starting hypothesis to verify rather than a source of truth — which
+caught a real chain of drift: a test file the handoff doc claimed was
+already migrated but still referenced a removed function; three
+additional test files an earlier migration pass had missed from its own
+file list entirely; a one-off measurement script broken by the same
+removed function that no test suite run would ever catch; and a CI gap
+(a missing environment secret plus an unrelated container-startup race
+condition) that had been silently causing two tests to skip rather than
+run, for long enough that it read as a passing suite. Every one of
+these was found by checking actual file contents and actual test runs
+against what documentation claimed, not by trusting the documentation.
+
+**Skills demonstrated:** plugin/extension architecture design, config
+management discipline (secrets vs. tunables), deliberate architectural
+iteration (reversing an earlier decision with clear justification once
+better infrastructure made it possible), rigorous verification
+practice under a resumed/handed-off task, CI and container
+orchestration debugging (startup race conditions, missing secrets).

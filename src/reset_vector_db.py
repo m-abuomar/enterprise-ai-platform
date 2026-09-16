@@ -23,7 +23,7 @@ import argparse
 import src.chunking_strategies  # noqa: F401 — registers chunking strategies
 import src.embedding_providers  # noqa: F401 — registers embedding providers
 import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
-from src.embeddings import get_embedding_provider_from_env
+from src.embeddings import get_embedding_provider_from_config
 from src.vector_db_adapters import get_adapter, get_all_adapters
 
 
@@ -33,7 +33,7 @@ def reset(db_name: str) -> None:
     right destructive operation for its DB (delete_collection,
     DROP TABLE, etc.) — this function doesn't need to know the
     difference."""
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
 
     adapters = get_all_adapters(embedder) if db_name == "all" else [get_adapter(db_name, embedder)]
 
