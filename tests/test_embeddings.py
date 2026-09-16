@@ -19,6 +19,7 @@ from src.embeddings import (
     EmbeddingProvider,
     get_embedding_provider,
 )
+from src.settings import AppConfig, EmbeddingConfig
 
 # --- EmbeddingProvider base class ---
 
@@ -129,15 +130,16 @@ def test_get_embedding_provider_unknown_name_raises():
         get_embedding_provider("nonexistent_provider")
 
 
-# --- get_embedding_provider_from_env — regression test for the 1.2.4
-# dead-config bug (EMBEDDING_MODEL_NAME was provider-agnostic with a
-# sentence_transformers-only default; OLLAMA_EMBEDDING_MODEL existed
-# but was never read). Mocks the factory itself so this tests the
-# RESOLUTION logic (which provider name + which default model name get
-# picked), not real provider construction. ---
+# --- get_embedding_provider_from_config — regression test for the
+# 1.2.4 dead-config bug (EMBEDDING_MODEL_NAME was provider-agnostic
+# with a sentence_transformers-only default). As of 1.2.6 this
+# resolution reads AppConfig (config.yml) instead of env vars — see
+# src/settings.py. Mocks the factory itself so this tests the
+# RESOLUTION logic (which provider name + which default model name
+# get picked), not real provider construction. ---
 
 
-def test_get_embedding_provider_from_env_defaults_to_sentence_transformers(monkeypatch):
+def test_get_embedding_provider_from_config_defaults_to_sentence_transformers(monkeypatch):
     captured = {}
 
     def fake_get_embedding_provider(name, **kwargs):
@@ -146,20 +148,19 @@ def test_get_embedding_provider_from_env_defaults_to_sentence_transformers(monke
         return MagicMock()
 
     monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-    monkeypatch.delenv("EMBEDDING_PROVIDER", raising=False)
-    monkeypatch.delenv("EMBEDDING_MODEL_NAME", raising=False)
 
-    embeddings_module.get_embedding_provider_from_env()
+    config = AppConfig(embedding=EmbeddingConfig(provider="sentence_transformers", model_name=None))
+    embeddings_module.get_embedding_provider_from_config(config)
 
     assert captured["name"] == "sentence_transformers"
     assert captured["kwargs"]["model_name"] == "all-MiniLM-L6-v2"
 
 
-def test_get_embedding_provider_from_env_picks_correct_default_for_ollama(monkeypatch):
-    """This is the actual bug found in 1.2.4: selecting
-    EMBEDDING_PROVIDER=ollama without an explicit EMBEDDING_MODEL_NAME
-    must resolve to nomic-embed-text, NOT the sentence_transformers
-    default (all-MiniLM-L6-v2) that every call site used to hardcode."""
+def test_get_embedding_provider_from_config_picks_correct_default_for_ollama(monkeypatch):
+    """This is the actual bug found in 1.2.4: selecting provider=ollama
+    without an explicit model_name must resolve to nomic-embed-text,
+    NOT the sentence_transformers default (all-MiniLM-L6-v2) that
+    every call site used to hardcode."""
     captured = {}
 
     def fake_get_embedding_provider(name, **kwargs):
@@ -168,16 +169,15 @@ def test_get_embedding_provider_from_env_picks_correct_default_for_ollama(monkey
         return MagicMock()
 
     monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-    monkeypatch.setenv("EMBEDDING_PROVIDER", "ollama")
-    monkeypatch.delenv("EMBEDDING_MODEL_NAME", raising=False)
 
-    embeddings_module.get_embedding_provider_from_env()
+    config = AppConfig(embedding=EmbeddingConfig(provider="ollama", model_name=None))
+    embeddings_module.get_embedding_provider_from_config(config)
 
     assert captured["name"] == "ollama"
     assert captured["kwargs"]["model_name"] == "nomic-embed-text"
 
 
-def test_get_embedding_provider_from_env_explicit_model_name_overrides_default(monkeypatch):
+def test_get_embedding_provider_from_config_explicit_model_name_overrides_default(monkeypatch):
     captured = {}
 
     def fake_get_embedding_provider(name, **kwargs):
@@ -186,9 +186,35 @@ def test_get_embedding_provider_from_env_explicit_model_name_overrides_default(m
         return MagicMock()
 
     monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-    monkeypatch.setenv("EMBEDDING_PROVIDER", "ollama")
-    monkeypatch.setenv("EMBEDDING_MODEL_NAME", "mxbai-embed-large")
 
-    embeddings_module.get_embedding_provider_from_env()
+    config = AppConfig(embedding=EmbeddingConfig(provider="ollama", model_name="mxbai-embed-large"))
+    embeddings_module.get_embedding_provider_from_config(config)
 
     assert captured["kwargs"]["model_name"] == "mxbai-embed-large"
+
+
+def test_get_embedding_provider_from_config_none_loads_app_config(monkeypatch):
+    """config=None must trigger AppConfig.load() rather than silently
+    using bare defaults some other way — this is the path every real
+    call site (rag_pipeline_v0.py etc.) relies on when it doesn't pass
+    an explicit config."""
+    sentinel_config = AppConfig(
+        embedding=EmbeddingConfig(provider="ollama", model_name="sentinel-model")
+    )
+    fake_load = MagicMock(return_value=sentinel_config)
+    monkeypatch.setattr(AppConfig, "load", fake_load)
+
+    captured = {}
+
+    def fake_get_embedding_provider(name, **kwargs):
+        captured["name"] = name
+        captured["kwargs"] = kwargs
+        return MagicMock()
+
+    monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
+
+    embeddings_module.get_embedding_provider_from_config(config=None)
+
+    fake_load.assert_called_once()
+    assert captured["name"] == "ollama"
+    assert captured["kwargs"]["model_name"] == "sentinel-model"

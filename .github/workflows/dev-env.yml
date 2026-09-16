@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-smoke-test:
     runs-on: ubuntu-latest
+    env:
+      PGVECTOR_PASSWORD: changeme
     steps:
       - uses: actions/checkout@v4
 

@@ -24,11 +24,10 @@ That workaround is no longer needed.
 
 from __future__ import annotations
 
-import os
-
 import ollama
 
 from src.embeddings import EmbeddingProvider, register_provider
+from src.settings import DeploymentSettings
 
 # nomic-embed-text's known output size — confirmed in 1.2.2 via both
 # a live API call and Ollama's own /api/tags metadata
@@ -39,7 +38,7 @@ _NOMIC_EMBED_TEXT_DIMENSION = 768
 class OllamaEmbeddings(EmbeddingProvider):
     def __init__(self, model_name: str = "nomic-embed-text", host: str | None = None):
         self.model_name = model_name
-        resolved_host = host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+        resolved_host = host or DeploymentSettings().ollama_host
         self._client = ollama.Client(host=resolved_host)
         self._dimension = (
             _NOMIC_EMBED_TEXT_DIMENSION

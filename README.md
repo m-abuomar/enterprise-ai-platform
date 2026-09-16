@@ -13,8 +13,8 @@ on Oracle Cloud.
 
 | Stage | Focus | Status |
 |---|---|---|
-| 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | 🚧 In progress |
-| 2 | Cloud Foundations (OCI, IAM, Azure) | 🚧 In progress |
+| 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
+| 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | 🚧 In progress |
 | 4 | Enterprise RAG (hybrid search, RAGAS eval, containerization) | ⬜ Not started |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
@@ -44,7 +44,8 @@ Two supported paths — pick one:
    Dependencies install automatically.
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
-   `make check-qdrant`, `make check-pgvector`.
+   `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make compare-dbs`,
+   `make reset-db DB=chroma`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -106,37 +107,123 @@ pytest
 
 Tests live under `tests/` and mirror the structure of `src/`.
 
+## Configuration: `.env` vs `config.yml`
+
+Configuration is deliberately split across two files, each covering a
+different kind of value:
+
+- **`.env`** (gitignored, never committed) — secrets and deployment-dependent
+  values: database hosts/ports/credentials, `OLLAMA_HOST`, `APP_ENV`,
+  `LOG_LEVEL`. These vary per environment (host venv vs Dev Container vs a
+  future real deployment) and must never be checked into version control.
+  Copy `.env.example` to `.env` and fill in real values (see Setup above).
+- **`config.yml`** (version-controlled, at the repo root) — tunable
+  application defaults with sensible built-in values: chunking strategy/size/
+  overlap, embedding provider/model, and which vector DB backs the RAG
+  pipeline (`vector_db: chroma | qdrant | pgvector`). These are product
+  behavior decisions, not secrets — meant to be reviewed and changed
+  deliberately via a pull request, not hidden in an untracked `.env` file.
+
+Both are loaded via `src/settings.py`: `DeploymentSettings` (reads `.env`)
+and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
+file is missing). Every entry point (`rag_pipeline_v0.py`,
+`vector_db_comparison.py`, `reset_vector_db.py`, etc.) reads through these
+two classes rather than calling `os.environ.get()` directly.
+
+## Embeddings & Chunking
+
+The document-processing layer behind the RAG pipeline is built from two
+independently swappable pieces, both selected via `config.yml`:
+
+- **Chunking strategies** (`src/chunking.py` + `src/chunking_strategies/`):
+  `recursive` (structure-aware, the default) and `token` (splits by token
+  count via `tiktoken`, useful for LLM context-window budgeting). Chunk IDs
+  are content-hash-derived (`make_chunk_id`), not index-based — re-indexing
+  unchanged content produces the same ID (safe, idempotent upsert), while
+  editing a document produces new IDs for the changed chunks only.
+- **Embedding providers** (`src/embeddings.py` + `src/embedding_providers/`):
+  `sentence_transformers` (`all-MiniLM-L6-v2`, 384-dim — the production
+  default, matching existing Chroma/Qdrant/pgvector collections) and
+  `ollama` (`nomic-embed-text`, 768-dim — comparison/experimentation only;
+  not compatible with existing collections without a full re-index).
+
+**Re-chunking on document edit**: when a source document changes,
+`reconcile_source_chunks()` (`src/vector_db_adapters.py`) diffs the old and
+new chunk ID sets for that document, deletes the now-orphaned chunks, and
+upserts the rest — so editing a document never leaves stale chunks from its
+previous version sitting alongside the current ones.
+
+See [`notes/embeddings-chunking-overview.md`](notes/embeddings-chunking-overview.md)
+for the full concept writeup, decisions, and test results.
+
+## Extending the Platform: Self-Registering Plugins
+
+Chunking strategies, embedding providers, and vector DB adapters all follow
+the same self-registering plugin pattern: adding a new one never requires
+editing the core module that resolves it by name.
+
+To add a new one of any kind:
+
+1. Create a new file in the relevant package (`src/chunking_strategies/`,
+   `src/embedding_providers/`, or `src/vector_store_adapters/`).
+2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`, or
+   `VectorDBAdapter` respectively).
+3. Decorate the class with the matching registration decorator
+   (`@register_strategy("name")`, `@register_provider("name")`, or
+   `@register_adapter("name")`).
+4. Add one import line for the new module wherever the package's
+   `__init__.py` (or the relevant `noqa: F401` import) registers its
+   siblings, so the decorator actually runs.
+
+Once registered, the new strategy/provider/adapter is selectable purely via
+`config.yml` (`chunking.strategy`, `embedding.provider`, `vector_db`) — no
+other code needs to change.
+
 ## RAG Pipeline (v0)
 
 A minimal end-to-end retrieval pipeline: load → chunk → embed → store →
 retrieve. No LLM generation wired in yet.
 
-Requires Chroma running (`make up` starts it alongside the app container).
+The vector DB adapter, chunking strategy, and embedding provider are all
+resolved from `config.yml` (see Configuration above) — `vector_db: chroma`
+is the current default, but this is config-selectable, not hardcoded.
+
+Requires the configured vector DB running (`make up` starts all three
+alongside the app container).
 
 Run it:
 ```bash
+make rag-demo
+
+# Equivalent, run manually:
 # From inside the container (make shell), or via make:
 python -m src.rag_pipeline_v0
 
-# From the host venv path, override the Chroma address first:
+# From the host venv path, override the DB address first (e.g. for Chroma):
 CHROMA_HOST=localhost CHROMA_PORT=8001 python -m src.rag_pipeline_v0
 ```
 
 By default it indexes `notes/` and runs a sample query. See
-[`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the full
-design writeup, known limitations, and testing summary.
+[`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the
+original pipeline design writeup, and
+[`notes/embeddings-chunking-overview.md`](notes/embeddings-chunking-overview.md)
+for the embeddings/chunking layer's design, decisions, and known
+limitations.
 
 ## Vector Databases Overview (Chroma, Qdrant, pgvector)
 
-In addition to Chroma (the pipeline's current backing store), Qdrant and
-pgvector run locally as Docker Compose services for a hands-on comparison
-of the three approaches — embedded/library-style (Chroma), dedicated
-server-based (Qdrant), and Postgres-extension-based (pgvector).
+In addition to Chroma (the pipeline's current default backing store, via
+`config.yml`'s `vector_db` setting), Qdrant and pgvector run locally as
+Docker Compose services for a hands-on comparison of the three approaches —
+embedded/library-style (Chroma), dedicated server-based (Qdrant), and
+Postgres-extension-based (pgvector).
 
 **Usage:**
 ```bash
 make check-qdrant     # verify Qdrant connectivity + read/write
 make check-pgvector   # verify pgvector connectivity + read/write
+make compare-dbs      # compare retrieval across all three DBs, regardless of config.yml's vector_db choice
+make reset-db DB=chroma   # reset one DB (chroma|qdrant|pgvector) or DB=all
 ```
 
 See [`notes/vector-databases-overview.md`](notes/vector-databases-overview.md)
@@ -244,15 +331,27 @@ decisions, gotchas, and testing summary.
 
 ```
 enterprise-ai-platform/
-├── src/            # Application source code
-├── tests/          # Test suite (mirrors src/ structure)
-├── scripts/        # setup-venv.sh, check_ollama.py, check_chroma.py,
-│                    # check_qdrant.py, check_pgvector.py,
-│                    # verify-oci-infra.sh, verify-azure-infra.sh
-├── notes/          # working notes and design decisions
-├── infra/          # Terraform IaC (oci/, azure/)
-├── .devcontainer/  # Dev Container configuration
-├── .env.example    # Environment variable template
-├── pyproject.toml  # Ruff + pytest configuration
+├── src/                        # Application source code
+│   ├── settings.py             # DeploymentSettings (.env) + AppConfig (config.yml)
+│   ├── chunking.py             # Chunk dataclass, ChunkingStrategy ABC, registry
+│   ├── chunking_strategies/    # recursive.py, token.py
+│   ├── embeddings.py           # EmbeddingProvider ABC, registry
+│   ├── embedding_providers/    # sentence_transformers.py, ollama.py
+│   ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
+│   ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
+│   ├── document_loader.py
+│   ├── rag_pipeline_v0.py      # load -> chunk -> embed -> store -> retrieve
+│   ├── vector_db_comparison.py # compares all 3 DBs regardless of config.yml
+│   └── reset_vector_db.py      # generic reset CLI for any/all adapters
+├── tests/                      # Test suite (mirrors src/ structure)
+├── scripts/                    # setup-venv.sh, check_ollama.py, check_chroma.py,
+│                                # check_qdrant.py, check_pgvector.py, measure_1_2_5.py,
+│                                # verify-oci-infra.sh, verify-azure-infra.sh
+├── notes/                      # working notes and design decisions
+├── infra/                      # Terraform IaC (oci/, azure/)
+├── .devcontainer/              # Dev Container configuration
+├── .env.example                # Environment variable template (secrets/deployment)
+├── config.yml                  # Tunable application defaults (version-controlled)
+├── pyproject.toml              # Ruff + pytest configuration
 └── requirements.txt
 ```

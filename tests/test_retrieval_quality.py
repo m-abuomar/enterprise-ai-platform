@@ -20,7 +20,7 @@ import src.chunking_strategies  # noqa: F401 — registers chunking strategies
 import src.embedding_providers  # noqa: F401 — registers embedding providers
 from src.chunking import Chunk, get_chunking_strategy
 from src.document_loader import load_documents
-from src.embeddings import get_embedding_provider_from_env
+from src.embeddings import get_embedding_provider_from_config
 from src.vector_store_adapters.chroma import ChromaAdapter
 
 TEST_COLLECTION_NAME = "retrieval_quality_test"
@@ -43,7 +43,7 @@ def indexed_adapter():
     """Index notes/ into a dedicated test collection via ChromaAdapter,
     skip if Chroma unreachable. Returns the connected adapter, not a
     raw collection object — tests call adapter.query() directly."""
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
     adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
 
     try:

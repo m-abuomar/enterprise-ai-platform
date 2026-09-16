@@ -24,9 +24,12 @@ services:
       - PGVECTOR_PASSWORD=${PGVECTOR_PASSWORD}
     restart: unless-stopped
     depends_on:
-      - chroma
-      - qdrant
-      - pgvector
+      chroma:
+        condition: service_started
+      qdrant:
+        condition: service_started
+      pgvector:
+        condition: service_healthy
     healthcheck:
       test: [ "CMD", "python", "-c", "import sys; sys.exit(0)" ]
       interval: 30s
@@ -63,6 +66,12 @@ services:
     volumes:
       - pgvector_data:/var/lib/postgresql/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U capstone -d capstone_vectors"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
 volumes:
   chroma-data:

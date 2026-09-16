@@ -2,15 +2,21 @@
 
 This is the first test coverage run_pipeline() has ever had — even
 before Story 1.2, its orchestration logic (loop per document, call
-reconcile_source_chunks once per doc, default the embedder from env
-when none is passed) was only ever exercised via manual smoke tests.
+reconcile_source_chunks once per doc, default the embedder and vector
+DB adapter from AppConfig when not passed explicitly) was only ever
+exercised via manual smoke tests.
 
 Everything is mocked at the names rag_pipeline_v0 imports directly
-(load_documents, get_chunking_strategy, ChromaAdapter,
-reconcile_source_chunks, get_embedding_provider_from_env) — this
-module binds those names into its own namespace at import time, so
-monkeypatch.setattr targets src.rag_pipeline_v0's copies, not the
-original modules.
+(load_documents, get_chunking_strategy, get_adapter,
+reconcile_source_chunks, get_embedding_provider_from_config,
+AppConfig) — this module binds those names into its own namespace at
+import time, so monkeypatch.setattr targets src.rag_pipeline_v0's
+copies, not the original modules.
+
+As of 1.2.6: the vector DB adapter is resolved via get_adapter(
+config.vector_db, embedder) rather than a hardcoded ChromaAdapter —
+config.vector_db is what selects Chroma/Qdrant/pgvector now. See
+src/settings.py and notes/embeddings-chunking-overview.md.
 """
 
 from unittest.mock import MagicMock
@@ -20,6 +26,7 @@ from langchain_core.documents import Document
 import src.rag_pipeline_v0 as pipeline_module
 from src.chunking import Chunk
 from src.embeddings import EmbeddingProvider
+from src.settings import AppConfig
 
 
 class FakeEmbedder(EmbeddingProvider):
@@ -43,6 +50,16 @@ def make_fake_strategy(chunks_by_source: dict[str, list[Chunk]]):
     return fake_strategy
 
 
+def make_fake_adapter(query_result=None):
+    fake_adapter = MagicMock()
+    fake_adapter.query.return_value = query_result or {
+        "documents": [[]],
+        "metadatas": [[]],
+        "distances": [[]],
+    }
+    return fake_adapter
+
+
 def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     docs = [
         Document(page_content="content A", metadata={"source": "a.md"}),
@@ -58,9 +75,8 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
         lambda *a, **kw: make_fake_strategy({"a.md": chunks_a, "b.md": chunks_b}),
     )
 
-    fake_adapter = MagicMock()
-    fake_adapter.query.return_value = {"documents": [[]], "metadatas": [[]], "distances": [[]]}
-    monkeypatch.setattr(pipeline_module, "ChromaAdapter", MagicMock(return_value=fake_adapter))
+    fake_adapter = make_fake_adapter()
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
 
     reconcile_calls = []
 
@@ -84,42 +100,93 @@ def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
         pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
     )
 
-    fake_adapter = MagicMock()
-    fake_adapter.query.return_value = {"documents": [[]], "metadatas": [[]], "distances": [[]]}
-    fake_chroma_adapter_cls = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(pipeline_module, "ChromaAdapter", fake_chroma_adapter_cls)
+    fake_adapter = make_fake_adapter()
+    fake_get_adapter = MagicMock(return_value=fake_adapter)
+    monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
-    from_env_spy = MagicMock(side_effect=AssertionError("should not be called"))
-    monkeypatch.setattr(pipeline_module, "get_embedding_provider_from_env", from_env_spy)
+    from_config_spy = MagicMock(side_effect=AssertionError("should not be called"))
+    monkeypatch.setattr(pipeline_module, "get_embedding_provider_from_config", from_config_spy)
 
     explicit_embedder = FakeEmbedder()
     pipeline_module.run_pipeline(
         source_dir="notes", test_query="anything", embedder=explicit_embedder
     )
 
-    from_env_spy.assert_not_called()
-    fake_chroma_adapter_cls.assert_called_once_with(explicit_embedder)
+    from_config_spy.assert_not_called()
+    # default config.vector_db is "chroma" — confirms the embedder passed
+    # explicitly flows through to get_adapter unchanged
+    fake_get_adapter.assert_called_once_with("chroma", explicit_embedder)
 
 
-def test_run_pipeline_defaults_embedder_from_env_when_not_passed(monkeypatch):
+def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch):
     monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
         pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
     )
 
-    fake_adapter = MagicMock()
-    fake_adapter.query.return_value = {"documents": [[]], "metadatas": [[]], "distances": [[]]}
-    fake_chroma_adapter_cls = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(pipeline_module, "ChromaAdapter", fake_chroma_adapter_cls)
+    fake_adapter = make_fake_adapter()
+    fake_get_adapter = MagicMock(return_value=fake_adapter)
+    monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
-    env_embedder = FakeEmbedder()
+    config_embedder = FakeEmbedder()
     monkeypatch.setattr(
-        pipeline_module, "get_embedding_provider_from_env", MagicMock(return_value=env_embedder)
+        pipeline_module,
+        "get_embedding_provider_from_config",
+        MagicMock(return_value=config_embedder),
     )
 
     pipeline_module.run_pipeline(source_dir="notes", test_query="anything")  # no embedder passed
 
-    fake_chroma_adapter_cls.assert_called_once_with(env_embedder)
+    fake_get_adapter.assert_called_once_with("chroma", config_embedder)
+
+
+def test_run_pipeline_uses_configured_vector_db(monkeypatch):
+    """The headline 1.2.6 change for this module: the adapter is no
+    longer hardcoded to Chroma — config.vector_db selects it via
+    get_adapter."""
+    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
+    monkeypatch.setattr(
+        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+    )
+
+    fake_adapter = make_fake_adapter()
+    fake_get_adapter = MagicMock(return_value=fake_adapter)
+    monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
+
+    embedder = FakeEmbedder()
+    config = AppConfig(vector_db="qdrant")
+
+    pipeline_module.run_pipeline(
+        source_dir="notes", test_query="anything", embedder=embedder, config=config
+    )
+
+    fake_get_adapter.assert_called_once_with("qdrant", embedder)
+
+
+def test_run_pipeline_config_none_loads_app_config(monkeypatch):
+    """config=None must trigger AppConfig.load() — the path every real
+    call site (including this module's own __main__ block) relies on
+    when it doesn't build a config explicitly."""
+    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
+    monkeypatch.setattr(
+        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+    )
+
+    fake_adapter = make_fake_adapter()
+    fake_get_adapter = MagicMock(return_value=fake_adapter)
+    monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
+
+    sentinel_config = AppConfig(vector_db="pgvector")
+    fake_load = MagicMock(return_value=sentinel_config)
+    monkeypatch.setattr(pipeline_module.AppConfig, "load", fake_load)
+
+    embedder = FakeEmbedder()
+    pipeline_module.run_pipeline(
+        source_dir="notes", test_query="anything", embedder=embedder, config=None
+    )
+
+    fake_load.assert_called_once()
+    fake_get_adapter.assert_called_once_with("pgvector", embedder)
 
 
 def test_run_pipeline_returns_query_results(monkeypatch):
@@ -128,14 +195,13 @@ def test_run_pipeline_returns_query_results(monkeypatch):
         pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
     )
 
-    fake_adapter = MagicMock()
     expected_results = {
         "documents": [["some doc"]],
         "metadatas": [[{"source": "a.md"}]],
         "distances": [[0.1]],
     }
-    fake_adapter.query.return_value = expected_results
-    monkeypatch.setattr(pipeline_module, "ChromaAdapter", MagicMock(return_value=fake_adapter))
+    fake_adapter = make_fake_adapter(query_result=expected_results)
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
 
     result = pipeline_module.run_pipeline(
         source_dir="notes", test_query="anything", embedder=FakeEmbedder()
@@ -153,9 +219,8 @@ def test_run_pipeline_empty_corpus_no_reconcile_calls(monkeypatch):
         pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
     )
 
-    fake_adapter = MagicMock()
-    fake_adapter.query.return_value = {"documents": [[]], "metadatas": [[]], "distances": [[]]}
-    monkeypatch.setattr(pipeline_module, "ChromaAdapter", MagicMock(return_value=fake_adapter))
+    fake_adapter = make_fake_adapter()
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
 
     reconcile_spy = MagicMock()
     monkeypatch.setattr(pipeline_module, "reconcile_source_chunks", reconcile_spy)

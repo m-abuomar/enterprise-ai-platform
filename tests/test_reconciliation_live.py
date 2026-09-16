@@ -18,7 +18,7 @@ import pytest
 import src.chunking_strategies  # noqa: F401 — registers chunking strategies
 import src.embedding_providers  # noqa: F401 — registers embedding providers
 from src.chunking import get_chunking_strategy
-from src.embeddings import get_embedding_provider_from_env
+from src.embeddings import get_embedding_provider_from_config
 from src.vector_db_adapters import reconcile_source_chunks
 from src.vector_store_adapters.chroma import ChromaAdapter
 
@@ -31,7 +31,7 @@ def adapter():
     """Fresh, reset test collection for each test — reset() rather
     than relying on prior state, so this test is repeatable and
     doesn't depend on what a previous run left behind."""
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
     adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
 
     try:

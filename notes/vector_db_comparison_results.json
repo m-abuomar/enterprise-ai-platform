@@ -1,8 +1,13 @@
 {
+  "_meta": {
+    "chunking_strategy": "recursive",
+    "embedding_provider": "sentence_transformers",
+    "embedding_dimension": 384
+  },
   "chroma": {
     "status": "ok",
-    "insert_time_ms": 4356.3,
-    "query_time_ms": 41.5,
+    "insert_time_ms": 13749.1,
+    "query_time_ms": 99.9,
     "top_results": [
       {
         "text": "## Container resilience (restart policy)\n\n`docker-compose.yml` sets `restart: unless-stopped` on the `app` service,\nconfirmed present via `docker inspect` (RestartPolicy: unless-stopped).",
@@ -12,41 +17,19 @@
       {
         "text": "- **Signal delivery to PID 1:** SIGKILL sent to the container's PID 1\n  from inside the container did not reliably trigger the `restart:\n  unless-stopped` policy in this WSL2/Docker Desktop setup (see",
         "source": "/app/notes/dev-environment.md",
-        "distance": 0.9179647
+        "distance": 0.9314095
       },
       {
         "text": "| Multi-instance / multi-tier split | **Deferred** | Always Free capacity (2x E2.1.Micro + up to 2/12 A1) is too tight to usefully split into 5 separate tiers now; Docker Compose already gives logical",
         "source": "/app/notes/oci-compute.md",
-        "distance": 1.0228301
-      }
-    ]
-  },
-  "qdrant": {
-    "status": "ok",
-    "insert_time_ms": 3950.4,
-    "query_time_ms": 72.3,
-    "top_results": [
-      {
-        "text": "## Container resilience (restart policy)\n\n`docker-compose.yml` sets `restart: unless-stopped` on the `app` service,\nconfirmed present via `docker inspect` (RestartPolicy: unless-stopped).",
-        "source": "/app/notes/dev-environment.md",
-        "distance": 0.20487772999999998
-      },
-      {
-        "text": "- **Signal delivery to PID 1:** SIGKILL sent to the container's PID 1\n  from inside the container did not reliably trigger the `restart:\n  unless-stopped` policy in this WSL2/Docker Desktop setup (see",
-        "source": "/app/notes/dev-environment.md",
-        "distance": 0.45898235
-      },
-      {
-        "text": "| Multi-instance / multi-tier split | **Deferred** | Always Free capacity (2x E2.1.Micro + up to 2/12 A1) is too tight to usefully split into 5 separate tiers now; Docker Compose already gives logical",
-        "source": "/app/notes/oci-compute.md",
-        "distance": 0.511415
+        "distance": 1.02283
       }
     ]
   },
   "pgvector": {
     "status": "ok",
-    "insert_time_ms": 4208.5,
-    "query_time_ms": 49.8,
+    "insert_time_ms": 10797.6,
+    "query_time_ms": 56.6,
     "top_results": [
       {
         "text": "## Container resilience (restart policy)\n\n`docker-compose.yml` sets `restart: unless-stopped` on the `app` service,\nconfirmed present via `docker inspect` (RestartPolicy: unless-stopped).",
@@ -56,12 +39,34 @@
       {
         "text": "- **Signal delivery to PID 1:** SIGKILL sent to the container's PID 1\n  from inside the container did not reliably trigger the `restart:\n  unless-stopped` policy in this WSL2/Docker Desktop setup (see",
         "source": "/app/notes/dev-environment.md",
-        "distance": 0.45898228883743286
+        "distance": 0.4657047986984253
       },
       {
         "text": "| Multi-instance / multi-tier split | **Deferred** | Always Free capacity (2x E2.1.Micro + up to 2/12 A1) is too tight to usefully split into 5 separate tiers now; Docker Compose already gives logical",
         "source": "/app/notes/oci-compute.md",
-        "distance": 0.5114150047302246
+        "distance": 0.511415033852157
+      }
+    ]
+  },
+  "qdrant": {
+    "status": "ok",
+    "insert_time_ms": 16165.5,
+    "query_time_ms": 259.0,
+    "top_results": [
+      {
+        "text": "## Container resilience (restart policy)\n\n`docker-compose.yml` sets `restart: unless-stopped` on the `app` service,\nconfirmed present via `docker inspect` (RestartPolicy: unless-stopped).",
+        "source": "/app/notes/dev-environment.md",
+        "distance": 0.20487772999999998
+      },
+      {
+        "text": "- **Signal delivery to PID 1:** SIGKILL sent to the container's PID 1\n  from inside the container did not reliably trigger the `restart:\n  unless-stopped` policy in this WSL2/Docker Desktop setup (see",
+        "source": "/app/notes/dev-environment.md",
+        "distance": 0.46570480000000003
+      },
+      {
+        "text": "| Multi-instance / multi-tier split | **Deferred** | Always Free capacity (2x E2.1.Micro + up to 2/12 A1) is too tight to usefully split into 5 separate tiers now; Docker Compose already gives logical",
+        "source": "/app/notes/oci-compute.md",
+        "distance": 0.51141497
       }
     ]
   }

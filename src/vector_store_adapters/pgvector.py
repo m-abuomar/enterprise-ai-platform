@@ -14,11 +14,11 @@ table must be dropped and recreated (reset()) when changing providers.
 
 from __future__ import annotations
 
-import os
-
 import psycopg2
 
 from src.chunking import Chunk
+from src.embeddings import EmbeddingProvider
+from src.settings import DeploymentSettings
 from src.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_TABLE = "capstone_docs"
@@ -26,7 +26,7 @@ DEFAULT_TABLE = "capstone_docs"
 
 @register_adapter("pgvector")
 class PgvectorAdapter(VectorDBAdapter):
-    def __init__(self, embedder, table_name: str = DEFAULT_TABLE):
+    def __init__(self, embedder: EmbeddingProvider, table_name: str = DEFAULT_TABLE):
         """table_name overridable for test isolation — see
         ChromaAdapter's __init__ docstring for why."""
         super().__init__(embedder)
@@ -34,18 +34,21 @@ class PgvectorAdapter(VectorDBAdapter):
 
     def connect(self) -> None:
         """
-        Connect to pgvector (Postgres) using PGVECTOR_* env vars.
+        Connect to pgvector (Postgres) using DeploymentSettings
+        (pgvector_host/port/user/password/db, sourced from .env —
+        PGVECTOR_HOST/PORT/USER/PASSWORD/DB).
 
         Defaults match the Docker-internal address (pgvector:5432) set
         in .env.example. Override PGVECTOR_HOST=localhost when running
         from the host venv path outside Docker.
         """
+        deployment = DeploymentSettings()
         self.conn = psycopg2.connect(
-            host=os.environ.get("PGVECTOR_HOST", "pgvector"),
-            port=int(os.environ.get("PGVECTOR_PORT", "5432")),
-            user=os.environ.get("PGVECTOR_USER", "capstone"),
-            password=os.environ.get("PGVECTOR_PASSWORD"),
-            dbname=os.environ.get("PGVECTOR_DB", "capstone_vectors"),
+            host=deployment.pgvector_host,
+            port=deployment.pgvector_port,
+            user=deployment.pgvector_user,
+            password=deployment.pgvector_password,
+            dbname=deployment.pgvector_db,
         )
         self.table_name = self._get_or_create_table()
 

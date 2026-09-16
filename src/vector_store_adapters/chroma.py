@@ -28,12 +28,11 @@ under the new scheme.
 
 from __future__ import annotations
 
-import os
-
 import chromadb
 
 from src.chunking import Chunk
 from src.embeddings import EmbeddingProvider
+from src.settings import DeploymentSettings
 from src.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -54,15 +53,15 @@ class ChromaAdapter(VectorDBAdapter):
 
     def connect(self) -> None:
         """
-        Connect to Chroma using CHROMA_HOST/CHROMA_PORT env vars.
+        Connect to Chroma using DeploymentSettings (chroma_host/chroma_port,
+        sourced from .env — CHROMA_HOST/CHROMA_PORT).
 
         Defaults match the Docker-internal address (chroma:8000) set in
         .env.example. Override to localhost:8001 when running from the
         host venv path outside Docker.
         """
-        host = os.environ.get("CHROMA_HOST", "chroma")
-        port = int(os.environ.get("CHROMA_PORT", "8000"))
-        self.client = chromadb.HttpClient(host=host, port=port)
+        deployment = DeploymentSettings()
+        self.client = chromadb.HttpClient(host=deployment.chroma_host, port=deployment.chroma_port)
         self.collection = self.client.get_or_create_collection(self.collection_name)
 
     def reset(self) -> None:

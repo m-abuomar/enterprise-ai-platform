@@ -23,7 +23,7 @@ import src.embedding_providers  # noqa: F401 — registers embedding providers
 import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from src.chunking import Chunk, get_chunking_strategy
 from src.document_loader import load_documents
-from src.embeddings import get_embedding_provider_from_env
+from src.embeddings import get_embedding_provider_from_config
 from src.vector_db_adapters import get_all_adapters
 
 KNOWN_ANSWER_QUERIES = [
@@ -60,7 +60,7 @@ def _build_chunks() -> list[Chunk]:
 
 def _adapters_reachable():
     try:
-        embedder = get_embedding_provider_from_env()
+        embedder = get_embedding_provider_from_config()
         for adapter in get_all_adapters(embedder):
             adapter.connect()
         return True
@@ -76,7 +76,7 @@ pytestmark = pytest.mark.skipif(
 @pytest.fixture(scope="module")
 def indexed_adapters():
     chunks = _build_chunks()
-    embedder = get_embedding_provider_from_env()
+    embedder = get_embedding_provider_from_config()
 
     adapters = get_all_adapters(embedder)
     for adapter in adapters:
