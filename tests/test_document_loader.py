@@ -9,7 +9,7 @@ document_loader.py's actual current scope.
 
 import pytest
 
-from src.document_loader import load_documents
+from eai.document_loader import load_documents
 
 
 @pytest.fixture

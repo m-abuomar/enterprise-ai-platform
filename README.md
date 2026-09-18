@@ -45,7 +45,7 @@ Two supported paths — pick one:
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
    `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make compare-dbs`,
-   `make reset-db DB=chroma`.
+   `make reset-db DB=chroma`, `make measure-1-2-5`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -63,15 +63,17 @@ Two supported paths — pick one:
 ```
 4. `make check-ollama`, `make check-chroma`, `make check-qdrant`, and
    `make check-pgvector` target the Docker container and won't work on this
-   path. With the venv activated, run the healthchecks directly instead:
+   path. With the venv activated, run the healthchecks directly instead —
+   note the `PYTHONPATH=src` prefix, needed on this path since there's no
+   container setting it for you (see "Why `eai`, not `src.eai`" below):
 ```bash
-   python scripts/check_ollama.py
+   PYTHONPATH=src python -m eai.scripts.check_ollama
    # Chroma: override for host-side ports first
-   CHROMA_HOST=localhost CHROMA_PORT=8001 python scripts/check_chroma.py
+   PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.scripts.check_chroma
    # Qdrant: override for host-side port
-   QDRANT_HOST=localhost python scripts/check_qdrant.py
+   PYTHONPATH=src QDRANT_HOST=localhost python -m eai.scripts.check_qdrant
    # pgvector: override for host-side connection
-   PGVECTOR_HOST=localhost python scripts/check_pgvector.py
+   PYTHONPATH=src PGVECTOR_HOST=localhost python -m eai.scripts.check_pgvector
 ```
 
 ### Both paths
@@ -105,7 +107,7 @@ Run the full test suite with:
 pytest
 ```
 
-Tests live under `tests/` and mirror the structure of `src/`.
+Tests live under `tests/` and mirror the structure of `src/eai/`.
 
 ## Configuration: `.env` vs `config.yml`
 
@@ -124,31 +126,48 @@ different kind of value:
   behavior decisions, not secrets — meant to be reviewed and changed
   deliberately via a pull request, not hidden in an untracked `.env` file.
 
-Both are loaded via `src/settings.py`: `DeploymentSettings` (reads `.env`)
+Both are loaded via `eai/settings.py`: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
 file is missing). Every entry point (`rag_pipeline_v0.py`,
-`vector_db_comparison.py`, `reset_vector_db.py`, etc.) reads through these
-two classes rather than calling `os.environ.get()` directly.
+`eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`, etc.)
+reads through these two classes rather than calling `os.environ.get()`
+directly.
+
+## Why `eai`, not `src.eai`
+
+The production code lives on disk under `src/eai/`, but it's imported
+directly as `eai.*` (e.g. `from eai.chunking import Chunk`), not
+`src.eai.*`. This is done via `PYTHONPATH=src` rather than a real packaging
+setup (`pip install -e .`), since this project is a single containerized
+app, never actually distributed as an installable library — that's what a
+`src/`-layout package's protection is for, and it doesn't apply here.
+`PYTHONPATH` is set two ways: `ENV PYTHONPATH=/app/src` in the `Dockerfile`
+covers everything that runs inside the container (the app, `make` targets,
+`pytest` via `make test`), and `pyproject.toml`'s
+`[tool.pytest.ini_options] pythonpath = ["src"]` covers a plain `pytest` run
+from the host venv. Any other direct script/module invocation from the host
+venv path (not through `make` or `pytest`) needs `PYTHONPATH=src` prefixed
+manually — see Option B above.
 
 ## Embeddings & Chunking
 
 The document-processing layer behind the RAG pipeline is built from two
 independently swappable pieces, both selected via `config.yml`:
 
-- **Chunking strategies** (`src/chunking.py` + `src/chunking_strategies/`):
+- **Chunking strategies** (`eai/chunking.py` + `eai/chunking_strategies/`):
   `recursive` (structure-aware, the default) and `token` (splits by token
   count via `tiktoken`, useful for LLM context-window budgeting). Chunk IDs
   are content-hash-derived (`make_chunk_id`), not index-based — re-indexing
   unchanged content produces the same ID (safe, idempotent upsert), while
   editing a document produces new IDs for the changed chunks only.
-- **Embedding providers** (`src/embeddings.py` + `src/embedding_providers/`):
+- **Embedding providers** (`eai/embeddings.py` + `eai/embedding_providers/`):
   `sentence_transformers` (`all-MiniLM-L6-v2`, 384-dim — the production
   default, matching existing Chroma/Qdrant/pgvector collections) and
   `ollama` (`nomic-embed-text`, 768-dim — comparison/experimentation only;
   not compatible with existing collections without a full re-index).
 
 **Re-chunking on document edit**: when a source document changes,
-`reconcile_source_chunks()` (`src/vector_db_adapters.py`) diffs the old and
+`reconcile_source_chunks()` (`eai/vector_db_adapters.py`) diffs the old and
 new chunk ID sets for that document, deletes the now-orphaned chunks, and
 upserts the rest — so editing a document never leaves stale chunks from its
 previous version sitting alongside the current ones.
@@ -164,8 +183,8 @@ editing the core module that resolves it by name.
 
 To add a new one of any kind:
 
-1. Create a new file in the relevant package (`src/chunking_strategies/`,
-   `src/embedding_providers/`, or `src/vector_store_adapters/`).
+1. Create a new file in the relevant package (`eai/chunking_strategies/`,
+   `eai/embedding_providers/`, or `eai/vector_store_adapters/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`, or
    `VectorDBAdapter` respectively).
 3. Decorate the class with the matching registration decorator
@@ -177,7 +196,10 @@ To add a new one of any kind:
 
 Once registered, the new strategy/provider/adapter is selectable purely via
 `config.yml` (`chunking.strategy`, `embedding.provider`, `vector_db`) — no
-other code needs to change.
+other code needs to change. (`rag_pipeline_v0.py` itself, along with the
+operational CLI tools in `eai/scripts/`, stay in the core package rather
+than being plugins — they're the things that *use* the registries above,
+not implementations registered into them.)
 
 ## RAG Pipeline (v0)
 
@@ -197,10 +219,11 @@ make rag-demo
 
 # Equivalent, run manually:
 # From inside the container (make shell), or via make:
-python -m src.rag_pipeline_v0
+python -m eai.rag_pipeline_v0
 
-# From the host venv path, override the DB address first (e.g. for Chroma):
-CHROMA_HOST=localhost CHROMA_PORT=8001 python -m src.rag_pipeline_v0
+# From the host venv path, set PYTHONPATH and override the DB address
+# first (e.g. for Chroma):
+PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline_v0
 ```
 
 By default it indexes `notes/` and runs a sample query. See
@@ -331,27 +354,36 @@ decisions, gotchas, and testing summary.
 
 ```
 enterprise-ai-platform/
-├── src/                        # Application source code
-│   ├── settings.py             # DeploymentSettings (.env) + AppConfig (config.yml)
-│   ├── chunking.py             # Chunk dataclass, ChunkingStrategy ABC, registry
-│   ├── chunking_strategies/    # recursive.py, token.py
-│   ├── embeddings.py           # EmbeddingProvider ABC, registry
-│   ├── embedding_providers/    # sentence_transformers.py, ollama.py
-│   ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
-│   ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
-│   ├── document_loader.py
-│   ├── rag_pipeline_v0.py      # load -> chunk -> embed -> store -> retrieve
-│   ├── vector_db_comparison.py # compares all 3 DBs regardless of config.yml
-│   └── reset_vector_db.py      # generic reset CLI for any/all adapters
-├── tests/                      # Test suite (mirrors src/ structure)
-├── scripts/                    # setup-venv.sh, check_ollama.py, check_chroma.py,
-│                                # check_qdrant.py, check_pgvector.py, measure_1_2_5.py,
-│                                # verify-oci-infra.sh, verify-azure-infra.sh
+├── src/
+│   └── eai/                    # production package — import as `eai.*`, see
+│       │                       # "Why eai, not src.eai" above
+│       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
+│       ├── chunking.py         # Chunk dataclass, ChunkingStrategy ABC, registry
+│       ├── chunking_strategies/    # recursive.py, token.py
+│       ├── embeddings.py       # EmbeddingProvider ABC, registry
+│       ├── embedding_providers/    # sentence_transformers.py, ollama.py
+│       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
+│       ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
+│       ├── document_loader.py
+│       ├── rag_pipeline_v0.py  # load -> chunk -> embed -> store -> retrieve (stays in
+│       │                       # core, not eai.scripts — it's the tested, documented pipeline)
+│       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
+│           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
+│           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
+│           ├── measure_1_2_5.py    # one-off chunking-strategy/batching measurement script
+│           ├── reset_vector_db.py, vector_db_comparison.py
+├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
+│                                # not part of the production package
+│   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
+├── tests/                      # Test suite (mirrors src/eai/'s structure)
+├── scripts/                    # bash-only infra scripts (not part of the Python package)
+│   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
+│   │   wait-for-a1-capacity.sh
 ├── notes/                      # working notes and design decisions
 ├── infra/                      # Terraform IaC (oci/, azure/)
 ├── .devcontainer/              # Dev Container configuration
 ├── .env.example                # Environment variable template (secrets/deployment)
 ├── config.yml                  # Tunable application defaults (version-controlled)
-├── pyproject.toml              # Ruff + pytest configuration
+├── pyproject.toml              # Ruff + pytest configuration (incl. pythonpath = ["src"])
 └── requirements.txt
 ```

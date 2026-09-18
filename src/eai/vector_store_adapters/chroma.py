@@ -12,7 +12,7 @@ writes tests against this final shape once, not twice.
 
 Connects to the Chroma service set up in Story 0.4.2.
 
-Chunk IDs are content-hash-derived (src.chunking.make_chunk_id via the
+Chunk IDs are content-hash-derived (eai.chunking.make_chunk_id via the
 Chunk dataclass), not index-based — fixes the stale-duplicate-chunk
 issue from Story 1.1.4: same content re-indexed produces the same ID
 (safe upsert); changed content produces a different ID. See
@@ -22,7 +22,7 @@ half of that: cleaning up chunks orphaned by an edited document.
 MIGRATION NOTE (1.2.3): collections indexed under the old
 {filename_hash}_{chunk_index} scheme are not overwritten by the new
 content-hash IDs — they're structurally different strings. Use
-`python -m src.reset_vector_db --db chroma` once before re-indexing
+`python -m eai.scripts.reset_vector_db --db chroma` once before re-indexing
 under the new scheme.
 """
 
@@ -30,10 +30,10 @@ from __future__ import annotations
 
 import chromadb
 
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
-from src.settings import DeploymentSettings
-from src.vector_db_adapters import VectorDBAdapter, register_adapter
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
+from eai.settings import DeploymentSettings
+from eai.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 
@@ -77,7 +77,7 @@ class ChromaAdapter(VectorDBAdapter):
         duplicating them. If a source document is edited, its chunks
         get new IDs — the old, now-orphaned IDs are NOT cleaned up
         here; see get_ids_for_source()/delete() and
-        src.vector_db_adapters.reconcile_source_chunks (1.2.4).
+        eai.vector_db_adapters.reconcile_source_chunks (1.2.4).
         """
         if not chunks:
             return 0

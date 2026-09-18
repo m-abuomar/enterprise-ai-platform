@@ -72,7 +72,7 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
     silently falling back — a config typo should fail loudly at
     startup, not produce embeddings from the wrong model.
 
-    Requires src.embedding_providers to have been imported first (so
+    Requires eai.embedding_providers to have been imported first (so
     registration has happened).
     """
     try:
@@ -114,7 +114,7 @@ def get_embedding_provider_from_config(config=None) -> EmbeddingProvider:
     accepting it as a parameter (rather than always loading internally)
     keeps this testable without needing a real config.yml on disk.
     """
-    from src.settings import AppConfig
+    from eai.settings import AppConfig
 
     if config is None:
         config = AppConfig.load()

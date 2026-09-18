@@ -18,13 +18,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import src.vector_store_adapters  # noqa: F401 — registers all three adapters
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
-from src.vector_db_adapters import get_adapter, get_all_adapters, reconcile_source_chunks
-from src.vector_store_adapters import chroma as chroma_module
-from src.vector_store_adapters import pgvector as pgvector_module
-from src.vector_store_adapters import qdrant as qdrant_module
+import eai.vector_store_adapters  # noqa: F401 — registers all three adapters
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
+from eai.vector_db_adapters import get_adapter, get_all_adapters, reconcile_source_chunks
+from eai.vector_store_adapters import chroma as chroma_module
+from eai.vector_store_adapters import pgvector as pgvector_module
+from eai.vector_store_adapters import qdrant as qdrant_module
 
 
 class FakeEmbedder(EmbeddingProvider):

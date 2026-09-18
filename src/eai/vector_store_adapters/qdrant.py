@@ -21,10 +21,10 @@ from qdrant_client import QdrantClient
 from qdrant_client.http.models import PointStruct
 from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, VectorParams
 
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
-from src.settings import DeploymentSettings
-from src.vector_db_adapters import VectorDBAdapter, register_adapter
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
+from eai.settings import DeploymentSettings
+from eai.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 

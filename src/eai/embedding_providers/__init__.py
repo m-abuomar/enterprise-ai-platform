@@ -1,6 +1,6 @@
 """
 Importing this package registers every embedding provider with
-src.embeddings's registry (via each module's @register_provider
+eai.embeddings's registry (via each module's @register_provider
 decorator, triggered on import).
 
 Adding a new provider:

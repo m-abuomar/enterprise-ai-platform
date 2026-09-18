@@ -10,7 +10,7 @@ repos:
     hooks:
       - id: check-env-sync
         name: Check .env.example sync with docker-compose.yml
-        entry: python3 scripts/check_env_sync.py
+        entry: env PYTHONPATH=src python3 -m eai.scripts.check_env_sync
         language: system
         files: ^(docker-compose\.yml|\.env\.example)$
         pass_filenames: false

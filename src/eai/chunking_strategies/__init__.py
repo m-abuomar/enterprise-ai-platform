@@ -1,6 +1,6 @@
 """
 Importing this package registers every chunking strategy with
-src.chunking's registry (via each module's @register_strategy
+eai.chunking's registry (via each module's @register_strategy
 decorator, triggered on import).
 
 Adding a new strategy:
