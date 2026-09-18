@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import psycopg2
 
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
-from src.settings import DeploymentSettings
-from src.vector_db_adapters import VectorDBAdapter, register_adapter
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
+from eai.settings import DeploymentSettings
+from eai.vector_db_adapters import VectorDBAdapter, register_adapter
 
 DEFAULT_TABLE = "capstone_docs"
 

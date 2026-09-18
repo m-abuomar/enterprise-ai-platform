@@ -10,7 +10,7 @@ Everything is mocked at the names rag_pipeline_v0 imports directly
 (load_documents, get_chunking_strategy, get_adapter,
 reconcile_source_chunks, get_embedding_provider_from_config,
 AppConfig) — this module binds those names into its own namespace at
-import time, so monkeypatch.setattr targets src.rag_pipeline_v0's
+import time, so monkeypatch.setattr targets eai.rag_pipeline_v0's
 copies, not the original modules.
 
 As of 1.2.6: the vector DB adapter is resolved via get_adapter(
@@ -23,10 +23,10 @@ from unittest.mock import MagicMock
 
 from langchain_core.documents import Document
 
-import src.rag_pipeline_v0 as pipeline_module
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
-from src.settings import AppConfig
+import eai.rag_pipeline_v0 as pipeline_module
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
+from eai.settings import AppConfig
 
 
 class FakeEmbedder(EmbeddingProvider):

@@ -11,15 +11,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import src.embedding_providers  # noqa: F401 — registers embedding providers
-from src import embeddings as embeddings_module
-from src.embedding_providers import ollama as ollama_module
-from src.embedding_providers import sentence_transformers as st_module
-from src.embeddings import (
+import eai.embedding_providers  # noqa: F401 — registers embedding providers
+from eai import embeddings as embeddings_module
+from eai.embedding_providers import ollama as ollama_module
+from eai.embedding_providers import sentence_transformers as st_module
+from eai.embeddings import (
     EmbeddingProvider,
     get_embedding_provider,
 )
-from src.settings import AppConfig, EmbeddingConfig
+from eai.settings import AppConfig, EmbeddingConfig
 
 # --- EmbeddingProvider base class ---
 

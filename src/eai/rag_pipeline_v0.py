@@ -20,14 +20,14 @@ not something baked into this file.
 
 from pathlib import Path
 
-import src.chunking_strategies  # noqa: F401 — registers chunking strategies
-import src.embedding_providers  # noqa: F401 — registers embedding providers
-import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
-from src.chunking import Chunk, get_chunking_strategy
-from src.document_loader import load_documents
-from src.embeddings import EmbeddingProvider, get_embedding_provider_from_config
-from src.settings import AppConfig
-from src.vector_db_adapters import get_adapter, reconcile_source_chunks
+import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
+import eai.embedding_providers  # noqa: F401 — registers embedding providers
+import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+from eai.chunking import Chunk, get_chunking_strategy
+from eai.document_loader import load_documents
+from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
+from eai.settings import AppConfig
+from eai.vector_db_adapters import get_adapter, reconcile_source_chunks
 
 
 def run_pipeline(
@@ -46,7 +46,7 @@ def run_pipeline(
     a separate override so callers (tests, the measurement script) can
     swap just the embedder without needing a whole different config.yml.
 
-    Chunks are reconciled per source document (src.vector_db_adapters.
+    Chunks are reconciled per source document (eai.vector_db_adapters.
     reconcile_source_chunks), not upserted as one flat batch — this is
     what makes editing a document safe: chunks orphaned by the edit
     (old content-hash IDs no longer present in the new chunk set) get

@@ -6,4 +6,4 @@ select = ["E", "F", "I", "UP"]  # pycodestyle errors, pyflakes, isort, pyupgrade
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["src"]

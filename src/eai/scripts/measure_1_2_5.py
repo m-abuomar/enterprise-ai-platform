@@ -19,12 +19,12 @@ Run from inside the Dev Container: python scripts/measure_1_2_5.py
 
 import time
 
-import src.chunking_strategies  # noqa: F401 — registers chunking strategies
-import src.embedding_providers  # noqa: F401 — registers embedding providers
-from src.chunking import Chunk, get_chunking_strategy
-from src.document_loader import load_documents
-from src.embeddings import get_embedding_provider_from_config
-from src.vector_store_adapters.chroma import ChromaAdapter
+import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
+import eai.embedding_providers  # noqa: F401 — registers embedding providers
+from eai.chunking import Chunk, get_chunking_strategy
+from eai.document_loader import load_documents
+from eai.embeddings import get_embedding_provider_from_config
+from eai.vector_store_adapters.chroma import ChromaAdapter
 
 QUERIES = [
     "How does Docker Compose handle container restarts?",

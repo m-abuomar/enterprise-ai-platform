@@ -1,4 +1,4 @@
-.PHONY: help up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-1-2-5 oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -11,6 +11,7 @@ help:
 	@echo "  check-chroma  - Verify Chroma connectivity"
 	@echo "  check-qdrant  - Verify Qdrant connectivity"
 	@echo "  check-pgvector - Verify pgvector connectivity"
+	@echo "  measure-1-2-5 - Run the 1.2.5 chunking-strategy/batching measurement script"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
@@ -34,23 +35,25 @@ venv:
 test:
 	docker compose exec app pytest
 check-ollama:
-	docker compose exec app python scripts/check_ollama.py
+	docker compose exec app python -m eai.scripts.check_ollama
 check-chroma:
-	docker compose exec app python scripts/check_chroma.py
+	docker compose exec app python -m eai.scripts.check_chroma
 check-qdrant:
-	docker compose exec app python scripts/check_qdrant.py
+	docker compose exec app python -m eai.scripts.check_qdrant
 check-pgvector:
-	docker compose exec app python scripts/check_pgvector.py
+	docker compose exec app python -m eai.scripts.check_pgvector
+measure-1-2-5:
+	docker compose exec app python -m eai.scripts.measure_1_2_5
 rag-demo:
-	docker compose exec app python -m src.rag_pipeline_v0
+	docker compose exec app python -m eai.rag_pipeline_v0
 compare-dbs:
-	docker compose exec app python -m src.vector_db_comparison
+	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
 	@if [ -z "$(DB)" ]; then \
 		echo "Error: DB not set. Usage: make reset-db DB=chroma (chroma|qdrant|pgvector)"; \
 		exit 1; \
 	fi
-	docker compose exec app python -m src.reset_vector_db --db $(DB)
+	docker compose exec app python -m eai.scripts.reset_vector_db --db $(DB)
 oci-plan:
 	@if [ ! -f ~/.oci/config ]; then \
 		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \

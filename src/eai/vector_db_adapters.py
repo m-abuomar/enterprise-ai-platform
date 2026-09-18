@@ -17,8 +17,8 @@ for that embedder's dimension.
 
 from __future__ import annotations
 
-from src.chunking import Chunk
-from src.embeddings import EmbeddingProvider
+from eai.chunking import Chunk
+from eai.embeddings import EmbeddingProvider
 
 
 class VectorDBAdapter:
@@ -88,7 +88,7 @@ def get_all_adapters(embedder: EmbeddingProvider) -> list[VectorDBAdapter]:
     adapters share the SAME embedder instance, so a comparison run is
     apples-to-apples (same model, same dimension) across DBs.
 
-    Requires src.vector_store_adapters to have been imported first (so
+    Requires eai.vector_store_adapters to have been imported first (so
     registration has happened).
     """
     return [cls(embedder) for cls in _ADAPTERS.values()]

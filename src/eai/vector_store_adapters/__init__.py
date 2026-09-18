@@ -1,6 +1,6 @@
 """
 Importing this package registers every vector DB adapter with
-src.vector_db_adapters's registry (via each module's @register_adapter
+eai.vector_db_adapters's registry (via each module's @register_adapter
 decorator, triggered on import).
 
 Adding a new vector DB adapter:

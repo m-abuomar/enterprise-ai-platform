@@ -10,21 +10,21 @@ alongside them (Chroma/Qdrant) or fail outright (pgvector's vector(N)
 column is fixed-size at creation time; reset() drops and recreates it).
 
 Usage:
-    python -m src.reset_vector_db --db chroma
-    python -m src.reset_vector_db --db qdrant
-    python -m src.reset_vector_db --db pgvector
-    python -m src.reset_vector_db --db all
+    python -m eai.scripts.reset_vector_db --db chroma
+    python -m eai.scripts.reset_vector_db --db qdrant
+    python -m eai.scripts.reset_vector_db --db pgvector
+    python -m eai.scripts.reset_vector_db --db all
 """
 
 from __future__ import annotations
 
 import argparse
 
-import src.chunking_strategies  # noqa: F401 — registers chunking strategies
-import src.embedding_providers  # noqa: F401 — registers embedding providers
-import src.vector_store_adapters  # noqa: F401 — registers vector DB adapters
-from src.embeddings import get_embedding_provider_from_config
-from src.vector_db_adapters import get_adapter, get_all_adapters
+import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
+import eai.embedding_providers  # noqa: F401 — registers embedding providers
+import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+from eai.embeddings import get_embedding_provider_from_config
+from eai.vector_db_adapters import get_adapter, get_all_adapters
 
 
 def reset(db_name: str) -> None:

@@ -144,7 +144,7 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
     back to a default — a config typo should fail loudly at startup,
     not produce quietly-wrong chunking.
 
-    Requires src.chunking_strategies to have been imported first (so
+    Requires eai.chunking_strategies to have been imported first (so
     registration has happened) — callers should import that package,
     not just this module, when they need the factory to actually find
     anything.
