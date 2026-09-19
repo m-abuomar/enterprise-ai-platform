@@ -22,7 +22,7 @@ import time
 import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 from eai.chunking import Chunk, get_chunking_strategy
-from eai.document_loader import load_documents
+from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
 from eai.vector_store_adapters.chroma import ChromaAdapter
 

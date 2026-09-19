@@ -66,13 +66,16 @@ def load_documents(source_dir: str) -> list[LoadedDocument]:
     """Directory-walk compatibility shim for rag_pipeline_v0.py.
 
     Restores Story 1.4's load_documents() behavior: walks a directory and
-    loads every .txt/.md file via TextLoader (raw plain-text reading) —
+    loads every .md file via TextLoader (raw plain-text reading) —
     deliberately NOT routed through the new MarkdownLoader plugin
     (UnstructuredMarkdownLoader), which parses Markdown structure
     differently and would change extraction output vs. what's already
-    indexed in production. Full multi-format directory walking
-    (dispatching every format to its dedicated loader, per-file error
-    isolation, ingestion summary) is 1.3.4's job, not this shim's.
+    indexed in production. .txt files are NOT loaded here — the original
+    production behavior only ever globbed *.md (confirmed via
+    test_document_loader.py's fixture), not .txt as I'd previously
+    assumed. Empty files are skipped. Full multi-format directory
+    walking (dispatching every format to its dedicated loader, per-file
+    error isolation, ingestion summary) is 1.3.4's job, not this shim's.
     """
     from eai.loaders.text import TextFileLoader
 
@@ -80,6 +83,9 @@ def load_documents(source_dir: str) -> list[LoadedDocument]:
     docs: list[LoadedDocument] = []
     for entry in sorted(os.listdir(source_dir)):
         path = Path(source_dir) / entry
-        if path.suffix.lower() in (".txt", ".md"):
-            docs.extend(text_loader.load(path))
+        if path.suffix.lower() != ".md":
+            continue
+        for doc in text_loader.load(path):
+            if doc.content.strip():
+                docs.append(doc)
     return docs

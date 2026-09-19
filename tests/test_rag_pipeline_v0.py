@@ -21,10 +21,9 @@ src/settings.py and notes/embeddings-chunking-overview.md.
 
 from unittest.mock import MagicMock
 
-from langchain_core.documents import Document
-
 import eai.rag_pipeline_v0 as pipeline_module
 from eai.chunking import Chunk
+from eai.document_loaders import LoadedDocument
 from eai.embeddings import EmbeddingProvider
 from eai.settings import AppConfig
 
@@ -62,8 +61,8 @@ def make_fake_adapter(query_result=None):
 
 def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     docs = [
-        Document(page_content="content A", metadata={"source": "a.md"}),
-        Document(page_content="content B", metadata={"source": "b.md"}),
+        LoadedDocument(content="content A", metadata={"source": "a.md"}),
+        LoadedDocument(content="content B", metadata={"source": "b.md"}),
     ]
     chunks_a = [Chunk(id="a.md::1", text="content A", source_id="a.md", chunk_index=0, metadata={})]
     chunks_b = [Chunk(id="b.md::1", text="content B", source_id="b.md", chunk_index=0, metadata={})]
