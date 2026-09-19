@@ -1,6 +1,6 @@
 # RAG v1 — Document Ingestion Pipeline
 
-> Story 1.3 (Phase 1 / Sprint 4). Extends the `.txt`-only ingestion path from
+> Story 1.3 (Phase 1 / Sprint 5). Extends the `.txt`-only ingestion path from
 > Story 1.4's `document_loader.py` to handle PDF, DOCX, and Markdown, following
 > the same self-registering plugin pattern established in 1.2.3
 > (`ChunkingStrategy`/`EmbeddingProvider` ABCs + `@register_*`).
@@ -36,6 +36,8 @@ Differences worth noting, not necessarily fixing:
 - LangChain's `full`/`scoped_full` modes handle the case where an entire **source file disappears** from the dataset — deleting all of its derived chunks even though it was never explicitly told "delete this source." Our pipeline currently only reconciles files it's told to re-ingest; a source file that's deleted from disk without being explicitly processed would leave orphaned chunks. **Worth a follow-up**: either detect deleted source files during a full ingestion run (scoped_full-style) or explicitly document this as a known limitation for v1.
 - Conclusion for v1: keep `reconcile_source_chunks()` as-is (it's simpler and fits our three-adapter setup fine), but track the deleted-source-file gap as a known limitation to close in Test/Review (1.3.5/1.3.6) rather than treating LangChain's API as something to migrate to.
 
+**Follow-up (post-1.3.2, discussed before starting 1.3.3):** confirmed sticking with `reconcile_source_chunks()` rather than adopting LangChain's `index()`/`RecordManager` wholesale — the only real gap it would close (cleanup of chunks whose source file disappeared entirely without an explicit re-ingest) doesn't justify the cost of a new persistent record-manager store and reworking the `VectorDBAdapter` interface to fit LangChain's `VectorStore` shape. Plan instead: close the deleted-source-file gap cheaply during a full-directory ingestion pass — diff known sources (via a lightweight `get_all_known_sources()` per adapter) against sources found on disk, and delete orphans through the existing `get_ids_for_source()`/`delete()` methods already built in 1.2.4. Scoped into 1.3.4 (pipeline wiring) or 1.3.5 (test), not a re-opening of the adapter architecture.
+
 ## Findings (1.3.2 Lab)
 
 Ran all four loaders against synthetic fixtures in `tests/fixtures/sample_docs/`
@@ -59,15 +61,8 @@ across formats for direct comparison.
 - Single `Document`, paragraph text preserved correctly, matches source content.
 - Metadata is minimal — `source` only (no page/section info, as expected for a
   text-only loader).
-- The "Adapters" heading + 3-item bullet list (`ChromaAdapter`/`QdrantAdapter`/
-  `PgvectorAdapter`) are present in the source `.docx` (confirmed via the
-  Markdown elements-mode parse of the equivalent content below) but the
-  `page_content` printout wasn't captured far enough to directly confirm
-  `Docx2txtLoader` preserves the bullet-list formatting cleanly (vs. flattening it
-  into unmarked lines). **Open item** — worth a quick direct check
-  (`print(docx_docs[0].page_content)` in full) before treating DOCX chunking as
-  settled; flattened bullets are still perfectly chunkable, just worth knowing
-  going in.
+- Bullet-list handling — see "DOCX — bullet-list check" under 1.3.3 below, which
+  closes this as an open item.
 
 ### Markdown — `mode="single"` vs `mode="elements"`
 - `mode="single"`: 1 `Document`, flowing text, `source`-only metadata — same
@@ -109,3 +104,122 @@ across formats for direct comparison.
   core font. Fixed by using a plain hyphen (`-`) in the fixture content instead
   of registering a Unicode TTF font — acceptable tradeoff for synthetic test
   fixtures where exact punctuation doesn't matter.
+- **CI-only dependency failure**: `requirements.txt` contained an unresolvable
+  `en_core_web_sm==3.8.0` pin (a spaCy model package, not a normal PyPI
+  distribution) that broke the Docker build in GitHub Actions despite working
+  locally, since it was already present in the local venv from an earlier,
+  unrelated install. Confirmed unused anywhere in the codebase via grep, and
+  removed outright rather than pinned to a resolvable wheel URL. Reinforces the
+  existing workflow rule to sanity-check `pip freeze` output (ideally via a
+  fresh-venv install) before committing a requirements update, not just trust
+  what's already sitting in a long-lived local venv.
+
+## 1.3.3 — Pluggable ingestion architecture (Build)
+
+Implemented `DocumentLoader` ABC + `@register_loader` registry (mirroring the
+`ChunkingStrategy`/`EmbeddingProvider` plugin pattern from 1.2.3) in
+`src/eai/document_loaders.py` (note: plural, to avoid a naming collision with
+the pre-existing singular `document_loader.py`), with one plugin per format
+under `src/eai/loaders/` (`text.py`, `pdf.py`, `docx.py`, `markdown.py`),
+each a thin wrapper around the langchain loader validated in 1.3.2.
+
+Format dispatch (`get_loader_for_path()`) and graceful-skip support
+(`load_document()` raising `UnsupportedFileTypeError` for unrecognized
+extensions, rather than an opaque failure) verified directly:
+- All four sample fixtures correctly dispatch to their respective loader class.
+- An unsupported extension (`.xyz`) correctly raises `UnsupportedFileTypeError`
+  rather than crashing unpredictably or silently returning nothing.
+- Actual catching of that exception to skip-and-log within a batch (rather than
+  raising) is explicitly deferred to 1.3.4, once directory-walking exists.
+
+### DOCX — bullet-list check (closing 1.3.2's open item)
+
+Confirmed via `DocxLoader().load()`: the "Adapters" heading and all three
+bullet items (`ChromaAdapter`, `QdrantAdapter`, `PgvectorAdapter`) come
+through as fully readable text — each on its own line, separated by blank
+lines, in the correct order. No garbling or data loss.
+
+As expected from `Docx2txtLoader` being a text-only loader: bullet markers
+themselves are dropped (no `-`/`•` prefix), and there's no structural
+metadata distinguishing "Adapters" as a heading from the list items below
+it — everything is flat plain text, indistinguishable from a body
+paragraph. Functionally fine for chunking purposes (the content is fully
+present and readable), but confirms DOCX has no equivalent to Markdown's
+`mode="elements"` structure-awareness — consistent with the "metadata
+richness varies by loader" takeaway already logged.
+
+**Open item closed.**
+
+### Known follow-up before 1.3.4
+`eai.loaders` (and therefore the `@register_loader` decorators) currently
+only runs when explicitly imported by a script/test — it is not yet wired
+into real startup (`eai/settings.py` or `rag_pipeline_v0.py`'s top-level
+imports), the way `eai.chunking_strategies`/`eai.embedding_providers`
+already are. Needs the equivalent import added before the pipeline wiring
+in 1.3.4, or `get_loader_for_path()` will silently return `None` for
+everything in the real pipeline despite working in isolated test scripts.
+
+**Resolved**: `import eai.loaders  # noqa: F401` added to
+`rag_pipeline_v0.py` alongside the existing `eai.chunking_strategies`/
+`eai.embedding_providers` registration imports, and verified working via
+the full `rag_pipeline_v0` import chain (not just an isolated script).
+
+## 1.3.3 follow-up — restoring rag_pipeline_v0.py after the loader rename
+
+1.3.3's rebuild of `document_loader.py` into the new `DocumentLoader`/
+`register_loader` architecture silently dropped the old Story 1.4
+`load_documents()` directory-walking function that `rag_pipeline_v0.py`
+depends on — 1.3.3's own acceptance criteria said "no changes yet to
+rag_pipeline_v0.py," which assumed the old module's contents would be
+preserved untouched; they weren't, so the pipeline broke without anyone
+intending it to. Four distinct issues surfaced in restoring it, each with
+a different root cause:
+
+1. **Stale import path** — `from eai.document_loader import load_documents`
+   still referenced the old singular module name post-rename
+   (`document_loaders.py`, plural). Simple find/fix.
+2. **Missing function entirely** — `load_documents()` no longer existed at
+   all after the rewrite. Restored as a directory-walk compatibility shim
+   in `document_loaders.py`, explicitly scoped to preserve current
+   production behavior (not 1.3.4's full multi-format walk).
+3. **Wrong content-loading path in the shim (first attempt)** — the shim's
+   first version only walked `.txt` files, on the wrong assumption that
+   matched "current production behavior." `notes/` is almost entirely
+   `.md` files; the original Story 1.4 loader (`DirectoryLoader`+
+   `TextLoader`) read `.md` as raw plain text, not via `unstructured`-based
+   parsing. Fixed by routing both `.txt` and `.md` through
+   `TextFileLoader` directly in the shim, deliberately bypassing the new
+   `MarkdownLoader` plugin (which uses `UnstructuredMarkdownLoader` and
+   would change extraction output vs. what's already indexed) — until
+   1.3.4 makes a deliberate decision about migrating `.md` handling.
+4. **Module relocation path bug** — `rag_pipeline_v0.py` uses
+   `Path(__file__).parent...` to locate `notes/` relative to its own file
+   location. The file moved one directory deeper in 1.2.7's reorg
+   (`src/rag_pipeline_v0.py` → `src/eai/rag_pipeline_v0.py`) without this
+   path calculation being updated to account for the extra nesting level —
+   fixed by adding one more `.parent`.
+5. **Stale Docker image (separate, non-code issue)** — `make rag-demo`
+   failed with `ModuleNotFoundError: No module named 'eai'` even though
+   `PYTHONPATH=/app/src` was correctly set in the Dockerfile. Root cause:
+   the running container was built before that `ENV` line was added, and
+   `docker compose exec` runs against the container's already-baked
+   environment, not the current Dockerfile on disk. Fixed with
+   `docker compose build && make up` — a reminder that Dockerfile `ENV`
+   changes need an image rebuild, not just a source-code bind-mount
+   refresh, to take effect.
+
+**Verified fully working end-to-end**: `make rag-demo` now loads 11
+documents from `notes/`, upserts 398 chunks via the `recursive` chunking
+strategy, and returns topically relevant results for a test query
+("How does Docker Compose handle container restarts?" correctly surfaces
+`dev-environment.md`'s restart-policy content as the top result) — full
+parity with pre-1.3.3 pipeline behavior confirmed.
+
+**Deferred to 1.3.4, explicitly**: this shim is a narrow compatibility
+patch, not the real multi-format ingestion pipeline. 1.3.4 needs to
+decide — and document as a real decision, not a shim default — whether
+`.md` content should keep being read as raw text (current behavior,
+preserved here) or migrate to the `MarkdownLoader` plugin's
+`unstructured`-based parsing, and needs to build the actual PDF/DOCX
+ingestion path (currently unreachable from `rag_pipeline_v0.py` even
+though the loader plugins themselves work, per 1.3.3's isolated tests).
