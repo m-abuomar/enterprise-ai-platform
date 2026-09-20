@@ -85,12 +85,33 @@ Two known-answer queries tested against all three DBs (tests/test_vector_db_comp
 - Marked with pytest.mark.xfail (not skip) so CI stays green while the exception remains visible in test output as XFAIL rather than silently disappearing
 - Takeaway for the overall comparison: distance metric choice measurably affects top-1 ranking on borderline/ambiguous queries, not just the raw score scale documented earlier
 
+### Update (1.3.4) — this limitation is resolved, xfail marker removed
+- Migrating `.md` ingestion from raw-text `TextLoader` to the
+  `MarkdownLoader` plugin (Story 1.3.4, part of the multi-format
+  document loader architecture) changed how `oci-compute.md`'s content
+  gets extracted and chunked — structural markdown syntax is parsed
+  and stripped by `unstructured` rather than passed through as literal
+  text.
+- This shifted chunk boundaries enough that Chroma's L2-ranked query 2
+  ("What compute shape is the OCI instance running on?") now correctly
+  returns `oci-compute.md` as the top-1 result, matching Qdrant and
+  pgvector.
+- Confirmed consistently across 3 repeated live test runs — not a
+  one-off or a flake.
+- `pytest.mark.xfail` removed from `tests/test_vector_db_comparison_quality.py`'s
+  `"oci-compute-shape"` case — this is now a normal passing assertion
+  for all three DBs, no longer a documented known limitation.
+- Original finding (Sub 1.1.5, above) is left as-is for historical
+  accuracy — this was a genuine limitation at the time, under the
+  `.md`-as-raw-text ingestion that existed then. It just didn't
+  survive the ingestion architecture changing under it.
+
 ### Unit test coverage
 - tests/test_vector_store_qdrant.py, tests/test_vector_store_pgvector.py: direct mocked tests of connect/upsert/query logic for each DB (point-ID/chunk-ID determinism, idempotency, correct SQL/API usage) — mirrors the existing tests/test_vector_store.py pattern for Chroma
 - tests/test_vector_db_adapters.py: tests the shared adapter wiring (connect/reset/upsert/query delegate correctly to each underlying module), plus connection-failure edge cases
-- All 28 unit tests + 1 live known-answer test passing, 1 live known-answer test xfailed (documented above)
+- All 28 unit tests + 1 live known-answer test passing, 1 live known-answer test xfailed (documented above) — as of 1.3.4, that test is no longer xfailed; see update above
 
 ## Open questions for Lab/Build
 - ~~Should the comparison runner be refactored into a shared adapter interface?~~ Done in 1.1.4 (src/vector_db_adapters.py)
-- Should chunk IDs move from global-index-based to content-hash-based (e.g. hash of source + page_content) to avoid the stale-duplicate issue more fundamentally, rather than relying on reset() to paper over it?
+- ~~Should chunk IDs move from global-index-based to content-hash-based (e.g. hash of source + page_content) to avoid the stale-duplicate issue more fundamentally, rather than relying on reset() to paper over it?~~ Done in 1.2.3 (content-hash chunk IDs, see notes/embeddings-chunking-overview.md)
 - ~~Worth normalizing distance scores to a common metric before Test (1.1.5) so cross-DB result quality can be judged fairly, not just ranking order?~~ Not normalized — instead documented the metric difference's real-world effect on ranking (see Test Results above), which was arguably more informative than normalizing would have been
