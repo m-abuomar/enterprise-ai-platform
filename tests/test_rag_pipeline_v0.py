@@ -7,7 +7,7 @@ DB adapter from AppConfig when not passed explicitly) was only ever
 exercised via manual smoke tests.
 
 Everything is mocked at the names rag_pipeline_v0 imports directly
-(load_documents, get_chunking_strategy, get_adapter,
+(load_documents, get_chunking_strategy_from_config, get_adapter,
 reconcile_source_chunks, get_embedding_provider_from_config,
 AppConfig) — this module binds those names into its own namespace at
 import time, so monkeypatch.setattr targets eai.rag_pipeline_v0's
@@ -17,6 +17,15 @@ As of 1.2.6: the vector DB adapter is resolved via get_adapter(
 config.vector_db, embedder) rather than a hardcoded ChromaAdapter —
 config.vector_db is what selects Chroma/Qdrant/pgvector now. See
 src/settings.py and notes/embeddings-chunking-overview.md.
+
+As of 1.3.4: load_documents() returns a (list[LoadedDocument],
+IngestionResult) tuple, not a bare list — every mock below returns
+that shape via make_fake_ingestion_result(), since run_pipeline() now
+calls ingestion_result.summary() unconditionally. Also,
+get_chunking_strategy (name + **kwargs factory) was replaced at this
+module's call site by get_chunking_strategy_from_config(config) — a
+single-argument config-first wrapper (see eai/chunking.py) — so every
+monkeypatch below targets that name instead.
 """
 
 from unittest.mock import MagicMock
@@ -59,6 +68,15 @@ def make_fake_adapter(query_result=None):
     return fake_adapter
 
 
+def make_fake_ingestion_result():
+    """Minimal stand-in for IngestionResult — run_pipeline() only calls
+    .summary() on whatever load_documents() returns as its second
+    tuple element, so that's the only method these tests need to fake."""
+    result = MagicMock()
+    result.summary.return_value = "fake ingestion summary"
+    return result
+
+
 def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     docs = [
         LoadedDocument(content="content A", metadata={"source": "a.md"}),
@@ -67,10 +85,12 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     chunks_a = [Chunk(id="a.md::1", text="content A", source_id="a.md", chunk_index=0, metadata={})]
     chunks_b = [Chunk(id="b.md::1", text="content B", source_id="b.md", chunk_index=0, metadata={})]
 
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: docs)
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: (docs, make_fake_ingestion_result())
+    )
     monkeypatch.setattr(
         pipeline_module,
-        "get_chunking_strategy",
+        "get_chunking_strategy_from_config",
         lambda *a, **kw: make_fake_strategy({"a.md": chunks_a, "b.md": chunks_b}),
     )
 
@@ -85,6 +105,12 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
 
     monkeypatch.setattr(pipeline_module, "reconcile_source_chunks", fake_reconcile)
 
+    # get_all_known_sources() feeds 1.3.4's orphan-cleanup pass — return
+    # exactly the sources this test ingests, so the diff against
+    # seen_sources is empty and no orphan-deletion path is exercised
+    # here (that's covered separately, not this test's concern).
+    fake_adapter.get_all_known_sources.return_value = {"a.md", "b.md"}
+
     pipeline_module.run_pipeline(source_dir="notes", test_query="anything", embedder=FakeEmbedder())
 
     assert len(reconcile_calls) == 2
@@ -94,12 +120,17 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
 
 
 def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
     monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
@@ -118,12 +149,17 @@ def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
 
 
 def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch):
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
     monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
@@ -143,12 +179,17 @@ def test_run_pipeline_uses_configured_vector_db(monkeypatch):
     """The headline 1.2.6 change for this module: the adapter is no
     longer hardcoded to Chroma — config.vector_db selects it via
     get_adapter."""
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
     monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
@@ -166,12 +207,17 @@ def test_run_pipeline_config_none_loads_app_config(monkeypatch):
     """config=None must trigger AppConfig.load() — the path every real
     call site (including this module's own __main__ block) relies on
     when it doesn't build a config explicitly."""
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
     monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
 
@@ -189,9 +235,13 @@ def test_run_pipeline_config_none_loads_app_config(monkeypatch):
 
 
 def test_run_pipeline_returns_query_results(monkeypatch):
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     expected_results = {
@@ -200,6 +250,7 @@ def test_run_pipeline_returns_query_results(monkeypatch):
         "distances": [[0.1]],
     }
     fake_adapter = make_fake_adapter(query_result=expected_results)
+    fake_adapter.get_all_known_sources.return_value = set()
     monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
 
     result = pipeline_module.run_pipeline(
@@ -213,12 +264,17 @@ def test_run_pipeline_returns_query_results(monkeypatch):
 def test_run_pipeline_empty_corpus_no_reconcile_calls(monkeypatch):
     """No documents loaded -> no reconciliation calls, but the
     pipeline still connects and queries without erroring."""
-    monkeypatch.setattr(pipeline_module, "load_documents", lambda source_dir: [])
     monkeypatch.setattr(
-        pipeline_module, "get_chunking_strategy", lambda *a, **kw: make_fake_strategy({})
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
     )
 
     fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
     monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
 
     reconcile_spy = MagicMock()
