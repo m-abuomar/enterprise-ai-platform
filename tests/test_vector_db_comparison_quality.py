@@ -22,7 +22,7 @@ import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
-from eai.document_loader import load_documents
+from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
 from eai.vector_db_adapters import get_all_adapters
 
@@ -54,7 +54,7 @@ def _build_chunks() -> list[Chunk]:
     chunks: list[Chunk] = []
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
-        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+        chunks.extend(strategy.chunk(doc.content, source_id=source_id))
     return chunks
 
 

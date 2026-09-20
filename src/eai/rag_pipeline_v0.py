@@ -22,9 +22,10 @@ from pathlib import Path
 
 import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
+import eai.loaders  # noqa: F401 — registers document loaders
 import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
-from eai.document_loader import load_documents
+from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.vector_db_adapters import get_adapter, reconcile_source_chunks
@@ -76,7 +77,7 @@ def run_pipeline(
     total_deleted = 0
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
-        doc_chunks: list[Chunk] = strategy.chunk(doc.page_content, source_id=source_id)
+        doc_chunks: list[Chunk] = strategy.chunk(doc.content, source_id=source_id)
         result = reconcile_source_chunks(adapter, source_id, doc_chunks)
         total_upserted += result["upserted"]
         total_deleted += result["deleted"]
@@ -103,7 +104,7 @@ def run_pipeline(
 
 
 if __name__ == "__main__":
-    notes_dir = str(Path(__file__).parent.parent / "notes")
+    notes_dir = str(Path(__file__).parent.parent.parent / "notes")
     run_pipeline(
         source_dir=notes_dir,
         test_query="How does Docker Compose handle container restarts?",
