@@ -1,7 +1,8 @@
-.PHONY: help up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-1-2-5 oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-1-2-5 oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
+	@echo "  build         - Build the dev container image"
 	@echo "  up            - Start the dev container"
 	@echo "  down          - Stop the dev container"
 	@echo "  shell         - Open a shell in the dev container"
@@ -24,6 +25,8 @@ help:
 	@echo "  azure-plan    - Preview Azure infrastructure changes"
 	@echo "  azure-apply   - Apply Azure infrastructure changes"
 	@echo "  azure-output  - Show Azure Terraform outputs"
+build:
+	docker compose build
 up:
 	docker compose up -d --build
 down:
