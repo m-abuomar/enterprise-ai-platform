@@ -153,6 +153,14 @@ class PgvectorAdapter(VectorDBAdapter):
             rows = cur.fetchall()
         return {r[0] for r in rows}
 
+    def get_all_known_sources(self) -> set[str]:
+        """SELECT DISTINCT is the natural fit here, unlike the other
+        two adapters — Postgres does the dedup, not Python."""
+        with self.conn.cursor() as cur:
+            cur.execute(f"SELECT DISTINCT source FROM {self.table_name};")
+            rows = cur.fetchall()
+        return {r[0] for r in rows}
+
     def delete(self, ids: set[str]) -> int:
         if not ids:
             return 0
