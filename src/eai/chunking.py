@@ -20,6 +20,8 @@ import hashlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from eai.settings import AppConfig
+
 
 @dataclass(frozen=True)
 class Chunk:
@@ -156,3 +158,13 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
             f"Unknown chunking strategy '{name}'. Available: {list(_STRATEGIES)}"
         ) from None
     return strategy_cls(**kwargs)
+
+
+def get_chunking_strategy_from_config(config: AppConfig) -> ChunkingStrategy:
+    """Config-first convenience wrapper, mirroring
+    get_embedding_provider_from_config()."""
+    return get_chunking_strategy(
+        config.chunking.strategy,
+        chunk_size=config.chunking.chunk_size,
+        chunk_overlap=config.chunking.chunk_overlap,
+    )

@@ -16,6 +16,17 @@ vector_db field) via the adapter registry (get_adapter), reversing
 the earlier decision to hardcode ChromaAdapter — Story 1.1's "Chroma
 is production" default is now just config.yml's *default value*,
 not something baked into this file.
+
+As of 1.3.4: load_documents() dispatches every file through its
+registered format loader (PDF/DOCX/Markdown/TXT via
+eai.document_loaders.get_loader_for_path) rather than a .md-only raw
+text shim, and returns an IngestionResult alongside the loaded
+documents so per-file errors/skips are visible, not silent. This run
+also detects and cleans up chunks for source files that were deleted
+from disk since the last run (adapter.get_all_known_sources()), closing
+the gap flagged in 1.3.1 against reconcile_source_chunks()'s original
+scope (which only ever reconciled sources it was explicitly told to
+re-ingest).
 """
 
 from pathlib import Path
@@ -24,7 +35,7 @@ import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 import eai.loaders  # noqa: F401 — registers document loaders
 import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy
+from eai.chunking import Chunk, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.settings import AppConfig
@@ -52,18 +63,19 @@ def run_pipeline(
     what makes editing a document safe: chunks orphaned by the edit
     (old content-hash IDs no longer present in the new chunk set) get
     deleted, not left stranded alongside the new ones (1.2.4).
+
+    As of 1.3.4: sources present in the vector DB but no longer found
+    on disk during this run also get their chunks removed, closing the
+    "deleted source file" gap reconcile_source_chunks() alone doesn't
+    cover (it only reconciles sources it's explicitly handed).
     """
     if config is None:
         config = AppConfig.load()
 
-    documents = load_documents(source_dir)
-    print(f"Loaded {len(documents)} document(s) from {source_dir}")
+    documents, ingestion_result = load_documents(source_dir)
+    print(ingestion_result.summary())
 
-    strategy = get_chunking_strategy(
-        config.chunking.strategy,
-        chunk_size=config.chunking.chunk_size,
-        chunk_overlap=config.chunking.chunk_overlap,
-    )
+    strategy = get_chunking_strategy_from_config(config)
 
     if embedder is None:
         embedder = get_embedding_provider_from_config(config)
@@ -75,8 +87,11 @@ def run_pipeline(
 
     total_upserted = 0
     total_deleted = 0
+    seen_sources: set[str] = set()
+
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
+        seen_sources.add(source_id)
         doc_chunks: list[Chunk] = strategy.chunk(doc.content, source_id=source_id)
         result = reconcile_source_chunks(adapter, source_id, doc_chunks)
         total_upserted += result["upserted"]
@@ -87,9 +102,29 @@ def run_pipeline(
                 f"{result['deleted']} orphaned chunk(s) removed"
             )
 
+    # Orphan cleanup: sources previously indexed but no longer found on disk
+    known_sources = adapter.get_all_known_sources()
+    removed_sources = known_sources - seen_sources
+    total_removed_source_chunks = 0
+    for stale_source in removed_sources:
+        stale_ids = adapter.get_ids_for_source(stale_source)
+        if not stale_ids:
+            continue
+        adapter.delete(stale_ids)
+        total_removed_source_chunks += len(stale_ids)
+        print(
+            f"  {stale_source}: source no longer on disk, removed "
+            f"{len(stale_ids)} orphaned chunk(s)"
+        )
+
     print(
         f"Split via '{strategy.name}' strategy: {total_upserted} chunk(s) upserted"
         + (f", {total_deleted} orphaned chunk(s) cleaned up" if total_deleted else "")
+        + (
+            f", {total_removed_source_chunks} chunk(s) removed for deleted sources"
+            if total_removed_source_chunks
+            else ""
+        )
     )
 
     results = adapter.query(test_query, k=k)
