@@ -8,6 +8,16 @@ As of 1.2.5: uses eai.chunking/eai.embeddings instead of the removed
 document_loader.chunk_documents(), and get_all_adapters() now requires
 an explicit embedder (dimension varies by provider).
 
+As of 1.3.4: the "oci-compute-shape" case's xfail marker (Chroma's L2
+distance previously ranking cloud-foundations-overview.md above
+oci-compute.md — documented in notes/vector-databases-overview.md)
+was removed. Migrating .md ingestion from raw-text TextLoader to the
+MarkdownLoader plugin (1.3.4 Decision 1, see
+notes/rag-v1-ingestion-overview.md) changed chunk boundaries enough to
+flip this query to the correct top-1 result under Chroma too —
+confirmed consistently across 4+ repeated live runs, not a flake. This
+is now a normal passing assertion for all three DBs.
+
 NOTE: unlike test_retrieval_quality.py (which deliberately uses a
 dedicated test collection), this test resets and reuses each DB's
 PRODUCTION collection/table — that was the original 1.1.5 design
@@ -36,14 +46,6 @@ KNOWN_ANSWER_QUERIES = [
         "What compute shape is the OCI instance running on?",
         "oci-compute.md",
         id="oci-compute-shape",
-        marks=pytest.mark.xfail(
-            reason=(
-                "Chroma's L2 distance metric ranks cloud-foundations-overview.md "
-                "above oci-compute.md for this query (Qdrant/pgvector's cosine "
-                "metric ranks correctly) — documented known limitation in "
-                "notes/vector-databases-overview.md, not a bug."
-            ),
-        ),
     ),
 ]
 
