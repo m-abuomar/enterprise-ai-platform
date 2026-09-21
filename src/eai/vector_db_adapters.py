@@ -54,6 +54,16 @@ class VectorDBAdapter:
         responsible for mapping back to the original string."""
         raise NotImplementedError
 
+    def get_all_known_sources(self) -> set[str]:
+        """Return every distinct `source` value currently stored across
+        ALL documents (not scoped to one source_id, unlike
+        get_ids_for_source). Used to detect source files that were
+        deleted from disk without an explicit re-ingest, so their
+        orphaned chunks can be cleaned up (1.3.4) — closes the gap
+        reconcile_source_chunks() alone doesn't cover, since it only
+        ever reconciles sources it's explicitly handed."""
+        raise NotImplementedError
+
     def delete(self, ids: set[str]) -> int:
         """Delete chunks by chunk.id (same string ID space as
         get_ids_for_source, not the DB's internal representation).

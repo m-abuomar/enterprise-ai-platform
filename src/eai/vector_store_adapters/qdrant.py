@@ -151,6 +151,23 @@ class QdrantAdapter(VectorDBAdapter):
                 break
         return ids
 
+    def get_all_known_sources(self) -> set[str]:
+        """Same scroll pattern as get_ids_for_source(), but unfiltered —
+        walks every point and dedupes the `source` payload field."""
+        sources: set[str] = set()
+        next_offset = None
+        while True:
+            points, next_offset = self.client.scroll(
+                collection_name=self.collection_name,
+                with_payload=["source"],
+                limit=256,
+                offset=next_offset,
+            )
+            sources.update(p.payload["source"] for p in points)
+            if next_offset is None:
+                break
+        return sources
+
     def delete(self, ids: set[str]) -> int:
         """Takes chunk.id strings — re-derives each one's hashed point
         ID via _stable_point_id(), same as upsert() does, so callers
