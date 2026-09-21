@@ -282,3 +282,79 @@ def test_run_pipeline_empty_corpus_no_reconcile_calls(monkeypatch):
     reconcile_spy.assert_not_called()
     fake_adapter.connect.assert_called_once()
     fake_adapter.query.assert_called_once()
+
+
+def test_run_pipeline_removes_chunks_for_sources_deleted_from_disk(monkeypatch):
+    """Regression test for 1.3.4's orphan-cleanup path — a source known
+    to the vector DB but absent from this run's documents (i.e. deleted
+    from disk) should have its chunks removed via adapter.delete(),
+    using adapter.get_ids_for_source() to resolve which IDs to delete."""
+    docs = [LoadedDocument(content="still here", metadata={"source": "keep.md"})]
+    chunks_keep = [
+        Chunk(id="keep.md::1", text="still here", source_id="keep.md", chunk_index=0, metadata={})
+    ]
+
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: (docs, make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({"keep.md": chunks_keep}),
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "reconcile_source_chunks",
+        lambda adapter, source_id, new_chunks: {
+            "source_id": source_id,
+            "upserted": len(new_chunks),
+            "deleted": 0,
+        },
+    )
+
+    fake_adapter = make_fake_adapter()
+    # DB knows about "keep.md" (still on disk) AND "deleted.md" (no
+    # longer among this run's documents) — the diff should isolate
+    # exactly "deleted.md" for cleanup.
+    fake_adapter.get_all_known_sources.return_value = {"keep.md", "deleted.md"}
+    fake_adapter.get_ids_for_source.return_value = {"deleted.md::1", "deleted.md::2"}
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
+
+    pipeline_module.run_pipeline(source_dir="notes", test_query="anything", embedder=FakeEmbedder())
+
+    fake_adapter.get_ids_for_source.assert_called_once_with("deleted.md")
+    fake_adapter.delete.assert_called_once_with({"deleted.md::1", "deleted.md::2"})
+
+
+def test_run_pipeline_skips_delete_when_no_sources_removed(monkeypatch):
+    """known_sources == seen_sources -> no deletion calls at all, not
+    even an empty-set delete() call."""
+    docs = [LoadedDocument(content="content", metadata={"source": "a.md"})]
+    chunks_a = [Chunk(id="a.md::1", text="content", source_id="a.md", chunk_index=0, metadata={})]
+
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: (docs, make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({"a.md": chunks_a}),
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "reconcile_source_chunks",
+        lambda adapter, source_id, new_chunks: {
+            "source_id": source_id,
+            "upserted": len(new_chunks),
+            "deleted": 0,
+        },
+    )
+
+    fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = {"a.md"}  # exactly matches seen_sources
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
+
+    pipeline_module.run_pipeline(source_dir="notes", test_query="anything", embedder=FakeEmbedder())
+
+    fake_adapter.get_ids_for_source.assert_not_called()
+    fake_adapter.delete.assert_not_called()

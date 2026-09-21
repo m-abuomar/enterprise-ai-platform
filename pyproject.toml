@@ -7,3 +7,14 @@ select = ["E", "F", "I", "UP"]  # pycodestyle errors, pyflakes, isort, pyupgrade
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+filterwarnings = [
+    # langchain-community was sunset/archived in 2026; PyPDFLoader,
+    # Docx2txtLoader, UnstructuredMarkdownLoader, and TextLoader all
+    # still live there with no drop-in standalone replacement available
+    # for 3 of the 4 as of this writing (only UnstructuredMarkdownLoader
+    # has a real migration path, via langchain-unstructured). Tracked as
+    # a dependency-health follow-up in notes/rag-v1-ingestion-overview.md
+    # rather than silently ignored — this suppresses the known, accurate
+    # warning so real new warnings aren't lost in the noise.
+    "ignore:`langchain-community` is being sunset.*:DeprecationWarning",
+]
