@@ -305,10 +305,55 @@ known-answer test, since its exact wording isn't controlled the way the
 synthetic fixtures' content is.
 
 ### Final verified state
-`make test` → **109 passed, 1 xfailed** (Chroma-vs-Qdrant, documented),
-**1 xpassed** (`oci-compute-shape`, confirmed resolved by the
-`MarkdownLoader` migration — see `notes/vector-databases-overview.md`),
-0 failed, 0 errors.
+`make test` → **112 passed, 1 xfailed** (Chroma-vs-Qdrant, documented),
+0 xpassed, 0 failed, 0 errors, **0 warnings**.
+
+### Orphan-cleanup deletion path — closed the last coverage gap
+The 1.3.4 orphan-cleanup branch in `run_pipeline()` (source deleted from
+disk → `adapter.delete()` via `get_ids_for_source()`) had only ever been
+verified manually (two consecutive `make rag-demo` runs) — every
+`test_rag_pipeline_v0.py` test set `get_all_known_sources.return_value`
+to exactly match `seen_sources`, so the deletion branch itself ran zero
+times under test. Added
+`test_run_pipeline_removes_chunks_for_sources_deleted_from_disk` and
+`test_run_pipeline_skips_delete_when_no_sources_removed` — the first
+asserts `get_ids_for_source()`/`delete()` are called correctly for a
+source present in `get_all_known_sources()` but absent from the current
+run's documents; the second asserts neither is called at all when
+`known_sources == seen_sources`. Both pass.
+
+### `oci-compute-shape` — xfail marker removed for real
+The `xpassed` result from 1.3.4 persisted across 4+ repeated runs — with
+enough evidence to treat it as reliably resolved, not a flake, the
+`marks=pytest.mark.xfail(...)` was removed entirely from
+`tests/test_vector_db_comparison_quality.py`'s `oci-compute-shape` case,
+converting it to a normal parametrized case like its sibling. Module
+docstring updated with a dated note explaining the resolution (see also
+`notes/vector-databases-overview.md`'s own "Update (1.3.4)" section).
+This is what took the suite from `1 xpassed` to a clean `0 xpassed`.
+
+### `langchain-community` deprecation warning — suppressed, tracked as a real follow-up
+All four loader plugins (`PyPDFLoader`, `Docx2txtLoader`,
+`UnstructuredMarkdownLoader`, `TextLoader`) are built on
+`langchain-community`, which was formally sunset/archived by LangChain
+in 2026. Added a `filterwarnings` entry to `pyproject.toml`'s
+`[tool.pytest.ini_options]` to suppress this specific, known, accurate
+warning — deliberately scoped to this one message only (not a blanket
+warning silencer), so genuinely new warnings stay visible going forward.
+
+**Not fixed, flagged as a real dependency-health item to revisit**:
+checked for standalone partner-package replacements — only
+`UnstructuredMarkdownLoader` has a real migration path today, via the
+`langchain-unstructured` partner package's `UnstructuredLoader`.
+`PyPDFLoader`, `Docx2txtLoader`, and `TextLoader` have no official
+standalone replacement yet as of this writing; a third-party
+`structured-docx-loader` PyPI package exists as a possible DOCX
+alternative but is unvetted (different maintainer, different output
+shape, not an official LangChain partner package). `langchain-community`
+being archived doesn't mean it stops working — pinned versions continue
+to function — but it means no further bug fixes or updates will land.
+Revisit if a real issue surfaces, or opportunistically alongside a later
+Story that touches these loaders again.
 
 ## 1.3.3 follow-up #2 — full test suite restoration
 
