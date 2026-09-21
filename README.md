@@ -45,7 +45,7 @@ Two supported paths — pick one:
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
    `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make compare-dbs`,
-   `make reset-db DB=chroma`, `make measure-1-2-5`.
+   `make reset-db DB=chroma`, `make measure-chunking`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -128,7 +128,7 @@ different kind of value:
 
 Both are loaded via `eai/settings.py`: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
-file is missing). Every entry point (`rag_pipeline_v0.py`,
+file is missing). Every entry point (`rag_pipeline.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`, etc.)
 reads through these two classes rather than calling `os.environ.get()`
 directly.
@@ -196,7 +196,7 @@ To add a new one of any kind:
 
 Once registered, the new strategy/provider/adapter is selectable purely via
 `config.yml` (`chunking.strategy`, `embedding.provider`, `vector_db`) — no
-other code needs to change. (`rag_pipeline_v0.py` itself, along with the
+other code needs to change. (`rag_pipeline.py` itself, along with the
 operational CLI tools in `eai/scripts/`, stay in the core package rather
 than being plugins — they're the things that *use* the registries above,
 not implementations registered into them.)
@@ -219,11 +219,11 @@ make rag-demo
 
 # Equivalent, run manually:
 # From inside the container (make shell), or via make:
-python -m eai.rag_pipeline_v0
+python -m eai.rag_pipeline
 
 # From the host venv path, set PYTHONPATH and override the DB address
 # first (e.g. for Chroma):
-PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline_v0
+PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline
 ```
 
 By default it indexes `notes/` and runs a sample query. See
@@ -365,12 +365,12 @@ enterprise-ai-platform/
 │       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
 │       ├── document_loader.py
-│       ├── rag_pipeline_v0.py  # load -> chunk -> embed -> store -> retrieve (stays in
+│       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve (stays in
 │       │                       # core, not eai.scripts — it's the tested, documented pipeline)
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
 │           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
-│           ├── measure_1_2_5.py    # one-off chunking-strategy/batching measurement script
+│           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
 │           ├── reset_vector_db.py, vector_db_comparison.py
 ├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
 │                                # not part of the production package

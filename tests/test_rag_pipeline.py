@@ -1,4 +1,4 @@
-"""Tests for src/rag_pipeline_v0.py.
+"""Tests for src/rag_pipeline.py.
 
 This is the first test coverage run_pipeline() has ever had — even
 before Story 1.2, its orchestration logic (loop per document, call
@@ -6,11 +6,11 @@ reconcile_source_chunks once per doc, default the embedder and vector
 DB adapter from AppConfig when not passed explicitly) was only ever
 exercised via manual smoke tests.
 
-Everything is mocked at the names rag_pipeline_v0 imports directly
+Everything is mocked at the names rag_pipeline imports directly
 (load_documents, get_chunking_strategy_from_config, get_adapter,
 reconcile_source_chunks, get_embedding_provider_from_config,
 AppConfig) — this module binds those names into its own namespace at
-import time, so monkeypatch.setattr targets eai.rag_pipeline_v0's
+import time, so monkeypatch.setattr targets eai.rag_pipeline's
 copies, not the original modules.
 
 As of 1.2.6: the vector DB adapter is resolved via get_adapter(
@@ -33,7 +33,7 @@ MagicMock's default return value isn't set-subtractable.
 
 from unittest.mock import MagicMock
 
-import eai.rag_pipeline_v0 as pipeline_module
+import eai.rag_pipeline as pipeline_module
 from eai.chunking import Chunk
 from eai.document_loaders import LoadedDocument
 from eai.embeddings import EmbeddingProvider
@@ -358,3 +358,46 @@ def test_run_pipeline_skips_delete_when_no_sources_removed(monkeypatch):
 
     fake_adapter.get_ids_for_source.assert_not_called()
     fake_adapter.delete.assert_not_called()
+
+
+def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_config(monkeypatch):
+    """Explicit strategy/adapter should bypass get_chunking_strategy_from_config()
+    and get_adapter() entirely — mirrors the existing embedder-override test."""
+    docs = [LoadedDocument(content="content", metadata={"source": "a.md"})]
+    chunks_a = [Chunk(id="a.md::1", text="content", source_id="a.md", chunk_index=0, metadata={})]
+
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: (docs, make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "reconcile_source_chunks",
+        lambda adapter, source_id, new_chunks: {
+            "source_id": source_id,
+            "upserted": len(new_chunks),
+            "deleted": 0,
+        },
+    )
+
+    from_config_strategy_spy = MagicMock(side_effect=AssertionError("should not be called"))
+    monkeypatch.setattr(
+        pipeline_module, "get_chunking_strategy_from_config", from_config_strategy_spy
+    )
+    get_adapter_spy = MagicMock(side_effect=AssertionError("should not be called"))
+    monkeypatch.setattr(pipeline_module, "get_adapter", get_adapter_spy)
+
+    explicit_strategy = make_fake_strategy({"a.md": chunks_a})
+    explicit_adapter = make_fake_adapter()
+    explicit_adapter.get_all_known_sources.return_value = {"a.md"}
+
+    pipeline_module.run_pipeline(
+        source_dir="notes",
+        test_query="anything",
+        embedder=FakeEmbedder(),
+        strategy=explicit_strategy,
+        adapter=explicit_adapter,
+    )
+
+    from_config_strategy_spy.assert_not_called()
+    get_adapter_spy.assert_not_called()
+    explicit_adapter.connect.assert_called_once()

@@ -1,4 +1,4 @@
-.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-1-2-5 oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -12,7 +12,7 @@ help:
 	@echo "  check-chroma  - Verify Chroma connectivity"
 	@echo "  check-qdrant  - Verify Qdrant connectivity"
 	@echo "  check-pgvector - Verify pgvector connectivity"
-	@echo "  measure-1-2-5 - Run the 1.2.5 chunking-strategy/batching measurement script"
+	@echo "  measure-chunking - Run the chunking-strategy/batching measurement script"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
@@ -45,10 +45,10 @@ check-qdrant:
 	docker compose exec app python -m eai.scripts.check_qdrant
 check-pgvector:
 	docker compose exec app python -m eai.scripts.check_pgvector
-measure-1-2-5:
-	docker compose exec app python -m eai.scripts.measure_1_2_5
+measure-chunking:
+	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
-	docker compose exec app python -m eai.rag_pipeline_v0
+	docker compose exec app python -m eai.rag_pipeline
 compare-dbs:
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
