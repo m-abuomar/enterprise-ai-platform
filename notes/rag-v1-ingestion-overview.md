@@ -330,7 +330,14 @@ enough evidence to treat it as reliably resolved, not a flake, the
 converting it to a normal parametrized case like its sibling. Module
 docstring updated with a dated note explaining the resolution (see also
 `notes/vector-databases-overview.md`'s own "Update (1.3.4)" section).
-This is what took the suite from `1 xpassed` to a clean `0 xpassed`.
+This is what took the suite from `1 xpassed` to a clean `0 xpassed` —
+**short-lived**: reopened one round later (see "1.3.5 addendum" below
+and `notes/vector-databases-overview.md`'s "Update (1.3.5)" section)
+once this very notes file's own growing content about the limitation
+began out-ranking `oci-compute.md` for the query. A genuinely different
+failure mechanism (corpus self-reference, not distance-metric ranking)
+— the `xfail` marker was restored with an updated reason, not simply
+re-applied unchanged.
 
 ### `langchain-community` deprecation warning — suppressed, tracked as a real follow-up
 All four loader plugins (`PyPDFLoader`, `Docx2txtLoader`,
@@ -483,3 +490,30 @@ differently-invoked runs — wouldn't be caught by a single-assertion
 unit test. Worth a dedicated test asserting `source` is normalized to
 filename-only regardless of whether `source_dir` is passed as a
 relative or absolute path.
+
+## 1.3.5 addendum — oci-compute-shape reopened (corpus self-reference)
+
+Found post-merge, during a routine re-run of the full suite: the
+`oci-compute-shape` case regressed from passing back to failing —
+not a flake, a real new top-1 result (`rag-v1-ingestion-overview.md`
+itself, not the original `cloud-foundations-overview.md` culprit).
+Root cause: this notes file grew detailed content documenting the
+original limitation and its resolution, and that content — being part
+of the same `notes/` corpus the test indexes — now out-ranks the actual
+answer document for the query it describes.
+
+`xfail` restored in `tests/test_vector_db_comparison_quality.py` with
+an updated reason distinguishing this from the original 1.1.5 finding.
+Full detail in `notes/vector-databases-overview.md`'s "Update (1.3.5)"
+section.
+
+**Final verified state (post-reopen)**: `make test` → 111 passed,
+2 xfailed (the original Chroma-vs-Qdrant case, and this reopened
+corpus-pollution case), 0 failed, 0 errors, 0 warnings.
+
+**Open design question, not resolved here**: should process/meta
+documentation (progress logs, findings write-ups) be excluded from
+whatever corpus a retrieval-quality test indexes against, to prevent
+this class of self-reference pollution from recurring as these notes
+keep growing? Flagged for consideration in a later Story, not decided
+now.
