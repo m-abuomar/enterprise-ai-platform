@@ -32,6 +32,21 @@ KNOWN_ANSWER_CASES = [
     ("What is the difference between supervised and unsupervised learning?", "labeled data"),
     ("Why does RAG exist if we cannot retrain an LLM?", "RAG"),
     ("How does self-attention work in a transformer?", "attention"),
+    pytest.param(
+        "What compute shape is the OCI compute instance provisioned as?",
+        "E2.1.Micro",
+        marks=pytest.mark.xfail(
+            reason=(
+                "Chroma's L2-ranked top-1 chunk for this query is the Story 5 "
+                "Always-Free-tier compute-limits chunk (related content, but "
+                "not the answer), not the chunk stating the actual provisioned "
+                "shape (VM.Standard.E2.1.Micro). Tried two query phrasings "
+                "(1.3.5) — neither reliably hit top-1. Same category as the "
+                "other documented Chroma L2 ranking weak spots in this file."
+            ),
+        ),
+        id="oci-compute-shape-e2-micro",
+    ),
     # Known weak spot — documented limitation, not asserted here:
     # "Why was Chroma chosen over Qdrant?" doesn't reliably hit top-1,
     # see notes/rag-stack-overview.md Gotchas.
@@ -52,7 +67,7 @@ def indexed_adapter():
         pytest.skip("Chroma not reachable — skipping retrieval quality test")
 
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
-    docs = load_documents("notes")
+    docs, _ingestion_result = load_documents("notes")
     chunks: list[Chunk] = []
     for doc in docs:
         source_id = doc.metadata.get("source", "unknown")

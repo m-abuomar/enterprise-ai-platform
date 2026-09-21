@@ -120,6 +120,15 @@ class ChromaAdapter(VectorDBAdapter):
         result = self.collection.get(where={"source": source_id})
         return set(result["ids"])
 
+    def get_all_known_sources(self) -> set[str]:
+        """Pulls every stored metadata entry and dedupes the `source`
+        field — no native DISTINCT-over-metadata query in Chroma's
+        client, so this is a full scan. Fine at this corpus size; worth
+        revisiting if the collection grows large enough for get()'s
+        default result set to matter."""
+        result = self.collection.get(include=["metadatas"])
+        return {m["source"] for m in result["metadatas"]}
+
     def delete(self, ids: set[str]) -> int:
         if not ids:
             return 0

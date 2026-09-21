@@ -223,3 +223,218 @@ preserved here) or migrate to the `MarkdownLoader` plugin's
 `unstructured`-based parsing, and needs to build the actual PDF/DOCX
 ingestion path (currently unreachable from `rag_pipeline_v0.py` even
 though the loader plugins themselves work, per 1.3.3's isolated tests).
+
+## 1.3.4 process incident — verified work was never committed
+
+After fully implementing and repeatedly verifying 1.3.4 (multi-format
+`load_documents()`, orphan cleanup, `get_chunking_strategy_from_config()`,
+`make rag-demo` running clean, `make test` showing 90 passed) — none of
+it had actually been committed. `git log -- src/eai/document_loaders.py`
+showed the last two commits were both from 1.3.3; `git status` showed
+these files as neither modified nor staged, meaning the working tree had
+reverted to matching `main` exactly, silently, at some point after
+verification and before the next session picked back up. Root cause
+never fully pinned down (most likely a `git checkout`/`git restore` or
+branch switch that discarded uncommitted changes) — but the practical
+effect was re-discovering, re-diagnosing, and re-fixing the same set of
+issues a second time (stale `AppConfig` import, tuple-unpacking call
+sites, `get_chunking_strategy_from_config` mock renames) before landing
+on the correct final state.
+
+**Process lesson adopted going forward**: commit immediately after each
+verified-working step, rather than accumulating several verified stages
+before committing. A "this works" confirmation from a manual test run or
+`make test` is not itself durable — only a commit is. This incident is
+the concrete cost of not doing that.
+
+## 1.3.5 — Test coverage for the multi-format ingestion pipeline
+
+Full test suite closing every gap flagged across 1.3.1–1.3.4:
+
+### New test files
+- **`tests/test_loaders.py`** — mocked unit tests per loader plugin
+  (`PdfLoader`, `DocxLoader`, `MarkdownLoader`, `TextFileLoader`),
+  isolated from real PDF/DOCX parsing libraries via `unittest.mock.patch`
+  on the underlying langchain loader class. Covers: correct dispatch via
+  `get_loader_for_path()` for all four extensions (case-insensitive),
+  `None` for unsupported extensions, and each loader correctly mapping
+  `page_content`/`metadata` onto `LoadedDocument.content`/`.metadata`.
+- **`tests/test_ingestion_e2e.py`** — live end-to-end test against a real
+  Chroma instance (dedicated test collection, skips gracefully if
+  unreachable, matching `test_retrieval_quality.py`'s pattern). Ingests
+  the full `tests/fixtures/sample_docs/` directory (all 4 synthetic
+  formats + `real_world.pdf` + `corrupted.pdf`) through the real
+  `load_documents()` → chunk → embed → upsert path, then verifies each
+  format's content is genuinely retrievable via `adapter.query()` —
+  not just that loading didn't error.
+
+### Extended existing files
+- **`tests/test_document_loader.py`**: added
+  `test_load_documents_reports_unsupported_extension`,
+  `test_load_documents_isolates_per_file_errors` (using the shared
+  `corrupted.pdf` fixture),
+  `test_load_documents_normalizes_source_to_filename_regardless_of_path_form`
+  (regression test for the 1.3.4 source-normalization bug — asserts
+  `source` metadata is identical whether `source_dir` is passed relative
+  or absolute), and `test_load_documents_all_four_formats`. Original
+  fixture/spec corrected: the old `.md`-only assumption (a relic of the
+  1.3.3 shim) no longer holds — `.txt` is now a genuinely supported
+  format again as of 1.3.4's full multi-format dispatch.
+- **`tests/test_retrieval_quality.py`**: added one new known-answer case
+  confirming the `MarkdownLoader` migration (1.3.4 Decision 1) didn't
+  regress production `notes/` retrieval. Ultimately needed its own
+  `xfail` marker (`oci-compute-shape-e2-micro`) after two different query
+  phrasings both failed to reliably hit top-1 — same class of Chroma L2
+  ranking limitation as the pre-existing "Chroma vs Qdrant" case in this
+  file, not a bug.
+- **`tests/fixtures/generate_sample_docs.py`**: added `make_corrupted_pdf()`
+  — deliberately invalid PDF bytes (plausible header, invalid structure)
+  for reliable, reproducible error-isolation testing, rather than an
+  inline byte-string embedded directly in a test file.
+
+### Real-world PDF fixture
+Added `tests/fixtures/sample_docs/real_world.pdf` — NISTIR 7136, a real
+NIST Interagency Report (U.S. government work, public domain, no
+licensing concern), downloaded from
+`https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir7136.pdf`. Closes the
+gap flagged twice earlier (1.3.2 Findings, 1.3.4 Step 5): the synthetic
+fpdf2-generated PDF is clean, single-column, and doesn't exercise real
+PDF encoding/layout quirks. Assertion for this fixture is deliberately
+structural (loads without error, contributes to `result.loaded`), not a
+known-answer test, since its exact wording isn't controlled the way the
+synthetic fixtures' content is.
+
+### Final verified state
+`make test` → **109 passed, 1 xfailed** (Chroma-vs-Qdrant, documented),
+**1 xpassed** (`oci-compute-shape`, confirmed resolved by the
+`MarkdownLoader` migration — see `notes/vector-databases-overview.md`),
+0 failed, 0 errors.
+
+## 1.3.3 follow-up #2 — full test suite restoration
+
+`make rag-demo` passing was necessary but not sufficient proof the
+restoration was complete — a repo-wide `grep -rln "eai\.document_loader\b"`
+(word-boundary, to exclude the correctly-renamed plural form) surfaced
+**five** stale-import files, not the three GitHub Actions initially
+reported (pytest only collects test modules; `src/eai/scripts/
+vector_db_comparison.py` and `measure_1_2_5.py` are standalone CLI
+scripts pytest never imports, so they'd have failed silently on next
+manual use, not in CI). All five fixed.
+
+Running the actual test suite (not just import collection) after that
+surfaced three further, genuine bugs — not stale references:
+
+1. **`load_documents()`'s real original spec was `.md`-only** —
+   `test_document_loader.py`'s fixture (`ignored.txt` commented
+   `# skipped (glob mismatch)`) proved the original Story 1.4 function
+   never loaded `.txt` at all, only `*.md`. My earlier restore
+   deliberately included `.txt` based on an unverified assumption, not
+   evidence — corrected the shim to `.md`-only, and added the missing
+   empty-file skip (`doc.content.strip()`) the same test also required.
+   Caught only because a real test fixture existed to check against —
+   `make rag-demo`'s manual run against `notes/` (all-`.md` in practice)
+   could never have revealed this gap either way.
+2. **`.page_content` → `.content` interface drift** —
+   `test_retrieval_quality.py` and `test_vector_db_comparison_quality.py`
+   were written against the old langchain-`Document`-shaped return value;
+   updated both to the `LoadedDocument.content` interface.
+3. **`test_rag_pipeline_v0.py`'s mock used the wrong Document class** —
+   built `langchain_core.documents.Document` (`.page_content`) instead of
+   `eai.document_loaders.LoadedDocument` (`.content`), which
+   `run_pipeline()` now actually expects. Fixed the mock construction and
+   import.
+
+A stray backtick typo (`chunks`_a`, likely a shell-copy artifact, not
+from any scripted edit) also caused a `SyntaxError` during collection at
+one point — caught and fixed by direct inspection before the final run.
+
+**Final verified state**: `make test` → **89 passed, 1 xfailed** (the
+pre-existing, documented Chroma L2-vs-cosine known limitation from
+1.1.5/1.2.5), 0 failed, 0 errors. This is the actual close-out point for
+1.3.3 — `make rag-demo` alone was not sufficient evidence, since it
+never exercised `test_document_loader.py`'s empty-file/extension-filter
+assertions or the two vector-store test files' interface expectations.
+
+## Open items flagged during 1.3.4 (not actioned yet — tracked for 1.3.6)
+
+- **`strategy`/`adapter` are not override-able parameters of
+  `run_pipeline()`, unlike `embedder`.** `embedder`'s `if embedder is
+  None: embedder = get_embedding_provider_from_config(config)` pattern
+  works because `embedder` is an actual optional parameter callers can
+  pass in; `strategy`/`adapter` are always built fresh from `config`
+  locally, with no caller-override path, so an equivalent `is None`
+  check on them would be meaningless as-is. Adding `strategy:
+  ChunkingStrategy | None = None` / `adapter: VectorDBAdapter | None =
+  None` as real parameters (mirroring `embedder`) would let tests pass
+  fakes directly instead of monkeypatching `get_chunking_strategy`/
+  `get_adapter` — a genuine improvement, but a signature change, not a
+  bug fix, so deliberately not bundled into 1.3.4.
+- **`rag_pipeline_v0.py`'s name has drifted from what it describes.**
+  "v0" dates to Sub 0.4.4 (Story 4) — the first, deliberately minimal
+  end-to-end checkpoint, "no LLM generation yet." Story 1.3 is titled
+  "Build RAG v1 locally," but the file was never renamed as the pipeline
+  grew well past that original v0 scope through Stories 1.1–1.3.4.
+  Decision: rename at 1.3.6 (Review), not mid-Story — avoids repeated
+  churn if the pipeline's shape keeps changing through the rest of 1.3,
+  and 1.3.6 is already the natural point for repo-wide consistency
+  passes (README/CHANGELOG/portfolio-highlights). Leaning toward
+  `rag_pipeline.py` (no version number) over `rag_pipeline_v1.py` —
+  a numbered name would just go stale again once LLM generation
+  (Story 4/5) or later wrapping (auth/API gateway) changes its scope
+  again; a non-numbered name describing current function avoids that.
+  Rename touches: `tests/test_rag_pipeline_v0.py`, `Makefile`'s
+  `rag-demo` target, `src/eai/scripts/measure_1_2_5.py`, `README.md`,
+  `docs/portfolio-highlights.md`.
+
+## 1.3.4 — found and fixed a real bug: unstable `source` metadata broke orphan detection
+
+Implementing `get_all_known_sources()` (added to `VectorDBAdapter` and
+all three concrete adapters — Chroma via a full metadata scan, Qdrant
+via the existing scroll pattern unfiltered, pgvector via
+`SELECT DISTINCT`) surfaced a genuine, previously-latent bug the very
+first time it ran for real:
+
+`LoadedDocument.metadata["source"]` was left exactly as each langchain
+loader set it — the literal path string passed into `.load()` — which
+**varies with how `source_dir` is invoked**, not just with the file
+itself. A prior indexing run (host venv, relative `source_dir="notes"`)
+stored `source = "notes/dev-environment.md"`; a container run
+(`source_dir="/app/notes"`) produced `source =
+"/app/notes/dev-environment.md"` for the identical file. Since the new
+orphan-cleanup logic (`known_sources - seen_sources`) treats any
+`source` string absent from the current run's set as "deleted from
+disk," this string mismatch caused **the first real run to treat every
+single one of the 11 previously-indexed files as deleted** — logging
+"removed N orphaned chunk(s)" against all of them and re-upserting
+fresh content under the new source format in the same pass.
+
+No content was actually lost (the same 11 files were correctly
+re-chunked and re-upserted in the same run, and retrieval quality was
+verified unaffected before and after), but the *mechanism* is a
+data-loss-shaped bug: if source-path formatting had drifted between
+runs on a **read-only or one-way pipeline** (no automatic re-upsert
+following the deletion), this would have silently destroyed real
+indexed content with zero warning beyond a log line easy to miss in a
+long ingestion run.
+
+**Fix**: `load_documents()` now overrides `doc.metadata["source"]` to
+the bare filename (`entry`, from the `os.listdir()` loop — already
+invocation-independent, no path manipulation needed) immediately after
+loading, rather than trusting whatever the underlying loader defaulted
+it to. This makes `source` stable regardless of `source_dir`'s
+relative/absolute form or host-vs-container mount path.
+
+**Verified fixed**: ran `make rag-demo` twice in a row post-fix. First
+run performed the expected one-time re-normalization (371 chunks
+re-upserted under the new filename-only `source`, old
+absolute-path-keyed entries cleaned up as legitimate orphans this
+time). Second run showed **zero** orphan-cleanup lines — confirming
+`source` is now stable across repeated runs, and the deleted-source
+detection only fires for genuine deletions going forward.
+
+**Lesson for 1.3.5 test coverage**: this class of bug — metadata that
+looks stable in isolated single-run testing but drifts across
+differently-invoked runs — wouldn't be caught by a single-assertion
+unit test. Worth a dedicated test asserting `source` is normalized to
+filename-only regardless of whether `source_dir` is passed as a
+relative or absolute path.

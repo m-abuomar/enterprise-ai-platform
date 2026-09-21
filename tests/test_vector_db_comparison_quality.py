@@ -50,7 +50,7 @@ KNOWN_ANSWER_QUERIES = [
 
 def _build_chunks() -> list[Chunk]:
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
-    documents = load_documents("notes/")
+    documents, _ingestion_result = load_documents("notes/")
     chunks: list[Chunk] = []
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")

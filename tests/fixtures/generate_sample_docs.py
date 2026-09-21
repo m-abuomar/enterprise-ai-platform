@@ -93,9 +93,23 @@ def make_txt():
     (OUT_DIR / "existing.txt").write_text(text, encoding="utf-8")
 
 
+# ---- Corrupted PDF (for error-isolation testing) ----
+def make_corrupted_pdf():
+    """Deliberately invalid PDF content — not a byte-level mutation of a
+    real PDF (which could accidentally still parse), but bytes that
+    look plausible at a glance (starts with a PDF-like header) while
+    being structurally invalid, so PyPDFLoader/pypdf reliably raises
+    rather than silently succeeding or failing unpredictably depending
+    on library version tolerance."""
+    (OUT_DIR / "corrupted.pdf").write_bytes(
+        b"%PDF-1.4\n%this is not actually a valid PDF structure\ncorrupted content here"
+    )
+
+
 if __name__ == "__main__":
     make_pdf()
     make_docx()
     make_markdown()
     make_txt()
+    make_corrupted_pdf()
     print(f"Sample docs written to {OUT_DIR.resolve()}")
