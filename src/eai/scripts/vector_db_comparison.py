@@ -9,7 +9,7 @@ model are read from AppConfig (config.yml) — tunable product behavior,
 not deployment secrets. NOTE: this tool deliberately does NOT use
 config.yml's vector_db field — it exists specifically to compare ALL
 three DBs regardless of which one is configured as the active choice
-elsewhere (rag_pipeline_v0.py). Unlike the pipeline, this file keeps
+elsewhere (rag_pipeline.py). Unlike the pipeline, this file keeps
 using get_all_adapters(), not get_adapter().
 """
 
@@ -17,9 +17,7 @@ import json
 import time
 from pathlib import Path
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
-import eai.embedding_providers  # noqa: F401 — registers embedding providers
-import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
@@ -28,7 +26,9 @@ from eai.vector_db_adapters import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
 TOP_K = 3
-RESULTS_PATH = Path(__file__).parent.parent / "notes" / "vector_db_comparison_results.json"
+RESULTS_PATH = (
+    Path(__file__).parent.parent.parent.parent / "notes" / "vector_db_comparison_results.json"
+)
 
 
 def run_comparison(
@@ -46,13 +46,14 @@ def run_comparison(
     `config` defaults to AppConfig.load() (config.yml) for chunking
     strategy/size/overlap. `embedder` independently defaults to
     config.embedding's resolution if not passed explicitly — same
-    pattern as rag_pipeline_v0.py, kept consistent across entry points.
+    pattern as rag_pipeline.py, kept consistent across entry points.
     """
     if config is None:
         config = AppConfig.load()
 
-    notes_dir = dataset_dir or str(Path(__file__).parent.parent / "notes")
-    documents = load_documents(notes_dir)
+    notes_dir = dataset_dir or str(Path(__file__).parent.parent.parent.parent / "notes")
+    documents, ingestion_result = load_documents(notes_dir)
+    assert documents, f"No documents loaded from {notes_dir}.\n{ingestion_result.summary()}"
 
     strategy = get_chunking_strategy(
         config.chunking.strategy,
@@ -62,7 +63,7 @@ def run_comparison(
     chunks: list[Chunk] = []
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
-        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+        chunks.extend(strategy.chunk(doc.content, source_id=source_id))
     print(f"Loaded {len(documents)} document(s), {len(chunks)} chunk(s) via '{strategy.name}'\n")
 
     if embedder is None:

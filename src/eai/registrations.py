@@ -1,0 +1,16 @@
+"""Import this module once, anywhere, to register every plugin
+(chunking strategies, embedding providers, document loaders, vector DB
+adapters) via their @register_* decorators' import-time side effects.
+
+Single source of truth for "did I remember all four registration
+imports?" — every script/module that calls load_documents(),
+get_chunking_strategy(), get_adapter(), etc. should import THIS module,
+not the four individual registration packages separately. Eliminates
+the recurring "forgot one registration import" bug class (hit at least
+3 times across rag_pipeline.py, measure_chunking_and_batching.py, and
+vector_db_comparison.py during Story 1.3)."""
+
+import eai.chunking_strategies  # noqa: F401
+import eai.embedding_providers  # noqa: F401
+import eai.loaders  # noqa: F401
+import eai.vector_store_adapters  # noqa: F401

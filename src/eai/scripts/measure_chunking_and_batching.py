@@ -14,13 +14,12 @@ needs to pass/fail on every CI run.
 Uses dedicated test collections (strategy_compare_recursive,
 strategy_compare_token) — doesn't touch production capstone_docs.
 
-Run from inside the Dev Container: python scripts/measure_1_2_5.py
+Run from inside the Dev Container: python -m eai.scripts.measure_chunking_and_batching
 """
 
 import time
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
-import eai.embedding_providers  # noqa: F401 — registers embedding providers
+import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
@@ -47,8 +46,9 @@ STRATEGY_CONFIGS = {
 
 def compare_strategies():
     embedder = get_embedding_provider_from_config()
-    documents = load_documents("notes")
-
+    documents, ingestion_result = load_documents("notes")
+    assert documents, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
+    print(ingestion_result.summary())
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
     for strategy_name in ["recursive", "token"]:
@@ -57,7 +57,7 @@ def compare_strategies():
         chunks: list[Chunk] = []
         for doc in documents:
             source_id = doc.metadata.get("source", "unknown")
-            chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+            chunks.extend(strategy.chunk(doc.content, source_id=source_id))
 
         adapter = ChromaAdapter(embedder, collection_name=f"strategy_compare_{strategy_name}")
         adapter.connect()
@@ -76,12 +76,14 @@ def compare_strategies():
 
 def measure_batching():
     embedder = get_embedding_provider_from_config()
-    documents = load_documents("notes")
+    documents, ingestion_result = load_documents("notes")
+    assert documents, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
+    print(ingestion_result.summary())
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
     chunks: list[Chunk] = []
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
-        chunks.extend(strategy.chunk(doc.page_content, source_id=source_id))
+        chunks.extend(strategy.chunk(doc.content, source_id=source_id))
     texts = [c.text for c in chunks]
 
     print(f"\n=== Batching performance ({len(texts)} chunks, provider={embedder.name}) ===")

@@ -1,5 +1,7 @@
 """
-Sub 0.4.4 — rag_pipeline_v0: first tangible end-to-end checkpoint.
+Sub 0.4.4 — rag_pipeline: first tangible end-to-end checkpoint.
+(Named rag_pipeline_v0.py through Story 1.3.5; renamed in 1.3.6 —
+see notes/rag-v1-ingestion-overview.md.)
 
 load -> chunk -> embed -> store -> retrieve, wired together in one
 runnable script. No LLM generation yet — that's later Story 4 / Story 5
@@ -33,21 +35,20 @@ existing config-first resolution.
 
 from pathlib import Path
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
-import eai.embedding_providers  # noqa: F401 — registers embedding providers
-import eai.loaders  # noqa: F401 — registers document loaders
-import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy_from_config
+import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
+from eai.chunking import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.settings import AppConfig
-from eai.vector_db_adapters import get_adapter, reconcile_source_chunks
+from eai.vector_db_adapters import VectorDBAdapter, get_adapter, reconcile_source_chunks
 
 
 def run_pipeline(
     source_dir: str,
     test_query: str,
     embedder: EmbeddingProvider | None = None,
+    strategy: ChunkingStrategy | None = None,
+    adapter: VectorDBAdapter | None = None,
     config: AppConfig | None = None,
     k: int = 3,
 ) -> dict:
@@ -59,6 +60,12 @@ def run_pipeline(
     config.embedding's resolution if not passed explicitly — kept as
     a separate override so callers (tests, the measurement script) can
     swap just the embedder without needing a whole different config.yml.
+
+    `strategy` and `adapter` follow the same override pattern as
+    `embedder` — default to config-driven resolution if not passed,
+    but callers (tests especially) can supply a fake/mock directly
+    without needing to monkeypatch get_chunking_strategy_from_config()/
+    get_adapter() (1.3.6 — previously only embedder had this).
 
     Chunks are reconciled per source document (eai.vector_db_adapters.
     reconcile_source_chunks), not upserted as one flat batch — this is
@@ -77,13 +84,16 @@ def run_pipeline(
     documents, ingestion_result = load_documents(source_dir)
     print(ingestion_result.summary())
 
-    strategy = get_chunking_strategy_from_config(config)
+    if strategy is None:
+        strategy = get_chunking_strategy_from_config(config)
+    print(f"Using chunking strategy '{strategy.name}'")
 
     if embedder is None:
         embedder = get_embedding_provider_from_config(config)
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
-    adapter = get_adapter(config.vector_db, embedder)
+    if adapter is None:
+        adapter = get_adapter(config.vector_db, embedder)
     adapter.connect()
     print(f"Using vector DB adapter '{adapter.name}'")
 
