@@ -177,38 +177,70 @@ for the full concept writeup, decisions, and test results.
 
 ## Extending the Platform: Self-Registering Plugins
 
-Chunking strategies, embedding providers, and vector DB adapters all follow
-the same self-registering plugin pattern: adding a new one never requires
-editing the core module that resolves it by name.
+Chunking strategies, embedding providers, vector DB adapters, and document
+loaders all follow the same self-registering plugin pattern: adding a new
+one never requires editing the core module that resolves it by name.
 
 To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking_strategies/`,
-   `eai/embedding_providers/`, or `eai/vector_store_adapters/`).
-2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`, or
-   `VectorDBAdapter` respectively).
+   `eai/embedding_providers/`, `eai/vector_store_adapters/`, or
+   `eai/loaders/`).
+2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
+   `VectorDBAdapter`, or `DocumentLoader` respectively).
 3. Decorate the class with the matching registration decorator
-   (`@register_strategy("name")`, `@register_provider("name")`, or
-   `@register_adapter("name")`).
+   (`@register_strategy("name")`, `@register_provider("name")`,
+   `@register_adapter("name")`, or `@register_loader`).
 4. Add one import line for the new module wherever the package's
    `__init__.py` (or the relevant `noqa: F401` import) registers its
    siblings, so the decorator actually runs.
 
-Once registered, the new strategy/provider/adapter is selectable purely via
-`config.yml` (`chunking.strategy`, `embedding.provider`, `vector_db`) — no
-other code needs to change. (`rag_pipeline.py` itself, along with the
-operational CLI tools in `eai/scripts/`, stay in the core package rather
-than being plugins — they're the things that *use* the registries above,
-not implementations registered into them.)
+Once registered, the new strategy/provider/adapter/loader is selectable
+purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
+`vector_db`) or file extension (loaders) — no other code needs to change.
+Every entry point registers all four plugin kinds via a single
+`import eai.registrations` (see `eai/registrations.py`), rather than
+importing each registration package individually. (`rag_pipeline.py`
+itself, along with the operational CLI tools in `eai/scripts/`, stay in
+the core package rather than being plugins — they're the things that
+*use* the registries above, not implementations registered into them.)
 
-## RAG Pipeline (v0)
+## RAG Pipeline
 
-A minimal end-to-end retrieval pipeline: load → chunk → embed → store →
+A full end-to-end retrieval pipeline: load → chunk → embed → store →
 retrieve. No LLM generation wired in yet.
+
+### Document Ingestion (Multi-Format)
+
+Documents are ingested via a self-registering loader plugin
+architecture (`eai/document_loaders.py` + `eai/loaders/`), supporting
+four formats:
+
+| Format | Loader |
+|---|---|
+| `.pdf` | `PyPDFLoader` |
+| `.docx` | `Docx2txtLoader` |
+| `.md` | `UnstructuredMarkdownLoader` |
+| `.txt` | `TextLoader` |
+
+Ingestion is resilient by design: an unsupported extension is skipped
+and reported, not fatal; a corrupted or unreadable file is caught and
+reported per-file, so one bad document never aborts the whole batch.
+Source files deleted from disk have their previously-indexed chunks
+automatically cleaned up on the next run (`VectorDBAdapter.get_all_known_sources()`).
+
+Adding a new format follows the same plugin pattern as chunking
+strategies/embedding providers/vector DB adapters — see "Extending the
+Platform" above.
+
+### Running the pipeline
 
 The vector DB adapter, chunking strategy, and embedding provider are all
 resolved from `config.yml` (see Configuration above) — `vector_db: chroma`
 is the current default, but this is config-selectable, not hardcoded.
+`strategy`, `adapter`, and `embedder` can each also be passed directly
+to `run_pipeline()` to override config resolution (useful for tests and
+one-off scripts).
 
 Requires the configured vector DB running (`make up` starts all three
 alongside the app container).
@@ -227,8 +259,10 @@ PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline
 ```
 
 By default it indexes `notes/` and runs a sample query. See
-[`notes/rag-stack-overview.md`](notes/rag-stack-overview.md) for the
-original pipeline design writeup, and
+[`notes/rag-v1-ingestion-overview.md`](notes/rag-v1-ingestion-overview.md)
+for the full document-ingestion design writeup, decisions, and known
+limitations, [`notes/rag-stack-overview.md`](notes/rag-stack-overview.md)
+for the original pipeline design writeup, and
 [`notes/embeddings-chunking-overview.md`](notes/embeddings-chunking-overview.md)
 for the embeddings/chunking layer's design, decisions, and known
 limitations.
@@ -364,7 +398,9 @@ enterprise-ai-platform/
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
-│       ├── document_loader.py
+│       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents()
+│       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
+│       ├── registrations.py         # single import for all 4 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve (stays in
 │       │                       # core, not eai.scripts — it's the tested, documented pipeline)
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
@@ -376,6 +412,7 @@ enterprise-ai-platform/
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
 ├── tests/                      # Test suite (mirrors src/eai/'s structure)
+│   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
 │   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
 │   │   wait-for-a1-capacity.sh

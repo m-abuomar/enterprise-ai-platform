@@ -213,3 +213,83 @@ iteration (reversing an earlier decision with clear justification once
 better infrastructure made it possible), rigorous verification
 practice under a resumed/handed-off task, CI and container
 orchestration debugging (startup race conditions, missing secrets).
+
+## Story 1.3 — Multi-Format Document Ingestion, and Three Findings Worth More Than the Feature Itself
+
+Extended the RAG pipeline's ingestion layer from single-format raw-text
+loading to a genuine multi-format architecture (PDF, DOCX, Markdown,
+plain text) — and along the way, surfaced and correctly diagnosed three
+findings that say more about engineering discipline than the feature
+itself does.
+
+**What was built:**
+- **A fourth self-registering plugin swap point, extending the pattern
+  from Story 1.2.** Document loaders now follow the exact same
+  `DocumentLoader` ABC + `@register_loader` decorator pattern already
+  established for chunking strategies, embedding providers, and vector
+  DB adapters — one file per format, zero edits to shared resolution
+  code to add a new one.
+- **Resilient batch ingestion by design, not by accident.** A single
+  corrupted or unreadable file no longer aborts an entire ingestion
+  run — errors and unsupported extensions are isolated per-file and
+  reported in a structured summary, so a 40-file batch with one bad PDF
+  still successfully ingests the other 39 and tells you exactly which
+  one failed and why.
+- **Automatic cleanup for deleted source documents**, closing a gap
+  flagged but deliberately deferred back in the original chunk-
+  reconciliation design (Story 1.2.4): the pipeline now detects when a
+  previously-indexed source file has been removed from disk and cleans
+  up its orphaned chunks on the next run, without needing a separate
+  persistent record-manager store to do it.
+- **`eai.registrations`** — a single-import bootstrap replacing four
+  separate registration imports at every entry point, introduced after
+  the same "forgot one registration import" mistake independently hit
+  three different files. A structural fix to an entire bug class,
+  not a patch to each instance of it.
+
+**A genuinely data-loss-shaped bug, caught before it mattered.** The
+first version of the orphan-cleanup logic used each document loader's
+raw, invocation-dependent path string as its identity key — which
+differs between a relative-path run and an absolute-path run of the
+identical file. The first real run under this logic treated every
+single previously-indexed document as "deleted," because the path
+format simply didn't match. No content was actually lost — re-ingestion
+happened in the same pass — but the *mechanism* was exactly the shape
+of a bug that could silently destroy real indexed data on a
+differently-configured or read-only pipeline elsewhere. Root-caused,
+fixed by normalizing to a stable identity key, and given dedicated
+regression test coverage so it can't silently regress again.
+
+**A subtle RAG failure mode, correctly diagnosed and named — not just
+noticed.** A known-answer retrieval test flipped from passing to
+failing on a routine re-run, with a different top-ranked result than
+the original limitation it was testing. Rather than assume it was the
+same known issue recurring, the actual new top result was checked —
+and it turned out to be this project's own documentation, growing
+detailed enough about a *previous* retrieval limitation that it began
+out-ranking the real answer for the query it was describing.
+**Corpus self-reference pollution**: writing extensively about a
+retrieval problem, inside the very corpus being retrieved from, can
+make the writing itself the top match. This is a real, generalizable
+RAG design consideration (should process documentation live inside a
+production corpus at all?), correctly distinguished from an unrelated
+prior finding it superficially resembled, and left as an honestly
+open question rather than a rushed fix.
+
+**A process failure, turned into a process improvement.** An entire
+round of fully implemented, repeatedly-verified work was discovered, a
+session later, to have never actually been committed — `git log` showed
+none of it, despite multiple successful manual test runs confirming it
+worked. Rather than just quietly redo the work, the root lesson was
+made explicit and adopted going forward: a verified-working manual test
+is not durable, only a commit is — commit immediately after each
+verified step, not after accumulating several.
+
+**Skills demonstrated:** plugin architecture extension to a new domain,
+resilient batch-processing design (error isolation over fail-fast),
+root-cause diagnosis under a misleading initial hypothesis (the
+self-reference case), recognizing and structurally eliminating a
+recurring bug class rather than patching each instance, catching a
+data-integrity bug before it reached production data, and converting a
+personal process failure into an adopted team practice rather than a
+one-off apology.

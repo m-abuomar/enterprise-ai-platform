@@ -1,177 +1,318 @@
 # Capstone Progress Log — AI Transformation Leader Plan
 
-> Archived dump of Claude's memory file for this project, generated on 2026-09-05.
-> This is the full Story-by-Story history (Stories 1–8, plus Story 1.1 under the
-> new Phase/Sprint numbering). Intended as a durable reference to keep in the repo
-> (e.g. `notes/capstone-progress-log.md`) so this detail survives independently of
-> chat memory.
->
-> Updated 2026-09-16 to add the Story 1.2 section below (later extended the
-> same day to cover 1.2.6's close-out and 1.2.7's in-progress source reorg)
-> — the rest of this file reflects its original 2026-09-05 snapshot and has
-> not been re-verified since.
+> Archived reference log for the enterprise-ai-platform capstone. Originally
+> generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
+> compacted + extended with Story 1.3 on this update. Stories 1–8 are
+> summarized (not re-verified against current repo state); Stories 1.1
+> onward are kept closer to full detail since they're recent/active.
 
-- Project folder is ~/projects/enterprise-ai-platform
-- GitHub repo is m-abuomar/enterprise-ai-platform, cloned via SSH (git@github.com:m-abuomar/enterprise-ai-platform.git) — HTTPS clone fails since GitHub removed password auth
-- Following a 12-stage "AI transformation leader" plan: (1) Foundations - Python/Git/AI fundamentals, (2) Cloud Foundations - OCI/Azure, (3) Data & RAG Foundations, (4) Enterprise RAG, (5) MCP, (6) Multi-Agent Orchestration, (7) Authentication & Security, (8) API Gateway & Microservices, (9) Monitoring & Observability, (10) CI/CD & DevOps, (11) AI-103 Certification (formerly AI-102, retired 30 Jun 2026), (12) AZ-305 + Capstone Launch
-- Plan also uses a separate Phase/Sprint/Story structure layered on top of the above: Phase 0 = Foundations, Phase 1 = "Enterprise RAG Foundation". Sprint 4 (within Phase 1) contains Story 1.1 (Vector databases overview — Chroma, Qdrant, pgvector — install locally) and Story 1.2 (Embeddings & chunking strategies) — this is distinct from the old flat "Story 1-8 / 0.X.Y sub-task" numbering used for Stories 1-8 above
-- Progress is running faster than the original Week/Day plan, so Stories/Sub-tasks dropped Week/Day labels in favor of relative per-parent numbering; each Story has 7 sub-tasks (#6 = Review, #7 = Buffer/Rest), matching the Excel tracker baseline
+- Project folder: `~/projects/enterprise-ai-platform`. GitHub:
+  `m-abuomar/enterprise-ai-platform`, cloned via SSH (HTTPS fails — GitHub
+  removed password auth).
+- 12-stage "AI transformation leader" plan: (1) Foundations, (2) Cloud
+  Foundations (OCI/Azure), (3) Data & RAG Foundations, (4) Enterprise RAG,
+  (5) MCP, (6) Multi-Agent Orchestration, (7) Auth & Security, (8) API
+  Gateway & Microservices, (9) Monitoring & Observability, (10) CI/CD &
+  DevOps, (11) AI-103 Certification, (12) AZ-305 + Capstone Launch.
+- Separate Phase/Sprint/Story structure layered on top: Phase 0 =
+  Foundations, Phase 1 = "Enterprise RAG Foundation". Sprint 4 contains
+  Story 1.1 (vector DBs) and Story 1.2 (embeddings & chunking); **Sprint 5
+  contains Story 1.3** (Build RAG v1 locally — document ingestion pipeline).
+- Each Story has 7 sub-tasks (#6 = Review, #7 = Buffer/Rest); Week/Day
+  labels dropped in favor of relative per-parent numbering since progress
+  outran the original plan.
 
-## Story 1 (Foundations setup) — completed
-- Day 1: WSL2 + Ubuntu set up, Python3/pip/venv installed, Git installed and configured, SSH key added to GitHub, capstone repo created with first commit, Docker Desktop installed with WSL integration, VS Code + WSL extension connected
-- Day 2: git feature-branch workflow + Python project scaffolding
-- Day 3: added Ruff, pytest, pre-commit tooling (skipped Black — Ruff's formatter is Black-compatible); added src/main.py placeholder + first passing test
-- Day 4: added .env.example, restructured README, added CHANGELOG.md (Keep a Changelog format)
-- Day 5: verified full reproducibility from a clean clone
-- Day 6: fixed SSH clone gap in README/Confluence, reviewed commit history (clean), upgraded Python 3.10 → 3.12.13, verified Docker Desktop
-- Day 7: rest/buffer day
-- Confluence set up: landing page "AI Transformation Leader Plan", "VS Code Environment Setup", "Daily Dev Workflow", "Plan Tracker" (embeds Excel tracker); Jira issues macro kept since a Jira project exists
-- Environment tracker (Section A) end state: Python 3.12.13 (Done), Git+GitHub (Done), VS Code extensions (partial — has Python/Pylance/Ruff/Error Lens/Copilot, missing Docker/Jupyter/GitLens), Docker Desktop (Done), Python venv (Done); Ollama, Node.js LTS, core AI libraries, local vector database were not-started at this point (Ollama completed in Story 2 below)
+## Stories 1–3 (Foundations, ML/LLM fundamentals, local dev env) — COMPLETE
 
-## Story 2 (ML/LLM fundamentals) — completed
-1. Study — Core concepts: watched all 10 chapters of 3Blue1Brown's neural network series, read Jay Alammar's "The Illustrated Transformer", completed Hugging Face LLM Course chapter 1 (earned certificate)
-2. Lab — Hands-on with scikit-learn: built notebooks/01_sklearn_supervised_vs_unsupervised.ipynb (DecisionTreeClassifier + KMeans on Iris, compared clusters vs actual species labels); decided to commit notebooks to git as exercise records rather than gitignoring them
-3. Build — End-to-end pipeline: added src/ml_pipeline.py (load/split/train/evaluate) + tests/test_ml_pipeline.py
-4. Build, continued — First local LLM interaction: installed Ollama on WSL/Ubuntu (needed `sudo apt-get install zstd` first), ran llama3.1 locally, added src/llm_first_call.py using the ollama Python library with docstring on inference-only vs training-from-scratch
-5. Test — Evaluate and tune: added Random Forest comparison to ml_pipeline.py, added temperature comparison (0.0/0.7/1.5) to llm_first_call.py; fixed a batch of unresolvable exact-pinned dependencies in requirements.txt (contourpy, ipython, matplotlib, numpy, pandas, rpds-py, scikit-learn all had nonexistent/future pinned versions) by loosening == to >= and re-freezing from a clean venv — worth remembering as a recurring fresh-venv gotcha
-6. Review — Consolidate learning: wrote notes/ml-fundamentals.md (supervised vs unsupervised, transformer basics, local LLM inference vs classical ML); AI-900 content had not started yet at this point, so no Microsoft Learn Tracker update was needed
-7. Buffer/Rest — no fixed content
-
-All sub-tasks committed via feature branches, PR'd, merged into main, with full post-merge cleanup (delete local + remote branch, `git fetch --prune`, verify clean with `git branch -a`) each time. All 7 project tests passing (pipeline: 6 tests, LLM call: mocked tests) as of end of Story 2, plus the notebook.
-
-## Story 3 (local dev environment: Docker, VS Code, virtual envs, Ollama) — COMPLETE
-
-All 7 sub-tasks done (0.3.1 Study through 0.3.6 Review; 0.3.7 Rest has no fixed deliverable). End state of the repo after this Story:
-
-**Environment now supports two interchangeable local dev paths:**
-- **Path A — Docker / Dev Containers (recommended):** multi-stage `Dockerfile` (`base` → `deps` → `production`, base pinned to `python:3.12.13-slim`), `docker-compose.yml` targets the `deps` stage for local dev with a live bind mount, `.devcontainer/devcontainer.json` (postCreateCommand installs deps, auto-installs Python+Ruff extensions), `restart: unless-stopped` + healthcheck on the `app` service. Common commands via `Makefile`: `make up`, `down`, `shell`, `test`, `check-ollama` — all run from the **host** terminal, never from inside the container's own terminal.
-- **Path B — plain venv (no Docker):** `scripts/setup-venv.sh` (`make venv`), pinned to `python3.12` explicitly (not bare `python3`, which can resolve to an older system default) so both paths stay on the same Python version.
-- Isolation-strategy rationale documented in `notes/dev-environment.md` (also covers Ollama connectivity, container resilience findings, and WSL2 cross-platform notes).
-
-**Ollama integration:** runs as a systemd service on the host; container reaches it via `extra_hosts: host.docker.internal:host-gateway` + `OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}` in `docker-compose.yml`. `src/llm_first_call.py` builds an explicit `ollama.Client(host=OLLAMA_HOST)` (module-level `_client`) instead of relying on the library's implicit global client. `scripts/check_ollama.py` + `make check-ollama` healthcheck (Docker path only — venv path runs the script directly).
-
-**CI:** `.github/workflows/dev-env.yml` — builds the container, smoke-tests Python version + key deps, runs full `pytest` suite, tears down; triggers on every PR/push to `main`. Verified it genuinely catches breakage (deliberately broke `src/main.py` with a syntax error and confirmed a red X).
-
-**Pre-commit hooks:** Ruff (lint+format) + local `check-env-sync` hook (`scripts/check_env_sync.py`) verifying `.env.example` documents every `${VAR}` referenced in `docker-compose.yml`.
-
-**Docs:** README Setup section covers both paths; `docs/maintenance.md` covers Docker disk cleanup; `CHANGELOG.md` fully backfilled; CI status badge added to README top. **Documentation strategy going forward: repo (`notes/`, `docs/`, README) is the single source of truth, not Confluence** — "VS Code env setup" Confluence page replaced with a pointer to the repo; "Daily dev workflow" Confluence page kept live (its git-workflow content isn't duplicated in the repo) and updated with CI-check/pre-commit/git-ownership notes.
-
-## Environment tracker (Section A — Local Environment) — status as of Story 8
-Done: Python 3.11+ (have 3.12.13), Git+GitHub, VS Code extensions (Python, Pylance, Ruff, Error Lens, Copilot, Docker, Jupyter, GitLens — all installed), Docker Desktop, Ollama, Python venv, core AI libraries (langchain/llama-index/transformers/sentence-transformers), local vector database (Chroma, Qdrant), PostgreSQL+pgvector via Docker (flipped Done in 1.1.2), Azure CLI, OCI CLI, Terraform CLI.
-Not Started: Node.js LTS.
+- **Story 1**: WSL2/Ubuntu, Python 3.12.13, Git/GitHub, Docker Desktop, VS
+  Code set up; Ruff/pytest/pre-commit tooling added; README/CHANGELOG
+  established; full clean-clone reproducibility verified.
+- **Story 2**: ML/LLM fundamentals (3Blue1Brown, Illustrated Transformer,
+  HF course). `ml_pipeline.py` (sklearn) + `llm_first_call.py` (first
+  Ollama call) built and tested. Notebooks committed to git as lab records
+  (established convention). Gotcha: stale/future exact-pinned deps in
+  `requirements.txt` needed loosening (`==`→`>=`) on a fresh venv.
+- **Story 3**: Two interchangeable dev paths established — Docker/Dev
+  Containers (recommended, multi-stage Dockerfile, `docker-compose.yml`)
+  and plain venv (`scripts/setup-venv.sh`, pinned `python3.12`). Ollama
+  reachable from the container via `host.docker.internal`. CI
+  (`.github/workflows/dev-env.yml`) verified to catch real breakage.
+  Pre-commit: Ruff + `check-env-sync`. **Documentation strategy set here**:
+  repo (`notes/`, `docs/`, README) is the source of truth, not Confluence.
 
 ## Story 4 (Data & RAG Foundations) — COMPLETE
-Sub-tasks 0.4.1–0.4.7 (of 7) complete for "Open-source AI stack intro (LangChain, LlamaIndex, HF) — first script":
-- 0.4.1 Study — src/rag_stack_hello.py (LangChain PromptTemplate, LlamaIndex Document, sentence-transformers embedding smoke checks)
-- 0.4.2 Lab — Chroma added as Docker Compose service (persistent volume), host port 8001 / container-internal chroma:8000; `make check-chroma` healthcheck added; requirements.txt/.env.example/README updated
-- 0.4.3 Build — src/document_loader.py (LangChain DirectoryLoader+TextLoader+RecursiveCharacterTextSplitter, 800/100 chunk defaults, lazy-loaded sentence-transformers embedding); tests/test_document_loader.py (6 tests, one mocked via monkeypatch); verified end-to-end on notes/ (3 docs → 22 chunks → embeddings shape (22,384))
-- 0.4.4 Build, continued — src/vector_store.py (Chroma connect/upsert/query, deterministic idempotent chunk IDs) + src/rag_pipeline_v0.py (full load→chunk→embed→store→retrieve loop); tests/test_vector_store.py (7 mocked tests); found+fixed a real bug where chunk IDs hashed the full source path, causing duplicates when the same file was indexed from both Docker container and host venv paths (different absolute paths) — fixed by hashing just the filename; verified stable at 22 chunks across repeated runs and both paths
-- 0.4.5 Test — built an 8-query known-answer retrieval test set across notes/ content, 7/8 hit correctly (one accepted known limitation: a Chroma-vs-Qdrant decision chunk mixes decision+reference detail, diluting the embedding — deferred, not fixed); found a real operational gotcha (vector index doesn't auto-refresh on source file edits, must re-run pipeline); confirmed Chroma persistence survives container restart; confirmed idempotent upserts hold on real runs as source files grow (22→27 chunks, no duplication); tests/test_retrieval_quality.py added (6 live regression queries, skips gracefully without Chroma); CHANGELOG.md backfilled for 0.4.1–0.4.5
-- Environment tracker (Section A) rows 8 (core AI libraries) and 9 (local vector database) flipped to Done; row 10 (PostgreSQL+pgvector) marked N/A at the time — later flipped to Done in 1.1.2 once pgvector was actually installed
-- Design decisions and gotchas logged in notes/rag-stack-overview.md (updated each sub-task)
-- 0.4.6 Review — reorganized notes/rag-stack-overview.md into a coherent design doc (pipeline architecture, key decisions, testing summary, known limitations); code consistency review across the three src/ files (no changes needed); README got a "RAG Pipeline (v0)" section; CHANGELOG.md backfilled for full 0.4.1–0.4.6 arc
-- "Open-source AI stack intro — first script" arc (0.4.1–0.4.6) COMPLETE: working end-to-end RAG loop (load→chunk→embed→store→retrieve), 13 mocked unit tests + 6 live retrieval-quality regression tests, documented design decisions/limitations in notes/rag-stack-overview.md. No LLM generation wired in yet.
-- 0.4.7 Rest — buffer, no fixed deliverable, marked complete
 
-## Story 5 (0.5 — Cloud Foundations: OCI/Azure) — COMPLETE
-- Note: OCI Always Free Ampere A1 compute limits reduced to 2 OCPUs / 12 GB memory (down from 4/24) — relevant when compute provisioning is planned in a later sub-task/Story; single modest instance likely, not a multi-VM split
-- 0.5.1 Study — Oracle Cloud Always Free account setup, IAM, compartments (reading docs / tutorial). Later noted (during 1.1 tracker review): this was reading/docs only, not a sat exam — OCI Foundations Associate cert status stays "Not Pursuing" with a note that this content was covered here.
-- 0.5.2 Lab — DONE. OCI CLI + Terraform CLI installed and verified. OCI profile name: "capstone" (in ~/.oci/config alongside DEFAULT); key files at ~/.oci/oci_api_key.pem (private) and ~/.oci/oci_api_key_public.pem (public); region ap-sydney-1; Terraform v1.15.8.
-- 0.5.3 Build — DONE. infra/oci/ Terraform module created (provider.tf, variables.tf, main.tf, outputs pending); terraform.tfvars holds tenancy_ocid (gitignored). Applied successfully: compartment "capstone-ai-platform" (ACTIVE), group "capstone-admins", policy "capstone-admins-policy" (initially broad "manage all-resources" scoped to the compartment — narrowed to least-privilege in 0.5.4).
-- 0.5.4 Build, continued — DONE. outputs.tf added and applied (compartment_id, group_id, policy_id confirmed via `terraform output`). Makefile targets added: oci-plan/oci-apply/oci-output (fail-fast check for ~/.oci/config) plus a help target listing all targets, .DEFAULT_GOAL set to help. Policy hardened from broad "manage all-resources" to scoped statements (manage instance-family/virtual-network-family/object-family/volume-family + read all-resources), all within the capstone compartment. Idempotency verified — `make oci-plan` shows 0 changes after apply.
-- 0.5.5 Test — DONE. scripts/verify-oci-infra.sh added (compartment/group/policy known-state checks, all pass). Fail-fast wrapper verified. Drift detection verified (manual Console edit correctly detected and reverted via plan/apply). Known limitation: policy correctness test was run as tenancy admin, so scoped policy restrictions weren't actually exercised — accepted gap, not fixed with a dedicated non-admin test user.
-- 0.5.6 Review — DONE. notes/cloud-foundations-overview.md confirmed well-organized. terraform fmt/validate run across infra/oci/ (fixed a formatting inconsistency). README "Cloud Foundations (OCI)" section added. CHANGELOG.md backfilled for 0.5.1–0.5.6. docs/portfolio-highlights.md created with first capstone milestone entry (OCI IaC foundations).
+First RAG pipeline arc (0.4.1–0.4.7): `rag_stack_hello.py` smoke checks →
+Chroma added as a Docker service → `document_loader.py`
+(`DirectoryLoader`+`TextLoader`+`RecursiveCharacterTextSplitter`,
+800/100 defaults) → `vector_store.py` + `rag_pipeline_v0.py` (full
+load→chunk→embed→store→retrieve loop) → 8-query known-answer retrieval
+test set (7/8 hit; one accepted limitation, a decision chunk diluting
+embedding quality) → `notes/rag-stack-overview.md` reorganized, README
+"RAG Pipeline (v0)" section added.
 
-## Story 6 (0.6 — OCI networking: VCN, subnets, security lists) — COMPLETE
-- 0.6.1 Study — notes/oci-networking.md created (VCN/subnet/gateway/security list concepts, IGW vs NAT vs Service GW vs DRG comparison, planned CIDR scheme).
-- 0.6.2 Lab — Manual CLI walkthrough (VCN/subnet/IGW/route table/security list create+inspect+teardown), throwaway resources. Found real gotcha: IGW delete fails with 409 Conflict if route table still references it — must clear route rules first.
-- 0.6.3 Build — infra/oci/main.tf extended: oci_core_vcn (10.0.0.0/16), oci_core_internet_gateway, oci_core_route_table (0.0.0.0/0 -> IGW), oci_core_security_list (SSH/22 ingress only, all egress), oci_core_subnet (10.0.1.0/24, public). New variables vcn_cidr/public_subnet_cidr. Public-subnet-only scope; private subnet + NAT deferred.
-- 0.6.4 Build, continued — outputs.tf added (vcn_id, public_subnet_id, internet_gateway_id, public_route_table_id, public_security_list_id). Idempotency verified. Security list SSH ingress kept at 0.0.0.0/0 (no compute instance yet to scope to).
-- 0.6.5 Test — scripts/verify-oci-infra.sh extended (sections 4-8) to check VCN, subnet, IGW, route table, security list state. Drift detection confirmed. Connectivity testing (SSH/outbound) deferred — no compute instance yet.
-- 0.6.6 Review — terraform fmt/validate clean. README "OCI Networking" section added. CHANGELOG.md backfilled for 0.6.1-0.6.6. docs/portfolio-highlights.md milestone entry added.
+**Real bug found+fixed**: chunk IDs hashed the full source path, causing
+duplicates when the same file was indexed from both container and host
+venv paths (different absolute paths) — fixed by hashing filename only.
 
-**Story 0.6 summary:** Built via infra/oci/main.tf: oci_core_vcn (10.0.0.0/16, "capstone-vcn"), oci_core_subnet (10.0.1.0/24 public, "capstone-public-subnet"), oci_core_internet_gateway ("capstone-igw"), oci_core_route_table (0.0.0.0/0 -> IGW, "capstone-public-rt"), oci_core_security_list (SSH/22 ingress only, all egress, "capstone-public-sl"). Scope: public subnet only — private subnet + NAT Gateway deferred until compute is provisioned. Security list SSH ingress left at 0.0.0.0/0.
+## Stories 5–8 (Cloud Foundations: OCI + Azure) — COMPLETE
 
-## Story 7 (0.7 — OCI compute: Ampere A1 instance + SSH access) — COMPLETE
+- **Story 5 (OCI IAM foundations)**: `infra/oci/` Terraform module —
+  dedicated compartment, IAM group, policy (narrowed from broad
+  `manage all-resources` to scoped resource-family statements).
+  `scripts/verify-oci-infra.sh` + `make oci-*` targets. First
+  `docs/portfolio-highlights.md` entry.
+- **Story 6 (OCI networking)**: VCN (10.0.0.0/16) + public subnet
+  (10.0.1.0/24), Internet Gateway, route table, security list (SSH/22
+  only). Gotcha: IGW delete fails with 409 if a route table still
+  references it. Private subnet/NAT deferred until a real backend
+  instance exists.
+- **Story 7 (OCI compute)**: original target shape (VM.Standard.A1.Flex,
+  Ampere) proved unavailable under Always Free capacity the entire
+  Story — **deliberate final decision**: provisioned on
+  VM.Standard.E2.1.Micro instead, Terraform kept A1-ready
+  (commented-out config) for later. `scripts/wait-for-a1-capacity.sh`
+  retry-loop launcher built for the capacity/rate-limit/timeout
+  failures hit along the way. Dedicated SSH key pair, separate from the
+  IAM signing key.
+- **Story 8 (Azure, comparative/learning only)**: AZ-900 completed;
+  `infra/azure/` — single tagged resource group via personal CLI auth
+  (no Service Principal — no automation use case in scope). Matching
+  `make azure-*` tooling mirrors the OCI pattern. OCI remains the sole
+  deployment target.
 
-All sub-tasks done (0.7.1 Study through 0.7.6 Review; 0.7.4 was a no-op — build scope fully covered in 0.7.3; 0.7.7 rest has no fixed deliverable).
+**Cert tracker note**: AI-900/AI-102 retired 30 Jun 2026 → AI-901/AI-103
+(beta). Renamed across all trackers + README.
 
-**Final outcome:** the Story's original target shape (VM.Standard.A1.Flex, Ampere/ARM, 2 OCPU/12GB) proved unavailable under Always Free capacity limits in ap-sydney-1 throughout the entire Story. **Final decision: not pursuing A1 further.** The compute instance (`capstone-compute-01`) is Terraform-managed on **VM.Standard.E2.1.Micro** (x86, 1 OCPU/1GB, AMD EPYC) instead — a deliberate accepted outcome. Terraform stays structurally ready for A1 (variables/shape_config in place, commented out).
+## Story 1.1 (Vector databases — Chroma, Qdrant, pgvector) — COMPLETE
 
-**What was built:** `oci_core_instance.capstone_compute` wired into the existing `capstone-public-subnet`, plus `data.oci_identity_availability_domains` lookup. New variables: `instance_shape`, `instance_shape_config`, `instance_image_id`, `ssh_public_key_path`, `instance_display_name`. New outputs: `instance_id`, `instance_display_name`, `instance_public_ip`, `instance_shape`. Dedicated SSH key pair (`~/.ssh/oci_capstone_compute`, ed25519), separate from the IAM API signing key. Boot image: Canonical Ubuntu 24.04 (login user `ubuntu`). Makefile targets `compute-output`/`compute-ssh` added.
+First Story under Phase 1/Sprint 4. Qdrant + pgvector added as Docker
+services alongside Chroma; `vector_store_qdrant.py`/`vector_store_pgvector.py`
+built matching the existing interface; `vector_db_adapters.py` — shared
+`VectorDBAdapter` interface, comparison runner refactored to loop over
+`get_all_adapters()`. 28 mocked unit tests + live known-answer tests.
+`notes/vector-databases-overview.md` reorganized into the topic-based
+structure (Summary/Concepts/Setup/Implementation/Decisions/Test
+Results/Known Limitations/Status) — the template every subsequent
+Story's notes file follows.
 
-**Real gotchas found and resolved:**
-- OCI Console image picker wouldn't retain Ubuntu selection — worked around via OCI CLI provisioning instead.
-- A1.Flex hit persistent "Out of host capacity" — built `scripts/wait-for-a1-capacity.sh`, a retry-loop launcher with distinct backoffs for capacity/rate-limit/network-timeout failures.
-- Terraform provider quirk: `source_details` block needs `source_id`, not `image_id`.
-- `terraform output` only accepts zero or one output name per call — Makefile targets call it once per value.
-- `instance_display_name` wasn't originally exposed as a Terraform output — added during 0.7.5 testing.
+**Real bugs found+fixed**: qdrant-client 1.19.0 removed `.search()` →
+`.query_points()`; Chroma insert timing inflated by absorbing the
+one-time model-load cost (fixed by pre-warming); stale duplicate chunks
+from global-index-based chunk IDs shifting whenever `notes/` changed
+(mitigated via `reset()`-before-run in the comparison script only —
+root cause not fixed until 1.2.3's content-hash IDs).
 
-**Decisions:** Security List SSH ingress stays at `0.0.0.0/0` (IP-scoping tested and reverted — dynamic ISP IP risked self-lockout); Shielded Instance unavailable for Ubuntu aarch64 + A1.Flex + ap-sydney-1; private subnet/NAT Gateway deferred with explicit revisit trigger (a genuine second backend-role instance); multi-instance/multi-tier split deferred (capacity too tight, Docker Compose already gives logical separation).
+**Known limitation, documented not fixed**: Chroma's L2 distance
+ranked one known-answer query differently than Qdrant/pgvector's
+cosine metric — `xfail`'d with reasoning inline (this specific case,
+`oci-compute-shape`, has an extensive further history — see Story 1.3
+below).
 
-**Testing:** `scripts/verify-oci-infra.sh` extended with 3 compute checks — all 11 checks pass. Idempotency and drift detection confirmed.
+## Story 1.2 (Embeddings & chunking strategies) — COMPLETE
 
-**Review:** `notes/oci-compute.md` reorganized into a topic-based design doc. README "Compute (OCI)" section added. CHANGELOG.md backfilled. docs/portfolio-highlights.md milestone entry added, framed around the A1-capacity trade-off.
+Second Story, Phase 1/Sprint 4. Self-registering plugin pattern
+established across three swap points — `chunking.py`/`chunking_strategies/`
+(recursive, token), `embeddings.py`/`embedding_providers/`
+(sentence_transformers 384-dim default, ollama 768-dim comparison) —
+mirrored later for vector DB adapters. Content-hash chunk IDs
+(`make_chunk_id`) replace 1.1.4's fragile index-based scheme;
+`reconcile_source_chunks()` diffs old/new chunk IDs per document on
+re-ingestion, deleting orphans and upserting the rest.
 
-**Always Free capacity reference:** up to 2x VM.Standard.E2.1.Micro (1 OCPU/1GB each, reliable capacity) + up to 2 OCPU/12GB total in A1.Flex (capacity-constrained) — 200GB total Always Free block storage caps total instances at 4 regardless of shape mix.
+**1.2.6 (Review)** resumed from an interrupted prior session's handoff
+document — treated its "already done" claims as unverified rather than
+trusted, and that discipline caught real drift: a test file claimed
+migrated that wasn't, 3 more test files missing from the handoff's own
+file list, a measurement script that would have broken on next manual
+run, and a CI gap (missing `PGVECTOR_PASSWORD` + a container-startup
+race condition) silently causing 2 tests to skip rather than fail.
+Vector DB choice made genuinely config-selectable
+(`get_adapter(config.vector_db, embedder)`, reversing 1.1's hardcoded
+Chroma). Config split into `.env` (secrets/deployment) + `config.yml`
+(version-controlled tunables), via new `settings.py`
+(`DeploymentSettings`/`AppConfig`) — deliberate choice over one merged
+settings object, matched to this project's actual scale.
 
-## Story 8 (0.8 — Azure Foundations) — COMPLETE
-- 0.8.1 Study — Azure fundamentals tour (AZ-900 concepts) + free account setup. OCI↔Azure concept mapping documented in notes/azure-foundations.md.
-- 0.8.2 Lab — Azure CLI install+auth, Terraform `azurerm` provider auth check, auth-strategy decision (CLI auth chosen, SP deferred to CI/CD phase).
-- 0.8.3 Build — infra/azure/ module (provider.tf/variables.tf/main.tf), azurerm_resource_group "capstone-ai-platform-rg" (australiasoutheast). RBAC scaffolding intentionally skipped — personal CLI auth (Owner role), no Service Principal use case in this learning-only scope.
-- 0.8.4 Build, continued — outputs.tf added (resource_group_id/name/location). Makefile targets azure-plan/azure-apply/azure-output added, fail-fast via `az account show`.
-- 0.8.5 Test — scripts/verify-azure-infra.sh created (4 checks: CLI auth, RG provisioning state, location, tags). Tags block added to main.tf as the mutable drift-test target (RG name is immutable in Azure). Drift detection confirmed.
-- 0.8.6 Review — notes/azure-foundations.md reorganized into topic-based doc. terraform fmt/validate clean. README "Azure Foundations" section added. CHANGELOG.md backfilled. docs/portfolio-highlights.md — new Story 0.8 entry. Plan tracker Excel: AZ-900 row flipped Not Started → Complete.
+**1.2.7** reorganized the entire codebase: `src/` → `src/eai/`
+(importable as `eai.*` via `PYTHONPATH=src`, not `src.eai.*` — not a
+real installable package, just a single containerized app), `eai/scripts/`
+for CLI tools, top-level `labs/` for early learning scripts. An initial
+VS Code GUI move only relocated files without fixing imports — reverted
+cleanly and rebuilt via one deterministic, mock-tested script instead of
+layering fixups. 5 unused `llama-index`/`openai` dependencies removed
+after a grep confirmed they were unneeded. Final state: 89 passed, 1
+xfailed, 0 errors — the cleanest result yet.
 
-**Final state:** infra/azure/ Terraform module provisions one tagged azurerm_resource_group "capstone-ai-platform-rg" (australiasoutheast) via personal CLI auth (Owner role, no Service Principal). Makefile targets azure-plan/azure-apply/azure-output; scripts/verify-azure-infra.sh (4 checks). Explicitly scoped as comparative/learning only — OCI remains the sole deployment target.
+**Workflow pattern this Story cemented**: verify a handoff/resume
+document's claims against actual file content and actual test runs,
+never trust the summary at face value.
 
-## Story 1.1 (Vector databases overview — Chroma, Qdrant, pgvector — install locally) — COMPLETE
+## Story 1.3 (Build RAG v1 locally — document ingestion pipeline) — COMPLETE
 
-First Story under the new Phase 1/Sprint 4 numbering. All 6 sub-tasks done.
+Phase 1/**Sprint 5**, following directly from Story 1.2. Extended
+ingestion from `.txt`/`.md`-only raw-text loading to a genuine
+multi-format architecture — the fourth self-registering plugin swap
+point, matching chunking/embedding/vector-DB-adapter's pattern.
 
-- 1.1.1 Study — Read Chroma/Qdrant/pgvector official docs + GitHub repos, watched a comparison video, read a benchmarked 2026 comparison article. notes/vector-databases-overview.md created with per-DB skeleton.
-- 1.1.2 Lab — Added `qdrant` (qdrant/qdrant:latest, ports 6333/6334) and `pgvector` (pgvector/pgvector:pg16, port 5432) as Docker Compose services alongside existing Chroma, with persistent volumes. `QDRANT_*`/`PGVECTOR_*` env vars added. `make check-qdrant`/`make check-pgvector` Makefile targets + healthchecks (mirroring `check_chroma.py`). `qdrant-client`/`psycopg2-binary` added to requirements.txt. Idempotency confirmed across a full `docker compose down`/`up` cycle. Gotcha: Docker Desktop's WSL integration needed re-enabling.
-- 1.1.3 Build — `src/vector_store_qdrant.py` and `src/vector_store_pgvector.py` — connect/upsert/query matching `src/vector_store.py`'s interface and deterministic chunk-ID scheme. Qdrant point IDs needed hashing to a stable int (`_stable_point_id`, since Qdrant requires int/UUID). `src/vector_db_comparison.py` — runner indexing/querying the same document set across all three DBs with timing. Found and fixed: qdrant-client 1.19.0 removed `.search()` in favor of `.query_points()`; Chroma's insert timing was inflated by absorbing the one-time embedding-model load cost — fixed by pre-warming the model. Confirmed idempotency; all three return consistent top-3 results (Qdrant/pgvector distances match exactly under cosine; Chroma's L2-based distances differ in scale but match in ranking).
-- 1.1.4 Build, continued — `src/vector_db_adapters.py` — shared `VectorDBAdapter` interface (`ChromaAdapter`/`QdrantAdapter`/`PgvectorAdapter`) with `connect()`/`reset()`/`upsert()`/`query()`; comparison runner refactored to loop over `get_all_adapters()`, saves structured JSON to `notes/vector_db_comparison_results.json`, catches per-adapter errors without aborting. Found and fixed a real bug: chunk IDs are derived from global chunk-list index, which shifts whenever notes/ content changes; combined with Qdrant/pgvector persisting data across restarts, this left stale duplicate chunks — fixed by adding `reset()` before every comparison run, scoped to the comparison script only (production `vector_store.py` keeps incremental upserts).
-- 1.1.5 Test — Added 28 mocked unit tests covering point-ID/chunk-ID determinism, idempotent upserts, correct SQL/API construction, adapter wiring, and connection-failure edge cases. Added live known-answer retrieval tests (2 queries): query 1 passed on all three DBs; query 2 passed on Qdrant/pgvector but Chroma returned a different, topically-related-but-less-precise document — confirmed as a genuine L2-vs-cosine metric ranking difference, documented and marked `pytest.mark.xfail` so CI stays green while the finding stays visible.
-- 1.1.6 Review — `notes/vector-databases-overview.md` reorganized into a topic-based doc (Summary/Concepts/Setup/Implementation/Decisions/Test Results/Known Limitations/Status). Code consistency check — no changes needed. CHANGELOG.md backfilled. README expanded; also fixed stale Roadmap status (Stages 1–2 → Done) and a stale AI-900/AI-102 reference (→ AI-901/AZ-305). docs/portfolio-highlights.md — new Story 1.1 entry.
+- **1.3.1 (Study)** — surveyed LangChain per-format loaders vs.
+  `unstructured`'s `partition()`; chose per-format loaders (matches the
+  existing plugin pattern, smaller dependency footprint per format).
+  Compared `reconcile_source_chunks()` against LangChain's
+  `index()`/`RecordManager` — kept the existing approach, flagged the
+  one real gap (deleted-source-file detection) for later. Caught and
+  fixed several stale LangChain doc links mid-research (a docs-site
+  restructure had removed/moved multiple pages).
+- **1.3.2 (Lab)** — built `tests/fixtures/generate_sample_docs.py`
+  (pure-Python, `fpdf2`/`python-docx`, no system deps) generating one
+  fixture per format; explored extraction quality/metadata across all
+  four loaders plus Markdown `mode="single"` vs `mode="elements"` in a
+  notebook. Gotchas: fpdf2's core fonts are Latin-1 only (em dash broke
+  PDF generation — used a plain hyphen instead); an unresolvable
+  `en_core_web_sm` pin broke the CI Docker build despite working
+  locally (confirmed unused, removed).
+- **1.3.3 (Build)** — `DocumentLoader` ABC + `@register_loader` +
+  `get_loader_for_path()` registry (`document_loader.py`, renamed to
+  `document_loaders.py` mid-Story to resolve a naming collision);
+  `eai/loaders/` package (`pdf.py`, `docx.py`, `markdown.py`, `text.py`).
+  The rewrite silently dropped the old `load_documents()` directory
+  walker `rag_pipeline_v0.py` depended on, breaking the pipeline —
+  restored via a scoped compatibility shim, surfacing 5 distinct root
+  causes along the way (stale import path, the missing function itself,
+  an initial shim that wrongly excluded `.md`, a `Path(__file__).parent`
+  depth bug from the 1.2.7 reorg, and a stale Docker image masking an
+  already-correct `PYTHONPATH` Dockerfile change).
+- **1.3.4 (Build, continued)** — real multi-format `load_documents()`
+  (`IngestionResult` reporting, per-file error isolation, all four
+  formats dispatched via the registry); `.md` migrated from raw-text
+  reading to the `MarkdownLoader` plugin; `VectorDBAdapter.get_all_known_sources()`
+  (Chroma/Qdrant/pgvector) + orphan-cleanup wiring in `run_pipeline()`,
+  closing the deleted-source-file gap flagged in 1.3.1;
+  `get_chunking_strategy_from_config()` added for symmetry with the
+  embedder's existing config-first resolution.
 
-**Story 1.1 summary:** Chroma (active RAG backing store), Qdrant, and pgvector all run locally via Docker Compose and share a common `VectorDBAdapter` interface. Comparison runner: `python -m src.vector_db_comparison`, results in `notes/vector_db_comparison_results.json`. Chroma remains the production pipeline's backing store; Qdrant/pgvector are available for comparison only. Known limitation carried forward: chunk IDs are global-index-based, not content-hash-based — mitigated by `reset()`-before-upsert in the comparison script only, not fixed at the root.
+  **Found and fixed a genuinely data-loss-shaped bug**: initial orphan
+  cleanup used each loader's raw, invocation-dependent `source` path
+  string as identity — differing between a relative-path host run and
+  an absolute-path container run of the same file, causing every
+  previously-indexed document to look "deleted" on a differently-invoked
+  run. No content was actually lost (re-ingestion happened in the same
+  pass), but the mechanism could have silently destroyed real indexed
+  content elsewhere. Fixed by normalizing `source` to the bare filename.
 
-**Certification tracker note:** AI-900 and AI-102 both retired 30 Jun 2026, replaced by AI-901 and AI-103 respectively, both in beta as of Sept 2026 with TBD pricing. Renamed across Certification Tracker, Microsoft Learn Tracker, Budget Tracker, 52-Week Planner (Weeks 43–47), and README. OCI Foundations Associate confirmed read-only (not a sat exam) — status stays "Not Pursuing" with a note.
+  **Process incident**: an entire fully-verified round of this work
+  (confirmed via repeated `make rag-demo`/`make test` runs) was
+  discovered, a session later, to have never actually been committed —
+  `git log` showed only 1.3.3 commits. Root cause never conclusively
+  pinned down. **Adopted practice going forward: commit immediately
+  after each verified-working step, not after accumulating several** —
+  a manual test pass is not durable, only a commit is.
+- **1.3.5 (Test)** — `tests/test_loaders.py` (mocked per-loader unit
+  tests), `tests/test_ingestion_e2e.py` (live multi-format ingestion +
+  retrieval against real Chroma, including `real_world.pdf` — NISTIR
+  7136, a public-domain NIST report, for genuine extraction-quirk
+  testing beyond the synthetic fixtures), extended
+  `test_document_loader.py` (unsupported-extension reporting, error
+  isolation via `corrupted.pdf`, a source-normalization regression
+  test) and `test_rag_pipeline.py` (dedicated orphan-cleanup-deletion
+  coverage, previously manual-only). `pyproject.toml` `filterwarnings`
+  added to suppress the known `langchain-community` sunset deprecation
+  warning (flagged as a real dependency-health follow-up, not silently
+  ignored — no standalone replacement exists yet for 3 of 4 loaders).
 
-## Story 1.2 (Embeddings & chunking strategies) — IN PROGRESS (1.2.6 COMPLETE; 1.2.7 source reorg underway)
+  **`oci-compute-shape` resolve → reopen, a genuinely interesting
+  finding**: this known-answer test case (Chroma L2 ranking limitation,
+  documented since 1.1.5) resolved after the `.md`→`MarkdownLoader`
+  migration changed `oci-compute.md`'s chunk boundaries (confirmed
+  across 4+ runs, `xfail` removed) — then reopened one round later for
+  an *unrelated* reason: `notes/rag-v1-ingestion-overview.md` itself,
+  part of the same indexed corpus, grew detailed content about this
+  very limitation and began out-ranking the real answer document.
+  Diagnosed as **corpus self-reference pollution** — a distinct failure
+  mode from the original distance-metric issue, not a regression of it.
+  `xfail` restored with an updated reason. Open question, not resolved:
+  should process/meta documentation be excluded from a RAG system's own
+  indexed corpus?
+- **1.3.6 (Review)** — `run_pipeline()`'s `strategy`/`adapter` made
+  override-able, matching the existing `embedder` pattern.
+  `rag_pipeline_v0.py`→`rag_pipeline.py`, `measure_1_2_5.py`→
+  `measure_chunking_and_batching.py` (both names had drifted from what
+  the files do — same reasoning as dropping Week/Day labels earlier).
+  New `eai/registrations.py` — single bootstrap import for all four
+  plugin-registration packages, added after the same "forgot one
+  registration import" mistake independently hit three separate files
+  (`rag_pipeline.py`, `measure_chunking_and_batching.py`,
+  `vector_db_comparison.py`) — a structural fix to the whole bug class,
+  not three separate patches. Also found and fixed, while smoke-testing
+  post-rename: two more `Path(__file__).parent`-depth errors in
+  `vector_db_comparison.py` (its `notes_dir` and a separate
+  `RESULTS_PATH` constant) left over from the 1.2.7 reorg — both
+  scripts now assert a non-empty document count immediately after
+  loading, so a similar regression fails loudly instead of silently
+  producing empty output. `notes/rag-v1-ingestion-overview.md`
+  reorganized into the topic-based structure. `ruff check`/`ruff format
+  --check` clean. README, CHANGELOG, `docs/portfolio-highlights.md`
+  all updated. Final verified state: `make test` → 112 passed, 2
+  xfailed (Chroma-vs-Qdrant from 1.1.5, and `oci-compute-shape`), 0
+  failed, 0 errors, 0 warnings.
 
-Second Story under the Phase 1/Sprint 4 numbering, following directly from Story 1.1.
-
-- 1.2.1 Study — Researched embeddings (vector representation, cosine/L2/dot-product similarity) and chunking strategies (fixed-size, token-based, recursive, semantic, sliding-window). `notes/embeddings-chunking-overview.md` created with a Resources log (Ollama docs, LangChain splitters, MTEB leaderboard, Greg Kamradt's "5 Levels of Text Splitting" video, ChunkViz).
-- 1.2.2 Lab — Pulled `nomic-embed-text` via Ollama, confirmed live via `/api/embeddings` (768-dim). Installed `langchain-text-splitters`, `tiktoken`, `ollama` packages. Built `notebooks/02_embeddings_chunking_exploration.ipynb` comparing Character/Recursive/Token splitters on real content — found `CharacterTextSplitter` produces oversized chunks (no fallback separator), informing Recursive as the eventual default. Gotcha found and documented: a Jupyter kernel outside the Dev Container can't resolve `localhost` for Ollama (use `127.0.0.1` explicitly there; `host.docker.internal` works fine inside the container).
-- 1.2.3 Build — Core architecture built around a self-registering plugin pattern (decorator-based registry — new implementations added via new file + one import, never editing the core module): `src/chunking.py` (`Chunk` dataclass, `make_chunk_id` content-hash IDs replacing Story 1.1.4's index-based scheme, `ChunkingStrategy` ABC, `@register_strategy`) + `src/chunking_strategies/` (`recursive.py`, `token.py`); `src/embeddings.py` (`EmbeddingProvider` ABC, `@register_provider`) + `src/embedding_providers/` (`sentence_transformers.py`, `ollama.py`); `src/vector_db_adapters.py` extended with `@register_adapter`/`get_all_adapters`/`get_adapter` + `src/vector_store_adapters/` (`chroma.py`, `qdrant.py`, `pgvector.py`). Resolved the 1.2.2-flagged dimensionality mismatch (384-dim vs 768-dim) as Option (c): support both providers, config-selectable, `sentence_transformers` stays default. Chroma volume wiped to migrate off the old chunk-ID scheme. `src/reset_vector_db.py` added. `rag_pipeline_v0.py` routed through `ChromaAdapter` — still hardcoded to Chroma at this point (see 1.2.6). Test suite deliberately left broken (7 files referencing removed functions), explicitly deferred to 1.2.5.
-- 1.2.4 Build, continued — Re-chunking on document edit: `get_ids_for_source()`/`delete()` added to every adapter, plus a new `reconcile_source_chunks(adapter, source_id, new_chunks)` helper in `vector_db_adapters.py` (diffs old vs new chunk IDs per document, deletes orphans, upserts the rest), wired into `rag_pipeline_v0.py` for per-document reconciliation rather than one flat batch upsert. Raw vector-store modules (`vector_store.py`, `vector_store_qdrant.py`, `vector_store_pgvector.py`) consolidated directly into their respective adapters and deleted entirely. Real Ollama batching: switched from a looped single-prompt `/api/embeddings` call to the genuine batch endpoint `/api/embed`. Fail-fast error handling added, plus `validate_chunk_size_overlap()` centralized into `ChunkingStrategy`'s base `__init__`. Found and fixed a real dead-config bug: `EMBEDDING_MODEL_NAME` was read regardless of `EMBEDDING_PROVIDER`, silently defaulting to the wrong model for any non-default provider — fixed with a centralized resolution function and a per-provider default-model table (this resolution mechanism was itself migrated again in 1.2.6, from env vars to `config.yml`).
-- 1.2.5 Test — Fixed all 7 originally-broken test files (confirmed via `pytest --collect-only`, zero `ImportError`s). Consolidated `test_vector_store.py`/`_qdrant.py`/`_pgvector.py` into `test_vector_db_adapters.py`, preserving all test intent. Found and fixed a real regression: 1.2.4's consolidation had silently hardcoded every adapter to the production collection/table name, removing the test isolation that existed pre-1.2.3 — restored `collection_name`/`table_name` as an optional constructor parameter on all three adapters. New test files with zero prior coverage: `test_chunking.py`, `test_embeddings.py` (includes the dead-config regression test), `test_rag_pipeline_v0.py`. New live integration test `test_reconciliation_live.py` — passed against real Chroma. Fixed a test-authoring bug (unconfigured `MagicMock` return value, production code was correct throughout), an unrelated `sentence_transformers` deprecation warning, and a test filename typo. Verified 97 passed, 1 xfailed (documented Story 1.1.5 Chroma L2-vs-cosine finding), 0 failed, live inside the Dev Container against real Chroma/Qdrant/pgvector/Ollama. `scripts/measure_1_2_5.py` (not pytest) logged a chunking-strategy retrieval comparison (genuinely mixed result once corrected for a chars-vs-tokens unit confound, not a clean winner) and batching performance (confirmed ~1.5x speedup on Ollama's real `/api/embed`). CI gap found: GitHub Actions had no `PGVECTOR_PASSWORD` set, so `test_vector_db_comparison_quality.py`'s 2 tests skipped in CI (96 passed/2 skipped there) despite passing locally — deferred to 1.2.6 as a workflow-YAML fix, not a code fix.
-- 1.2.6 Review — COMPLETE. Resumed in a new chat from a handoff document (`STORY-1_2-HANDOFF.md`) after this sub-task's original working context was lost mid-flight. Decisions made and confirmed: `rag_pipeline_v0.py`'s vector DB adapter made config-selectable via `get_adapter(config.vector_db, embedder)`, reversing Story 1.1's hardcoded-Chroma default; configuration split into two objects — `.env` for secrets/deployment values (via `DeploymentSettings`), `config.yml` for version-controlled tunables (via `AppConfig`) — implemented in new `src/settings.py`, chosen over one merged settings object given this project's actual scale (one YAML file, one `.env`, no CLI-arg overrides); a source-code reorg (proper `src/<package>/` layout, `main.py`'s fate, moving `llm_first_call.py`/`ml_pipeline.py`/`rag_stack_hello.py` to a `labs/` folder) explicitly deferred to a repurposed 1.2.7 (originally an empty Buffer/Rest slot), not part of 1.2.6 itself.
-  - Work completed so far in 1.2.6: `settings.py`/`config.yml` built and every `os.environ.get()` call site for these values migrated (`get_embedding_provider_from_env()` renamed to `get_embedding_provider_from_config()`, plus every adapter's connection settings). A resumed-context verification pass — treating the handoff document's "already done" claims as unverified rather than trusted — caught that `tests/test_embeddings.py` was claimed complete but still referenced the removed function (rewritten, 4 tests including a new `config=None → AppConfig.load()` test), and that `tests/test_rag_pipeline_v0.py` was genuinely interrupted mid-rewrite as the handoff admitted (rewritten, 7 tests including 2 new ones for config-selectable vector DB and `config=None` default). A subsequent full `pytest -v` run then found 3 more test files missing from the handoff document's own migrated-file list entirely — `test_reconciliation_live.py`, `test_retrieval_quality.py`, `test_vector_db_comparison_quality.py` — each fixed with the same one-line swap. A repo-wide grep then caught a completely unlisted 4th casualty, `scripts/measure_1_2_5.py`, which would have raised an `ImportError` the next time anyone ran it manually. Full suite verified at 100 passed, 1 xfailed, 0 errors. `config.yml` reviewed and confirmed to match `AppConfig`'s own defaults exactly, no drift. `.env.example` and the local `.env` both cleaned of the now-obsolete `CHUNKING_STRATEGY`/`CHUNK_SIZE`/`CHUNK_OVERLAP`/`EMBEDDING_PROVIDER`/`EMBEDDING_MODEL_NAME` vars. Three new Makefile targets added (`rag-demo`/`compare-dbs`/`reset-db`, the last with a `DB`-not-set guard clause), alongside two unrelated pre-existing Makefile drift issues the user caught and had fixed (`venv` missing from the `help` block, `test` out of order versus `.PHONY`/target order). CI fix applied: `PGVECTOR_PASSWORD` added to the GitHub Actions workflow, plus a `pgvector` healthcheck (`pg_isready`) and `condition: service_healthy` on `app`'s `depends_on`, closing a related container-startup race condition. A code consistency check across the remaining unverified adapter/comparison/reset files found one real inconsistency (a missing `EmbeddingProvider` type hint on `QdrantAdapter`/`PgvectorAdapter`'s `embedder` parameter, present only on `ChromaAdapter`) — fixed. `CHANGELOG.md`, `README.md`, and `docs/portfolio-highlights.md` were all updated for 1.2 — and each update surfaced a separate, genuine gap between what this progress log's own Story 1.1.6 entry claimed was done and what the actual file contained (the CHANGELOG had zero `1.1.x` entries at all; the README's Roadmap table still showed Stages 1–2 as "In progress"; `portfolio-highlights.md` had no Story 1.1 entry). All three were backfilled for Story 1.1 alongside the new Story 1.2 content, rather than left as an open gap. The Plan Tracker (`AI_Transformation_Leader_Plan.xlsx`) was reconciled: Week 10/Day 69 marked Done, with Actual Hours deliberately left at 7.5 pending a manual bump to 9 once 1.2.6 fully wraps and to 10 once 1.2.7 completes.
-  - 1.2.6 close-out: `notes/embeddings-chunking-overview.md` reorganized into the full topic-based structure (Summary/Concepts/Setup/Implementation/Decisions/Test Results/Known Limitations/Status), including the two-vs-one settings object pros/cons table in Decisions. Branch/commit/PR/Jira writeup completed (branch `review/1.2.6-config-migration-audit-and-repo-review`, merged as PR #75, commit `0553194`/merge `af24650`).
-- 1.2.7 (repurposed from an empty Buffer/Rest slot into a source-code reorg) — IN PROGRESS as of this note. Goal, per the user: reorganize all source code into a clean product structure. Final architecture: package renamed `eai` (after an earlier "rag" naming was tried and superseded), importable directly as `eai.*` — not `src.eai.*` — via `PYTHONPATH=src` (set via the Dockerfile's `ENV` for the container path, `pyproject.toml`'s `pythonpath = ["src"]` for a host-venv `pytest` run) rather than genuine packaging (`pip install -e .`), since this project is a single containerized app, never distributed as an installable library. `src/eai/` holds the core package (`settings.py`, `chunking.py`, `embeddings.py`, `document_loader.py`, `vector_db_adapters.py`, `rag_pipeline_v0.py`, plus the `chunking_strategies/`/`embedding_providers/`/`vector_store_adapters/` subpackages); `src/eai/scripts/` consolidates every operational CLI tool (the 4 `check_*.py` healthchecks, `check_env_sync.py`, `measure_1_2_5.py`, `reset_vector_db.py`, `vector_db_comparison.py`) previously split across a top-level `scripts/` dir and flat `src/`. `rag_pipeline_v0.py` deliberately stays in core, not `eai.scripts` — it's the one file with real dedicated unit tests (`test_rag_pipeline_v0.py`) and is what `make rag-demo`/the README document as the actual pipeline; `reset_vector_db.py`/`vector_db_comparison.py` moved to `eai.scripts` since they're thin CLI wrappers with zero dedicated tests of their own. `labs/` (top-level, not under `src/`) holds the 3 Story 2-4 learning scripts (`llm_first_call.py`, `ml_pipeline.py`, `rag_stack_hello.py`). `scripts/` (top-level) still exists, now only for bash-only infra scripts (`setup-venv.sh`, `verify-*-infra.sh`, `wait-for-a1-capacity.sh`). `src/main.py` and its test deleted (dead Story 1 placeholder, nothing depended on it); `tests/test_llm_first_call.py`/`test_ml_pipeline.py` deleted (test the `labs/` scripts, not the product — no `scripts/*.py` had ever had dedicated tests either, so nothing else needed removing). Considered and explicitly declined: merging `chunking.py`/`embeddings.py`/`vector_db_adapters.py` into their plugin subpackages (would blur the deliberate stable-interface-vs-swappable-plugin separation established in 1.2.3); renaming the subpackages to single words like `strategies`/`providers`/`adapters` (risk of naming collisions once later Stories — MCP, Auth, API Gateway — introduce their own providers/adapters/strategies in unrelated domains).
-  - Execution history worth remembering: an initial VS Code GUI move only relocated files without fixing any imports, and used `lab/` instead of the planned `labs/`. Rather than layer fixup scripts on top of that partial manual edit, did a clean `git revert` (new branch `build/1.2.7-source-structure-reorg` off the `af24650` 1.2.6 merge commit — confirmed safe since `main`/`origin/main`/`HEAD` were all exactly that commit with nothing committed on top) and rebuilt from scratch with one deterministic, mock-tested script (`build_1_2_7.sh`). That script also fixed: the production Dockerfile stage's `CMD` (referenced the now-deleted `src/main.py` — replaced with an explicit TODO placeholder, since no real long-running service exists yet — see Story 4+); `.pre-commit-config.yaml`'s `check-env-sync` hook entry path; and reapplied the CI smoke-test dependency expansion (`ollama, pytest` → also `yaml, pydantic_settings, chromadb, sentence_transformers, qdrant_client, psycopg2`, since that check had been stuck at its Story 3 scope the whole time, unexpanded through Stories 4/1.1/1.2). The script was validated twice against realistic mocks before being handed over (caught and fixed a `rmdir`-on-non-empty-directory bug from leftover `__pycache__` folders, and verified the final result via a full simulated `PYTHONPATH=src` import chain, not just a text diff) — still hit one real, minor stale-import issue on the very first live `make test` run (in `test_embeddings.py`; user fixed manually) before a clean rerun. Confirmed working via `make test` inside the Dev Container: 89 passed, 1 xfailed, 0 skipped, 0 errors — the best result yet across this whole Story (every other run against real services had at least some skips).
-  - `llama-index`/`openai` dependency cleanup applied: 5 unused packages removed (`llama-index`, `llama-index-embeddings-openai`, `llama-index-llms-openai`, `llama-index-workflows`, `openai`) after confirming via grep that only `llama_index.core.Document` — used solely by `labs/rag_stack_hello.py` — was ever actually needed; `llama-index-core` (and its own transitive dependency `llama-index-instrumentation`) correctly remain. `requirements.txt` re-frozen, full suite reconfirmed passing.
-  - README.md rewritten for the new module paths, including a new "Why `eai`, not `src.eai`" section explaining the `PYTHONPATH` mechanism, an updated Project Structure diagram, and revised Setup/Embeddings & Chunking/Extending the Platform/RAG Pipeline sections. `CHANGELOG.md` backfilled for 1.2.7 (Added/Changed/Fixed, same style as every prior Story).
-  - Still open as of this note: this progress-log entry itself, being written now; the final branch/commit/PR/Jira writeup for 1.2.7.
-
-**Story 1.2 summary (as of this note, 1.2.6 complete, 1.2.7 in progress):** the chunking and embedding layer is now built around a consistent self-registering plugin pattern across three swap points (chunking strategy, embedding provider, vector DB adapter), replacing Story 1.1's hardcoded single-model, hardcoded-Chroma pipeline. Content-hash chunk IDs and `reconcile_source_chunks()` close the index-based chunk-ID fragility carried since Story 1.1.4. Configuration is split between `.env` (secrets/deployment) and version-controlled `config.yml` (tunables), read via `eai/settings.py`. The vector DB choice is genuinely config-selectable rather than hardcoded, enabled directly by the plugin architecture built in 1.2.3. 1.2.6's review pass also functioned as a real audit of the prior sub-task's own handoff documentation, catching several claims (in both the handoff doc and this very progress log) that didn't match the actual state of the repo — every one of those gaps was closed, not just noted. 1.2.7 (a repurposed Buffer/Rest slot) has since reorganized the entire codebase from a flat `src/` into a clean `src/eai/` package (plus `eai/scripts/` for CLI tools and a top-level `labs/` for early learning scripts) — the same "verify, don't trust" discipline from 1.2.6 carried over here too, catching a partial/broken manual reorg attempt before it could compound into something harder to untangle.
+**Story 1.3 summary**: document ingestion now supports PDF, DOCX,
+Markdown, and plain text through the same self-registering plugin
+pattern used for chunking/embeddings/vector-DB-adapters, with resilient
+per-file error handling and automatic orphan-chunk cleanup for deleted
+sources. Three findings worth carrying forward as lessons, not just
+bug fixes: a data-loss-shaped bug caught before reaching production
+data, a subtle and correctly-diagnosed RAG corpus-self-reference
+failure mode, and a process failure (uncommitted verified work) that
+led to an adopted practice change.
 
 ## Workflow patterns established (apply going forward)
-- Daily Dev Workflow (Confluence page) covers the full VS Code GUI branch→commit→push→PR→cleanup flow with terminal fallbacks for each step
-- Jupyter notebooks are committed to git as records of lab exercises (not gitignored)
-- New Python packages: install into the project .venv, then `pip freeze > requirements.txt`; watch for stale/future exact pins breaking install on a fresh clone — loosen with `sed -i 's/==/>=/g' requirements.txt` and re-freeze if needed
-- `notes/` folder is for personal learning notes; `docs/` folder is for user-facing project documentation; README.md/CHANGELOG.md stay at repo root
-- Local venv activation: always `deactivate` before activating a different project's venv
-- WSL locale warning (`setlocale: LC_ALL: cannot change locale`) during commits is a harmless, ignorable WSL quirk
-- **Run git operations from the host terminal, never from inside a Dev Container** — the container runs as root, leaving `.git/` files root-owned on the WSL2 bind-mounted filesystem, blocking later host-side git commands. Fix: `sudo chown -R $(whoami):$(whoami) .git`.
-- Ruff's `--fix` (via pre-commit) silently removes unused imports (F401) — a syntax error is a more reliable way to force a real CI failure through for testing.
-- Container's PID 1 does not respond to default `SIGTERM`/`kill` reliably in WSL2/Docker Desktop — prefer `docker inspect`-level config verification over live crash simulation for a dev-only container.
-- Double-check exact recipe/command content after copy-pasting into Makefiles or config files.
-- Branch naming convention: `<type>/<story>.<subtask>-<short-description>` — `study/`, `lab/`, `build/`, `test/`, `review/`, `fix/`. Commit messages keep the sub-task ID (e.g. `1.1.3: implement Qdrant and pgvector...`); PR titles match branch names. Fixes found while still working a sub-task's branch go in that same branch.
-- LangChain 1.x moved concrete building blocks like `PromptTemplate` out of the thin top-level `langchain` package into `langchain_core` (and further into `langchain-classic` for some legacy pieces) — expect import-path mismatches following older LangChain guides.
-- Docker Desktop's WSL integration can silently get disabled — if `docker` reports "command not found" in a working WSL setup, check Docker Desktop Settings → Resources → WSL Integration before assuming a reinstall is needed.
-- **A prior session's handoff/resume document can overclaim completeness** — verify each "already done" item against the actual file content (and, for test-suite claims, an actual `pytest` run) before building on top of it, rather than trusting the document's summary at face value. Found repeatedly during 1.2.6: a claimed-complete test file that wasn't, an admitted-interrupted file that genuinely was, test files entirely missing from a migration's own file list, and this very progress log's own past entries (1.1.6) overclaiming that CHANGELOG/README/portfolio-highlights updates had landed when they hadn't.
+
+- Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
+  repo/notes/docs/README are the source of truth, not Confluence (Story 3).
+- Notebooks committed to git as lab records, never gitignored.
+- New Python packages: install → `pip freeze > requirements.txt`; watch
+  for stale/future exact pins breaking a fresh clone; verify a
+  `requirements.txt` change against a **fresh venv install**, not just
+  the local venv it was frozen from (bit twice: Story 2's dependency
+  pins, 1.3.2's `en_core_web_sm`).
+- `notes/` = personal learning notes; `docs/` = user-facing docs;
+  README/CHANGELOG stay at repo root.
+- Always `deactivate` before activating a different project's venv.
+- Run git operations from the **host terminal**, never inside a Dev
+  Container (root-owned `.git/` files on the WSL2 bind mount otherwise
+  block later host-side git commands).
+- Branch naming: `<type>/<story>.<subtask>-<short-description>` —
+  `study/`, `lab/`, `build/`, `test/`, `review/`, `fix/`. Commit
+  messages keep the sub-task ID. Fixes found while still on a
+  sub-task's branch go in that same branch.
+- **Commit immediately after each verified-working step** — a manual
+  test pass or `make test` confirmation is not durable; only a commit
+  is (adopted after Story 1.3.4's uncommitted-work incident).
+- **A prior session's handoff/resume document can overclaim
+  completeness** — verify each "already done" claim against actual
+  file content and an actual test run before building on top of it
+  (established 1.2.6, reinforced throughout 1.3).
+- **After any file/module relocation** (e.g. the 1.2.7 `src/`→`src/eai/`
+  reorg), grep the whole repo for stale references, not just the files
+  under active development — this class of bug (wrong `Path(__file__).parent`
+  depth, missing registration imports, stale import paths) recurred
+  independently across multiple files in both 1.2.6 and Story 1.3.
+- A public function's **return-shape change** (e.g. `load_documents()`
+  going from a bare list to a `(docs, result)` tuple) needs a
+  deliberate repo-wide grep for every call site — pytest only catches
+  call sites it actually collects; standalone scripts need a manual
+  smoke test.
+- LangChain 1.x moved `PromptTemplate` etc. out of the top-level
+  `langchain` package into `langchain_core`/`langchain-classic` —
+  expect import-path mismatches following older guides. LangChain's
+  docs site itself has since been restructured at least once
+  (1.3.1) — verify links live before finalizing notes.
+- Docker Desktop's WSL integration can silently disable — check Docker
+  Desktop Settings → Resources → WSL Integration before assuming a
+  reinstall is needed.
+- Ruff's `--fix` silently removes unused imports (F401) — a syntax
+  error is a more reliable way to force a real CI failure for testing.
+- Container's PID 1 doesn't respond reliably to `SIGTERM`/`kill` in
+  WSL2/Docker Desktop — prefer `docker inspect`-level verification over
+  live crash simulation for a dev-only container.
