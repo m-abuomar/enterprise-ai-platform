@@ -84,6 +84,11 @@ class AppConfig(BaseModel):
     vector_db: str = "chroma"
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+    llm_provider: str = "ollama"
+    llm_model: str = "llama3.2"
+    top_k: int = 3  # NOTE: not 8 — 1.4.2's k=8 was a diagnostic workaround for
+    # the pollution issue, deferred to 1.4.4. Revisit once fixed.
+    temperature: float = 0.0
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:

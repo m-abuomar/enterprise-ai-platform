@@ -39,6 +39,8 @@ import eai.registrations  # noqa: F401 — registers chunking strategies, embedd
 from eai.chunking import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
+from eai.llm_providers import LLMProvider
+from eai.prompts import build_grounded_prompt
 from eai.settings import AppConfig
 from eai.vector_db_adapters import VectorDBAdapter, get_adapter, reconcile_source_chunks
 
@@ -148,6 +150,17 @@ def run_pipeline(
         print(doc[:200])
 
     return results
+
+
+def answer_question(
+    adapter: VectorDBAdapter, llm_provider: LLMProvider, question: str, k: int
+) -> dict:
+    result = adapter.query(question, k=k)
+    documents = result["documents"][0]
+    metadatas = result["metadatas"][0]
+    prompt = build_grounded_prompt(question, documents, metadatas)
+    answer = llm_provider.generate(prompt)
+    return {"answer": answer, "sources": [m["source"] for m in metadatas]}
 
 
 if __name__ == "__main__":
