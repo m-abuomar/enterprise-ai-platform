@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy
+from eai.chunking import Chunk, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.settings import AppConfig
@@ -55,11 +55,9 @@ def run_comparison(
     documents, ingestion_result = load_documents(notes_dir)
     assert documents, f"No documents loaded from {notes_dir}.\n{ingestion_result.summary()}"
 
-    strategy = get_chunking_strategy(
-        config.chunking.strategy,
-        chunk_size=config.chunking.chunk_size,
-        chunk_overlap=config.chunking.chunk_overlap,
-    )
+    strategy = get_chunking_strategy_from_config(config)
+    print(f"Using chunking strategy '{strategy.name}'")
+
     chunks: list[Chunk] = []
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")

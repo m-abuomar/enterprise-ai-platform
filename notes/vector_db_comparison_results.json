@@ -6,8 +6,8 @@
   },
   "chroma": {
     "status": "ok",
-    "insert_time_ms": 10096.3,
-    "query_time_ms": 48.7,
+    "insert_time_ms": 9246.0,
+    "query_time_ms": 115.4,
     "top_results": [
       {
         "text": "Container resilience (restart policy)\n\ndocker-compose.yml sets restart: unless-stopped on the app service, confirmed present via docker inspect (RestartPolicy: unless-stopped).",
@@ -28,8 +28,8 @@
   },
   "pgvector": {
     "status": "ok",
-    "insert_time_ms": 10283.9,
-    "query_time_ms": 22.7,
+    "insert_time_ms": 8525.6,
+    "query_time_ms": 56.1,
     "top_results": [
       {
         "text": "Container resilience (restart policy)\n\ndocker-compose.yml sets restart: unless-stopped on the app service, confirmed present via docker inspect (RestartPolicy: unless-stopped).",
@@ -50,8 +50,8 @@
   },
   "qdrant": {
     "status": "ok",
-    "insert_time_ms": 9349.7,
-    "query_time_ms": 82.2,
+    "insert_time_ms": 7820.9,
+    "query_time_ms": 146.3,
     "top_results": [
       {
         "text": "Container resilience (restart policy)\n\ndocker-compose.yml sets restart: unless-stopped on the app service, confirmed present via docker inspect (RestartPolicy: unless-stopped).",

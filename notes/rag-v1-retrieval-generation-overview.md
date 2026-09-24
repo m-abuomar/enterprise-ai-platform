@@ -1,40 +1,46 @@
-## Study Notes — 1.4.1 (RAG v1: retrieval + generation, basic evaluation)
+## Lab Notes — 1.4.2 (RAG v1: retrieval + generation, basic evaluation)
 
-### Retrieval strategy
-- Retriever v1 stays plain top-k similarity via the existing VectorDBAdapter — no MMR, no
-  hybrid/keyword search, no reranking for this Story.
-- MMR (LangChain SearchType.mmr) noted as the natural next step if retrieved chunks turn out
-  redundant in practice — controlled by fetch_k (candidate pool size) and lambda (0 = max
-  diversity, 1 = max relevance). Deferred deliberately, same reasoning as unstructured.partition()
-  being deferred in 1.3.1: smaller footprint, matches current plugin-pattern scope.
-- Since VectorDBAdapter wraps native Chroma/Qdrant/pgvector clients directly (not LangChain's
-  retriever abstraction), LangChain retriever docs are read as *concept* reference only — not an
-  interface being adopted.
+### Model selection
+llama3.2 (2.0GB) selected for generation. qwen2.5:7b and mistral (4.4-4.7GB) excluded —
+loading either crashed/disconnected WSL2 given 13.85GB total host RAM. A .wslconfig
+memory override was attempted and reverted (16GB exceeds available RAM). Both models
+subsequently uninstalled as unused.
 
-### Generation
-- Ollama Python client (same one used in Story 2's llm_first_call.py) is the natural fit for the
-  new eai/llm_providers.py swap point — no new dependency needed, consistent with the project's
-  existing generation path.
-- LangChain's ChatOllama considered and declined for v1 — would add a dependency and an
-  abstraction layer with no current benefit, since we're not using LangChain's retriever/chain
-  machinery elsewhere in generation.
+### Retrieval-completeness finding
+The oci-compute-shape known-answer query surfaced a genuine issue at low k: top-ranked
+chunks were either corpus-self-reference pollution (notes/*-overview.md discussing the
+limitation itself) or oci-compute.md's "shape considered and rejected" chunk
+(VM.Standard.A1.Flex), not the chunk with the actual decision (VM.Standard.E2.1.Micro).
+k=8 reliably surfaced the correct chunk and the model then answered correctly — but k=8
+is a diagnostic finding, not a permanent config decision (impractical at eval-time cost).
 
-### Evaluation — RAGAS
-- Walked through the RAGAS "Evaluate a simple RAG system" tutorial. Core metrics: faithfulness
-  (does the answer use only retrieved context), answer relevancy (does it address the question),
-  context precision, context recall.
-- GOTCHA (carries into 1.4.2 decision): RAGAS's quickstart defaults to OpenAI for the judge model
-  (OPENAI_API_KEY expected out of the box). It does support any LangChain-compatible LLM as judge,
-  including ChatOllama, but that's a manual substitution, not the default path. This is the
-  deciding factor for 1.4.2's RAGAS-vs-custom-harness call: adopting RAGAS as-is would introduce
-  an external API dependency this project doesn't otherwise have (OCI/local-only posture so far).
+Root cause: embedding-space topical overlap between oci-compute.md and notes/ files that
+discuss this exact limitation in detail. Mitigation options ranked; top two (content
+restructuring, metadata doc_type tagging + query-time filter) deferred to 1.4.4 Build.
+File exclusion considered and declined (loses legitimate content). Re-chunking and
+reranking considered and postponed (high cost / out of v1 scope respectively).
 
-### Prompt construction
-- No single canonical doc — closer to a pattern than an API. Working pattern: system instructions
-  + retrieved chunks tagged with normalized source filenames (per 1.3's source-normalization fix)
-  + explicit citation instruction. RAGAS's "Evaluate a prompt" tutorial used as a worked example of
-  a context-grounded, source-attributed prompt shape.
+### Evaluation approach — RAGAS attempted, not adopted
+Installed ragas + langchain-ollama, configured ChatOllama as a local judge (avoiding
+RAGAS's OpenAI-default judge). Hit and resolved: a ragas==0.4.3 / langchain-community
+version incompatibility (ragas unconditionally imports a module removed in
+langchain-community>=0.4.2 — pinned to 0.4.1) and default-concurrency timeouts
+(RunConfig max_workers=16 overwhelms a single local Ollama instance — needed
+max_workers=1, timeout~900s).
+
+Final result on a clean, correctly-answered query: 3 of 4 RAGAS metrics (faithfulness,
+answer_relevancy, context_precision) failed outright with OutputParserException
+("Invalid json output") after exhausting retries — llama3.2 cannot reliably produce the
+structured JSON RAGAS's judge role requires. Only context_recall succeeded. Separately,
+an earlier run on a deliberately polluted context misleadingly scored context_recall=1.0
+despite the context not containing the answer — a reliability concern independent of the
+parsing failures.
+
+Decision: hand-rolled keyphrase-match harness adopted as the primary evaluation
+mechanism for this project. RAGAS documented as attempted but not viable with a small
+local judge model; revisit only if a larger/cloud-hosted judge becomes available.
 
 ### Status
-Study complete. Feeds into 1.4.2 lab decisions: Ollama model selection, RAGAS-vs-custom-harness
-call (leaning custom/hybrid given the OpenAI-default gotcha above), and prompt template draft.
+Lab complete. Feeds 1.4.3 (Build): llama3.2 as the generation provider, keyphrase harness
+as the eval mechanism. Feeds 1.4.4 (Build): corpus-pollution mitigation (content
+restructuring + metadata tagging), final top_k decision pending that fix.
