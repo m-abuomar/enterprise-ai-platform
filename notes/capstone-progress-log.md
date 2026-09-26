@@ -266,6 +266,90 @@ data, a subtle and correctly-diagnosed RAG corpus-self-reference
 failure mode, and a process failure (uncommitted verified work) that
 led to an adopted practice change.
 
+## Story 1.4 (RAG v1 — retrieval + generation, basic evaluation) — COMPLETE
+
+Phase 1/Sprint 5, following directly from Story 1.3. Extends ingestion into a full
+retrieve→generate loop, adding the fifth self-registering plugin swap point
+(`eai/llm_providers.py` + `eai/generation_providers/`), matching chunking/embeddings/
+vector-DB-adapter/document-loader's established pattern.
+
+- **1.4.1 (Study)** — retrieval strategy (plain top-k for v1, MMR/hybrid/reranking
+  deliberately deferred), RAG evaluation metrics, RAGAS's OpenAI-default judge model
+  flagged as a gotcha requiring a local-judge swap.
+- **1.4.2 (Lab, `notebooks/04_retrieval_generation_eval.ipynb`)** — `llama3.2` selected
+  for generation after `qwen2.5:7b`/`mistral` were ruled out by a genuine hardware
+  constraint (13.85GB total host RAM insufficient for 7B-class models alongside Chroma
+  + Jupyter in WSL2 — both models uninstalled). Found and root-caused a corpus-self-
+  reference retrieval issue on the `oci-compute-shape` known-answer query (embedding-
+  space overlap between `oci-compute.md` and `notes/*-overview.md` files discussing the
+  same limitation) — five mitigation options ranked, top two (content restructuring,
+  metadata `doc_type` tagging) deferred to 1.4.4. Attempted RAGAS with a local Ollama
+  judge — fixed a real `ragas==0.4.3`/`langchain-community` version conflict (pin
+  `langchain-community==0.4.1`) — but 3 of 4 metrics failed outright with structured-
+  output JSON parsing errors even on a clean, correct answer. Decision: hand-rolled
+  keyphrase-match harness adopted as primary eval mechanism; RAGAS documented as
+  attempted-not-adopted.
+- **1.4.3 (Build)** — `eai/llm_providers.py` (interface/registry) paired with
+  `eai/generation_providers/` (plugin subpackage — not `eai/llm_providers/`, which
+  would collide with the module name, same issue class as 1.3.3's
+  `document_loader.py` rename). `OllamaProvider`, prompt builder (lifted from the
+  notebook), initial `AppConfig` tunables (later restructured in 1.4.4).
+  Config-resolution pattern chosen (`chunking.py`'s style) after confirming the
+  project's four existing plugin swap points use four genuinely different
+  conventions — flagged for 1.4.7, not fixed here.
+- **1.4.4 (Build, continued)** — Resolved the corpus-pollution question left open
+  since 1.3.5: `doc_type` metadata tagging (`infer_doc_type()`, path-based) plus
+  Chroma-only query-time filtering.
+
+  **Found and fixed a genuine bug**: `doc_type` wasn't reaching stored chunks because
+  `rag_pipeline.py`'s chunking call never passed document-level metadata through at
+  all. Content restructuring (tried first, on `notes/vector-databases-overview.md`)
+  worked but proved insufficient alone once this Story's own new notes file became
+  the next polluter — confirmed `doc_type` tagging as the durable fix.
+
+  `AppConfig` restructured with nested `LLMConfig`/`RetrievalConfig`
+  (`config.yml`'s `llm:`/`retrieval:` sections), superseding 1.4.3's flat-field
+  sketch. `answer_question()` wired end-to-end (a bug in the first fix attempt —
+  unconditionally calling `AppConfig.load()` — caught by its own test). CLI shipped
+  (`make rag-query`).
+
+  **Found and thoroughly investigated a real generation-reliability limitation**:
+  even with retrieval fully fixed (`doc_type` filtering + `top_k=5`), `llama3.2`
+  answers the `oci-compute-shape` query incorrectly, because the correct chunk ranks
+  last by embedding distance among retrieved chunks and the model shows primacy bias
+  toward earlier, wrong context. Confirmed via both the notebook and the live
+  production CLI. Tried and ruled out: `temperature=0`, explicit prompt
+  disambiguation. Real fix (reranking) is out of v1 scope — documented as an open
+  Known Limitation, not fixed (see `notes/rag-v1-retrieval-generation-overview.md`).
+- **1.4.5 (Test)** — Unit coverage for `doc_type` filtering (Chroma where-clause
+  translation, Qdrant/pgvector's Chroma-only `NotImplementedError` guards,
+  `infer_doc_type()`'s classification rule). A real regression test for the
+  chunk-metadata bug, deliberately built without the file's existing
+  `make_fake_strategy` helper, since that helper's `**kw` signature would silently
+  swallow the exact missing argument being tested for. New live test suite
+  (`tests/test_generation_quality.py`) formalizing the generation-reliability
+  limitation as a tracked `xfail`, distinct from `test_retrieval_quality.py`'s older,
+  differently-caused `oci-compute-shape` `xfail` from 1.3.5.
+
+  Found and fixed two more instances of pre-existing bug classes along the way: a
+  second independent occurrence of the chunk-metadata omission (in
+  `test_retrieval_quality.py`'s own fixture), and a missing plugin-registration
+  import in `test_document_loader.py` (same bug class fixed project-wide in 1.3.6,
+  now recurring in a test file).
+
+**Story 1.4 summary**: retrieval + generation is production-wired end-to-end
+(`answer_question()`, `make rag-query`), with the corpus-self-reference pollution
+question left open since 1.3.5 finally resolved via `doc_type` metadata tagging.
+RAGAS was evaluated and deliberately not adopted — a real, evidence-backed build-vs-
+buy call, not an abandoned attempt. One significant, thoroughly-diagnosed generation-
+reliability limitation (embedding-distance ordering + LLM primacy bias) remains open,
+documented, and tracked as a regression test rather than silently accepted; the real
+fix (reranking) is scoped to a future Story. Full design writeup, decisions, and known
+limitations in `notes/rag-v1-retrieval-generation-overview.md`. Final verified state:
+`make test` → 130 passed, 3 xfailed, 0 failed, 0 errors (128 passed, 3 skipped, 2
+xfailed in CI — the 3 skips are `test_generation_quality.py`'s live Ollama-dependent
+cases, which CI doesn't run).
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
@@ -316,3 +400,16 @@ led to an adopted practice change.
 - Container's PID 1 doesn't respond reliably to `SIGTERM`/`kill` in
   WSL2/Docker Desktop — prefer `docker inspect`-level verification over
   live crash simulation for a dev-only container.
+  - **Python evaluates function default arguments once, at definition time** — a
+  default like `k: int = AppConfig.retrieval.top_k` doesn't just fail (pydantic model
+  fields aren't class attributes); even a version that somehow worked would freeze at
+  import time and never track `config.yml` changes. Config-driven values must be
+  resolved at call time, inside the function body. Found in Story 1.4.
+- **A truncated preview string is not evidence of absence** — a notebook conclusion
+  based on ~80-character chunk previews was wrong; retracted once an explicit
+  substring check on full text was run. Always check full text before concluding
+  something is missing. Found in Story 1.4.
+- **The same bug can recur independently in more than one place** — the
+  `metadata=doc.metadata` omission (Story 1.4) hit both `rag_pipeline.py` and a test
+  fixture separately; worth grepping for the same call shape elsewhere once one
+  instance is found, not assuming a single fix covers it.

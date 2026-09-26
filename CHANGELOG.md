@@ -98,6 +98,15 @@ All notable changes to this project will be documented in this file.
 - `strategy`/`adapter` parameters added to `run_pipeline()`, following the same override-if-not-`None` pattern as the existing `embedder` parameter (1.3.6)
 - `src/eai/registrations.py` — single module importing all four plugin-registration packages (`chunking_strategies`, `embedding_providers`, `loaders`, `vector_store_adapters`) for their `@register_*` side effects, replacing four separate imports at every entry point (1.3.6)
 - `pyproject.toml`'s `[tool.pytest.ini_options]` — `filterwarnings` entry suppressing the known, accurate `langchain-community` sunset deprecation warning (scoped to that one message, not a blanket suppression) (1.3.5)
+- RAG v1 retrieval + generation pipeline (`eai/rag_pipeline.py::answer_question()`),
+  `eai/llm_providers.py`/`eai/generation_providers/` (Ollama provider), `eai/prompts.py`
+- `doc_type` metadata tagging (`eai/document_loaders.py::infer_doc_type()`) and
+  Chroma-only query-time filtering, resolving the corpus self-reference issue open
+  since 1.3.5
+- CLI: `make rag-query QUESTION="..." [K=] [DOC_TYPE=]`
+- `AppConfig`: nested `LLMConfig`/`RetrievalConfig` under `config.yml`'s new `llm:`/
+  `retrieval:` sections
+- `tests/test_generation_quality.py` — live end-to-end generation tests
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -159,3 +168,13 @@ All notable changes to this project will be documented in this file.
 - Source metadata (`LoadedDocument.metadata["source"]`) was left as each loader's literal, invocation-dependent path string, causing `get_all_known_sources()`-based orphan detection to treat every previously-indexed file as deleted the first time `source_dir` was passed in a different relative/absolute form than a prior run — no content was actually lost (re-ingestion happened in the same pass), but the mechanism was genuinely data-loss-shaped. Fixed by normalizing `source` to the bare filename at load time, verified stable across repeated runs (1.3.4)
 - `oci-compute-shape` known-answer test case (Chroma L2 ranking limitation, documented since 1.1.5) resolved after the `.md` → `MarkdownLoader` migration changed `oci-compute.md`'s chunk boundaries — confirmed across 4+ runs, `xfail` marker removed (1.3.4) — then reopened one round later for an unrelated reason: `notes/rag-v1-ingestion-overview.md` itself, part of the same indexed corpus, grew detailed content about this very limitation and began out-ranking the actual answer document — a distinct "corpus self-reference pollution" finding, not a regression of the original issue; `xfail` restored with an updated reason (1.3.5)
 - `src/eai/scripts/vector_db_comparison.py` and `src/eai/scripts/measure_chunking_and_batching.py` (plus, earlier, `src/eai/rag_pipeline.py`) were each independently missing the `eai.loaders` registration import, causing every file to silently report as "unsupported extension" rather than a clear failure; `vector_db_comparison.py` also had two separate `Path(__file__).parent`-count errors (its `notes_dir` and its `RESULTS_PATH` constant) left over from the 1.2.7 reorg. Both scripts now assert a non-empty document count immediately after loading, so a similar regression fails loudly instead of silently producing empty output (1.3.6)
+- `rag_pipeline.py`'s chunking call was silently dropping all document-level metadata
+  (not just `doc_type`) before it ever reached stored chunks
+- `tests/test_retrieval_quality.py`'s indexed-adapter fixture had the same omission
+- `tests/test_document_loader.py` was missing a plugin-registration import, only
+  passing via full-suite execution-order side effects
+
+### Known Issues
+- Generation can answer incorrectly for at least one known-answer query despite
+  correct retrieval, due to embedding-distance ordering + model primacy bias. Tracked
+  via `xfail` in `tests/test_generation_quality.py`; real fix (reranking) deferred.

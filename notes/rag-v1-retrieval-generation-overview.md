@@ -1,247 +1,332 @@
 # RAG v1 — Retrieval + Generation, Basic Evaluation
 
 Story 1.4, Phase 1 / Sprint 5. Follows directly from Story 1.3 (document ingestion).
-**Status as of this draft: 1.4.1-1.4.2 complete, 1.4.3 in progress (design decisions
-made, implementation not yet written), 1.4.4-1.4.6 not started.** This file will be
-finalized in 1.4.6 (Review) — treat as a living draft until then.
+Covers Sub 1.4.1 through 1.4.5; 1.4.6 (this Review) and 1.4.7 (Buffer/Rest — RAGAS
+retry + config-resolution-pattern standardization) are the remaining sub-tasks.
 
 ## Summary
 
-Extends the ingestion pipeline (Story 1.3) with actual question-answering: retrieve
-relevant chunks, build a grounded prompt, generate an answer via a local LLM, and
+Extends the ingestion pipeline with actual question-answering: retrieve relevant
+chunks, build a grounded prompt, generate an answer via a local LLM (Ollama), and
 evaluate the result. Adds the fifth self-registering plugin swap point
 (`eai/llm_providers.py` + `eai/generation_providers/`), matching the pattern used for
 chunking, embeddings, vector-DB adapters, and document loaders.
 
-Along the way, surfaced and diagnosed (but did not yet fix — deferred to 1.4.4) a real
-corpus-self-reference retrieval issue, and ran RAGAS far enough to conclude it isn't
-viable with a small local judge model — leading to a hand-rolled keyphrase harness as
-the adopted evaluation approach for v1.
+Two significant findings came out of this Story, neither fully resolved and both
+deliberately deferred:
+
+1. **Corpus self-reference pollution** (Story 1.3.5's open question) — resolved via
+   `doc_type` metadata tagging + query-time filtering.
+2. **A generation-reliability limitation** — even with retrieval fully fixed,
+   `llama3.2` answers a specific known-answer query incorrectly due to embedding-
+   distance ordering and model primacy bias. Diagnosed thoroughly, not fixed; the
+   real fix (reranking) is out of v1 scope.
+
+RAGAS was evaluated as an eval framework and not adopted — a small local judge model
+cannot reliably drive it. A hand-rolled keyphrase-match harness is the adopted eval
+mechanism for v1.
 
 ## Concepts
 
 **Retrieval strategy (1.4.1):** plain top-k similarity retained for v1 — no MMR,
 hybrid/keyword search, or reranking. `VectorDBAdapter` wraps native Chroma/Qdrant/
-pgvector clients directly, not LangChain's retriever abstraction, so LangChain retriever
-docs (MMR's `fetch_k`/`lambda` params) were read as concept reference only, not an
-interface being adopted. Deferred deliberately, same reasoning as declining
-`unstructured.partition()` in 1.3.1.
+pgvector clients directly, not LangChain's retriever abstraction. LangChain retriever
+docs (MMR's `fetch_k`/`lambda` params) were read as concept reference only. Deferred
+deliberately, same reasoning as declining `unstructured.partition()` in 1.3.1.
 
 **Generation:** the existing Ollama Python client (from Story 2's `llm_first_call.py`)
-is the generation path — no new dependency. `langchain_ollama`'s `ChatOllama` was
-considered and declined for the generation path itself (only used for RAGAS's judge
-role, where a LangChain-compatible LLM is required by the library).
+is the generation path — no new dependency for generation itself.
 
 **RAG evaluation, two axes:** retrieval quality (hit rate, MRR/NDCG) vs. generation
 quality (faithfulness, answer relevancy, context precision/recall — RAGAS's four core
-metrics). RAGAS's quickstart defaults to OpenAI as the judge model
-(`OPENAI_API_KEY` expected) — flagged in 1.4.1 as a gotcha requiring a manual
-LangChain-compatible-LLM swap (`ChatOllama`) to run fully local.
+metrics). RAGAS's quickstart defaults to OpenAI as the judge model — flagged in 1.4.1,
+confirmed as a real blocker in 1.4.2 (see Decisions).
 
-**Prompt construction:** no single canonical doc — a pattern, not an API. Working
-shape: system instructions + retrieved chunks tagged with normalized source filenames
-(per 1.3's source-normalization fix) + explicit citation instruction + explicit
-instruction to say so if the context doesn't contain the answer.
+**Prompt construction:** a pattern, not a documented API. Working shape: system
+instructions + retrieved chunks tagged with normalized source filenames (per 1.3's
+source-normalization fix) + explicit citation instruction + explicit instruction to
+say so if the context doesn't contain the answer.
 
 ## Setup
 
-**Models (Ollama):** `llama3.2` (2.0GB) pulled and used throughout. `qwen2.5:7b`
-(4.7GB) and `mistral` (4.4GB) were pulled, trialed, and subsequently uninstalled
-(`ollama rm`) — see Decisions.
+**Models (Ollama):** `llama3.2` (2.0GB) — selected for generation and used throughout.
+`qwen2.5:7b` (4.7GB) and `mistral` (4.4GB) were pulled, trialed, and uninstalled — see
+Decisions for the hardware constraint. `nomic-embed-text` used for RAGAS's judge
+embeddings.
 
 **Dependencies added:** `ragas`, `langchain-ollama`, `langchain-community==0.4.1`
-(pinned — see Decisions). Added to `requirements.txt`.
+(pinned — see Decisions).
 
-**Environment overrides required for host-venv notebook work** (the Dev Container gets
-these for free):
-- `CHROMA_HOST=localhost`, `CHROMA_PORT=8001` (host-published port; `.env`'s
-  `chroma`/`8000` are Dev-Container-only values, per `docker-compose.yml`'s
-  `"8001:8000"` mapping)
-- `OLLAMA_HOST=http://localhost:11434` (was found leaking the container-path
-  `http://host.docker.internal:11434` into the host-venv kernel)
-- `sys.path` insertion for `src/` (Dev Container gets this via `PYTHONPATH=src`;
-  host-venv notebooks don't)
+**Notebook:** `notebooks/04_retrieval_generation_eval.ipynb` — the full, execution-
+verified record of 1.4.2's model comparison, the pollution investigation, the RAGAS
+attempt, and 1.4.4's generation-reliability investigation (including two premature,
+explicitly-retracted hypotheses, kept in the file rather than silently removed).
 
-**Adapter usage gotchas hit while building the notebook** (all resolved, documented
-here so they aren't re-discovered): `ChromaAdapter.connect()` must be called explicitly
-to set `self.collection` — not called automatically by `get_adapter()`; `query()`'s
+**Environment gotchas hit and resolved (host-venv notebook work only — the Dev
+Container gets these for free):** `CHROMA_HOST=localhost`/`CHROMA_PORT=8001` (host-
+published port, not the container-internal `chroma:8000`); `OLLAMA_HOST` was found
+leaking the container-path `http://host.docker.internal:11434` into the host-venv
+kernel, overridden to `http://localhost:11434`; `sys.path` insertion for `src/`.
+
+**Adapter usage gotchas** (all resolved, documented so they aren't re-discovered):
+`ChromaAdapter.connect()` must be called explicitly to set `self.collection`; `query()`'s
 keyword arg is `k`, not `top_k`; its return shape is Chroma's native
-`dict[str, list[list]]` (`documents`, `metadatas`, etc., each a list-of-lists), not a
-list of chunk objects.
+`dict[str, list[list]]`, not a list of chunk objects.
 
 ## Implementation
 
-**Notebook:** `notebooks/04_retrieval_generation_eval.ipynb` — retrieval, prompt
-building, model comparison, RAGAS attempt, keyphrase check. Fully execution-verified
-with real outputs preserved.
+**`eai/llm_providers.py`** (interface/registry module) pairs with
+**`eai/generation_providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
+would collide with the module name (same issue class as 1.3.3's
+`document_loader.py`→`document_loaders.py` rename). `OllamaProvider`
+(`eai/generation_providers/ollama.py`) wraps `ollama.Client`.
 
-**`eai/llm_providers.py` (interface/registry module) — design finalized, code not yet
-written (1.4.3, in progress):**
-```python
-from __future__ import annotations
-from abc import ABC, abstractmethod
-from eai.settings import AppConfig
+**`eai/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
+execution-verified there first, not a rewrite.
 
+**`eai/document_loaders.py::infer_doc_type()`** — path-based classifier: any
+`notes/*-overview.md` file, plus `capstone-progress-log.md`, is tagged `"meta"`;
+everything else `"primary"`. Set on `doc.metadata` at load time.
 
-class LLMProvider(ABC):
-    @abstractmethod
-    def generate(self, prompt: str) -> str: ...
+**`ChromaAdapter.query()`** gained a `doc_type` param, translated to a Chroma `where`
+clause when set. Base class and Qdrant/pgvector updated to accept the param; Qdrant/
+pgvector raise `NotImplementedError` if it's ever passed non-`None` — Chroma-only
+filtering for v1, matching the existing comparison-only scoping for those two adapters
+from Story 1.1.
 
+**`AppConfig` restructured** (supersedes 1.4.3's flat-field sketch, which never made it
+past sketch stage): new nested `LLMConfig` (`provider`/`model_name`/`temperature`,
+under `config.yml`'s `llm:` section) and `RetrievalConfig` (`top_k`/`doc_type`, under
+`retrieval:`), matching `ChunkingConfig`/`EmbeddingConfig`'s existing convention.
+`get_llm_provider_from_config()` reads `config.llm.*`.
 
-_REGISTRY: dict[str, type[LLMProvider]] = {}
+**`eai/rag_pipeline.py::answer_question()`** — the real production entry point.
+Accepts optional `k`/`doc_type`/`config`; falls back to `config.retrieval.*` only when
+`k` or `doc_type` is actually `None` (not an unconditional `AppConfig.load()` call —
+see Decisions for the bug this avoided).
 
-
-def register_llm_provider(name: str):
-    def decorator(cls):
-        _REGISTRY[name] = cls
-        return cls
-
-    return decorator
-
-
-def get_llm_provider(name: str, **kwargs) -> LLMProvider:
-    if name not in _REGISTRY:
-        raise ValueError(f"Unknown LLM provider '{name}'. Available: {list(_REGISTRY)}")
-    return _REGISTRY[name](**kwargs)
-
-
-def get_llm_provider_from_config(config: AppConfig) -> LLMProvider:
-    return get_llm_provider(
-        config.llm_provider, model=config.llm_model, temperature=config.temperature
-    )
-```
-
-**Plugin subpackage:** `eai/generation_providers/` (not `eai/llm_providers/` — would
-collide with the module name above; see Decisions). First provider:
-`eai/generation_providers/ollama.py`, an `OllamaProvider` wrapping `ollama.Client`.
-
-**Prompt builder:** `eai/prompts.py::build_grounded_prompt()`, lifted from the
-notebook's `build_prompt()` — execution-verified there, not a rewrite.
-
-**`AppConfig` additions:**
-```python
-llm_provider: str = "ollama"
-llm_model: str = "llama3.2"
-top_k: int = 3  # NOT 8 — see Decisions
-temperature: float = 0.0
-```
+**`eai/scripts/rag_query.py`** — CLI entry point, `argparse`-based (matching
+`reset_vector_db.py`'s convention). `make rag-query QUESTION="..." [K=] [DOC_TYPE=]`.
 
 ## Decisions
 
 **Model selected for generation: `llama3.2`.** `qwen2.5:7b`/`mistral` excluded —
-loading either alongside the notebook's other memory usage crashed/disconnected WSL2.
-Total system RAM is 13.85GB; WSL2's default allocation isn't enough headroom for a
-7B-class model plus Chroma + Jupyter kernel overhead. A `.wslconfig` memory override
-(16GB) was attempted and reverted — exceeds available system RAM. Comparable in spirit
-to Story 7's Ampere-capacity-driven compute-shape decision: a real hardware constraint,
-not a workaround to revisit lightly.
-
-**Retrieval `top_k`: 3 (not 8).** k=8 reliably surfaced the correct answer chunk during
-diagnosis of the pollution issue below, but was a diagnostic workaround, not a
-permanent default — impractical at RAGAS/eval-time cost, and masks rather than fixes
-the actual retrieval problem. `AppConfig.top_k` defaults to 3; revisit once 1.4.4's
-pollution mitigation lands.
-
-**Corpus-self-reference pollution: confirmed, root-caused, NOT fixed in 1.4.1-1.4.3.**
-The `oci-compute-shape` known-answer query surfaces `notes/*-overview.md` chunks that
-*discuss* the limitation (mentioning "compute shape," `E2.1.Micro`, the test case name
-itself) ahead of `oci-compute.md`'s actual answer chunk — root cause is embedding-space
-topical overlap, not a retrieval bug. Five mitigation options considered and ranked:
-1. **Content restructuring** (edit meta-docs to reference, not restate, the specific
-   facts) — highest priority, lowest cost. Deferred to 1.4.4.
-2. **Metadata `doc_type` tagging + query-time filter** — high value, moderate cost.
-   Deferred to 1.4.4; gives 1.4.5 a concrete regression-test target.
-3. File exclusion — fallback only; loses legitimate content, declined as primary fix.
-4. Re-chunking (smaller chunk size) — postponed; doesn't target the actual root cause
-   (topical overlap, not chunk-boundary noise) and reopens Story 4's deliberately-tuned
-   800/100 chunking defaults.
-5. Reranking — later Story; explicitly out of this Story's "v1, basic" scope (matches
-   1.4.1's deliberate deferral of MMR/hybrid search).
+loading either alongside the notebook's memory usage crashed/disconnected WSL2 (total
+system RAM 13.85GB; WSL2's default allocation isn't enough headroom for a 7B-class
+model plus Chroma + Jupyter kernel overhead). A `.wslconfig` memory override (16GB) was
+attempted and reverted — exceeds available system RAM. Comparable to Story 7's
+Ampere-capacity-driven compute-shape decision: a real hardware constraint.
 
 **Evaluation approach: hand-rolled keyphrase-match harness adopted as primary. RAGAS
-attempted, NOT adopted.** On a clean, correctly-answered query (`llama3.2` correctly
-answered and cited "3.12.13" for a Python-version question), 3 of RAGAS's 4 metrics
+attempted, NOT adopted.** On a clean, correctly-answered query, 3 of RAGAS's 4 metrics
 (`faithfulness`, `answer_relevancy`, `context_precision`) failed outright with
 `OutputParserException: Invalid json output` after exhausting `max_retries=10`
-(137-249s per attempt) — even at `temperature=0`. Only `context_recall` succeeded.
-Separately, an earlier run on a *deliberately polluted* context misleadingly scored
-`context_recall=1.0` despite the context not containing the reference answer — a
-reliability concern independent of the parsing failures. Conclusion: `llama3.2` cannot
-reliably produce the structured JSON output RAGAS's judge role requires — a small-local-
-model capability limitation, not a config/tuning issue. The keyphrase harness produced
-`{'hit_rate': 1.0, 'hits': ['3.12.13']}` on the same query — comparable signal,
-negligible cost, no external-model dependency. RAGAS documented as a future option only
-if a larger/cloud-hosted judge model becomes available.
+(137-249s per attempt) — even at `temperature=0`. Only `context_recall` succeeded, and
+separately, an earlier run on a *deliberately polluted* context misleadingly scored
+`context_recall=1.0` despite the context not containing the reference answer.
+Conclusion: `llama3.2` cannot reliably produce the structured JSON output RAGAS's judge
+role requires — a small-local-model capability limitation, not a config/tuning issue.
+The keyphrase harness produced `{'hit_rate': 1.0, 'hits': [...]}` on the same query —
+comparable signal, negligible cost, no external-model dependency. RAGAS documented as a
+future option only with a larger/cloud-hosted judge model. Revisiting the local-judge
+angle once more (raw Ollama JSON mode, or `llama3.1` as judge) is 1.4.7's scope.
 
 **Dependency pin: `langchain-community==0.4.1`.** `ragas==0.4.3` unconditionally
-imports `langchain_community.chat_models.vertexai` at module load — a module removed in
-`langchain-community>=0.4.2`. Verified directly against both packages' source (not just
-a search result). Kept in `requirements.txt` in case RAGAS is revisited later.
+imports `langchain_community.chat_models.vertexai` at module load — a module removed
+in `langchain-community>=0.4.2`. Verified directly against both packages' source.
 
-**`llm_providers.py` naming: paired subpackage is `eai/generation_providers/`, not
-`eai/llm_providers/`.** A module and a same-named subpackage in the same parent package
-collide — the same class of issue that forced `document_loader.py` →
-`document_loaders.py` in 1.3.3. Follows the established interface-module/plugin-
-subpackage naming split (`chunking.py`↔`chunking_strategies/`,
-`embeddings.py`↔`embedding_providers/`, `vector_db_adapters.py`↔
-`vector_store_adapters/`, `document_loaders.py`↔`eai/loaders/`). "generation_providers"
-chosen over a literal "llm_provider_providers" for the same reason
-`chunking_strategies` works — a domain name, not a redundant restatement of "provider."
+**Corpus self-reference pollution: RESOLVED via `doc_type` metadata tagging.** The
+`oci-compute-shape` known-answer query surfaced `notes/*-overview.md` chunks
+*discussing* the limitation ahead of `oci-compute.md`'s actual answer chunk. Content
+restructuring (editing `vector-databases-overview.md`'s wording) was tried first and
+worked — but proved insufficient on its own: `rag-v1-retrieval-generation-overview.md`
+(this Story's own new notes file) became the new top polluter once it necessarily
+documented the same facts. `doc_type` tagging fully supersedes content restructuring
+for the default generation path — every `-overview.md`/progress-log file is excluded
+regardless of wording. Real root-cause bug found along the way: `rag_pipeline.py`'s
+`strategy.chunk()` call never passed `metadata=doc.metadata` through at all — chunk-
+level metadata had always been limited to `source`/`chunk_index`/`strategy`. Fixed by
+adding `metadata=doc.metadata` to the call. `doc_type="meta"` retrieval confirmed still
+working (proves the filter is surgical, not accidentally hiding meta content
+everywhere). File exclusion, re-chunking, and reranking were considered and declined/
+deferred — see the ranked options list originally drafted in 1.4.2.
 
-**Noted inconsistency (flagged, not fixed): config-resolution pattern across plugin
-swap points.** Four existing swap points use four different approaches:
-- `chunking.py`: `get_chunking_strategy_from_config(config: AppConfig)` — required
-  param, module-level import.
-- `embeddings.py`: `get_embedding_provider_from_config(config=None)` — optional param,
-  lazy import + internal `AppConfig.load()` fallback.
-- `vector_db_adapters.py`: no `_from_config` wrapper — callers resolve
-  `config.vector_db` inline.
-- `document_loaders.py`: no `AppConfig` involvement — loader selection is per-file
-  (extension-based), structurally nothing to resolve from config.
+**`AppConfig.retrieval.top_k = 5`, `doc_type = "primary"`.** k=3-4 with filtering still
+left `oci-compute.md`'s "shapes considered" chunk (`A1.Flex`) outranking its "actual
+decision" chunk (`E2.1.Micro`) — k=5 reliably retrieves both. This is a retrieval-layer
+decision only — see the Known Limitation below for the residual generation-reliability
+gap it does NOT fix.
 
-`llm_providers.py` follows `chunking.py`'s pattern (most testable — explicit required
-param, no hidden `AppConfig.load()`). Not retroactively applied to `embeddings.py`/
-`vector_db_adapters.py` — real, harmless drift, not a bug; flagged as a candidate for a
-future Buffer/Rest slot to standardize on `chunking.py`'s pattern, not fixed here to
-avoid unrelated scope creep.
+**`ChromaAdapter.query()`'s own signature defaults (`k=5`, `doc_type=None` — NOT
+`"primary"`) are intentional, not a bug.** `doc_type=None` preserves pre-1.4.4
+unfiltered behavior for any caller bypassing `AppConfig` (`vector_db_comparison.py`,
+`measure_chunking_and_batching.py`, ad-hoc scripts) — `config.retrieval.doc_type =
+"primary"` is the production-path default instead, applied explicitly in
+`answer_question()`. These are plain hardcoded literals, not dynamically read from
+`AppConfig` — Python evaluates default arguments once at function-definition time, so
+`k: int = AppConfig.retrieval.top_k` both fails outright (pydantic model fields aren't
+class-level attributes) and wouldn't track `config.yml` changes even if it somehow
+worked. Two sources of truth now exist for the same numbers (hardcoded in `chroma.py`
+vs. authoritative in `config.yml`) — flagged, not resolved.
 
-## Test Results
+**`eai/scripts/vector_db_comparison.py` and `measure_chunking_and_batching.py`
+deliberately NOT routed through `AppConfig.retrieval`.** `doc_type` filtering is
+Chroma-only — wiring `config.retrieval.doc_type` through `vector_db_comparison.py`
+(which compares all three DBs) would break 2 of the 3 adapters it exists to compare.
+`top_k` also left hardcoded in both — they serve comparison/measurement purposes with
+their own `k` requirements, not the production generation path; coupling to
+`config.retrieval.top_k` would let unrelated production tuning silently change
+comparison/measurement behavior.
 
-- Keyphrase check (clean query): `{'hit_rate': 1.0, 'hits': ['3.12.13']}`.
-- RAGAS per-metric (clean query, `max_workers=1`, `timeout=900`, `temperature=0`):
-  - `faithfulness`: FAILED (`OutputParserException`), 213.8s
-  - `answer_relevancy`: FAILED (`OutputParserException`), 248.7s
-  - `context_precision`: FAILED (`OutputParserException`), 137.4s
-  - `context_recall`: `1.0` (succeeded), 91.1s
-- Generation, pollution query at k=8: correct, cited answer — *"The compute shape
-  provisioned for the OCI instance was VM.Standard.E2.1.Micro."*
-- Formal unit tests for `eai/llm_providers.py`/`eai/prompts.py`: not yet written
-  (1.4.3 in progress — planned: mocked `OllamaProvider.generate()`, prompt-builder
-  citation-format assertions).
+**`k` (adapter/query layer) vs. `top_k` (`AppConfig`): kept intentionally different.**
+`k` matches existing adapter/IR convention across 4 already-tested files (predates this
+Story); `top_k` is more self-documenting in `config.yml`. Connected via explicit
+call-site translation, not a wrapper function — `vector_db_adapters.py` has no
+`_from_config` wrapper (a genuine, pre-existing inconsistency — see below).
+
+**Config-resolution pattern inconsistency across plugin swap points — flagged, not
+fixed.** Four existing swap points use four different approaches:
+`chunking.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
+module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
+(optional param, lazy import, internal `AppConfig.load()` fallback);
+`vector_db_adapters.py` (no `_from_config` wrapper at all — callers resolve
+`config.vector_db` inline); `document_loaders.py` (no `AppConfig` involvement — loader
+selection is per-file/extension-based, structurally nothing to resolve). `llm_providers.py`
+follows `chunking.py`'s pattern (most testable). Standardizing the other two on this
+pattern is **1.4.7's scope**, not fixed here to avoid unrelated scope creep in 1.4.3/1.4.4.
+
+**`eai/llm_providers.py` naming: paired subpackage is `eai/generation_providers/`.**
+Not `eai/llm_providers/` (collision with the module name). "generation_providers" over
+a literal "llm_provider_providers" for the same reason `chunking_strategies` works — a
+domain name, not a redundant restatement of "provider."
+
+**`eai/rag_pipeline.py`'s `__main__` block (`make rag-demo`) left unchanged** — still
+uses a Docker-Compose-restarts test query, unrelated to this Story's RAG-generation
+testing. Not in scope for 1.4 to change.
 
 ## Known Limitations
 
-- **Corpus-self-reference pollution** (see Decisions) — not fixed as of this draft.
-  Default `top_k=3` will likely still surface this on the `oci-compute-shape` query
-  until 1.4.4's mitigation lands.
-- **RAGAS is not usable with a small local judge model** in this environment — see
-  Decisions. Revisit only with a larger/cloud-hosted judge.
-- **Config-resolution pattern inconsistency** across the four existing plugin swap
-  points — harmless, documented, not fixed (see Decisions).
-- `ragas.metrics`'s flat imports (`faithfulness`, `answer_relevancy`, etc.) are
-  deprecated as of the installed version (`0.4.3`) — future use should migrate to
-  `ragas.metrics.collections` if RAGAS is ever revisited.
+**Generation-reliability limitation: embedding-distance order can work against
+correct answers, even with correct retrieval — NOT fixed, deferred to a future Story.**
+For the `oci-compute-shape` query, `doc_type` filtering + `top_k=5` correctly surfaces
+the answer-containing chunk (`oci-compute.md`, chunk 13) — retrieval itself is correct
+and stable, confirmed via repeated reruns. But Chroma's default nearest-first ordering
+places chunk 13 LAST among retrieved chunks, because the "shapes considered" chunk
+(index 2, `A1.Flex`) is more semantically similar to the query's wording despite being
+the wrong answer. `llama3.2` exhibits primacy bias toward earlier-context chunks
+regardless of correctness, and answers `A1.Flex` consistently — even at `temperature=0`,
+even with an explicit "distinguish considered vs. actual" prompt instruction (both
+tried and failed). Manually reordering chunk 13 to the front of context DOES fix it,
+confirming the mechanism — but this requires oracle knowledge of which chunk is
+correct, so it isn't a deployable fix. **Confirmed reproducing through the real
+production path** (`make rag-query`), not just the notebook — including the same
+"misattributes A1.Flex to the terraform configuration" behavior at k=6. The real fix is
+**reranking** (a cross-encoder or LLM-based reranker reordering by actual relevance-to-
+answering rather than raw embedding distance) — already deferred to a later Story as
+out of v1 "basic evaluation" scope per 1.4.1's study notes. Formalized as a tracked
+regression: `tests/test_generation_quality.py::oci-compute-shape-generation-primacy-bias`
+(`xfail`), distinct from `tests/test_retrieval_quality.py`'s older
+`oci-compute-shape-e2-micro` `xfail` (a different, k=1-ranking-only mechanism from 1.3.5).
+
+**RAGAS is not usable with a small local judge model in this environment.** See
+Decisions. Revisit only with a larger/cloud-hosted judge, or after 1.4.7's raw-JSON-
+mode/`llama3.1`-judge retry.
+
+**Config-resolution pattern inconsistency** across the four existing plugin swap
+points — harmless, documented, deferred to 1.4.7.
+
+**`make_fake_strategy`'s `**kw` signature** (`tests/test_rag_pipeline.py`) swallows
+`metadata=` (and any other kwarg) without checking it — no existing test using this
+helper could have caught the chunk-metadata bug even in principle. The regression test
+added in 1.4.5 deliberately avoids this helper for that reason. Worth tightening
+project-wide; not fixed in this Story.
+
+**`eai/generation_providers/__init__.py`'s docstring** is copy-paste residue from
+`eai/loaders/__init__.py` — describes registering "loader" plugins via
+`@register_loader` instead of LLM providers via `@register_llm_provider`. Cosmetic,
+not fixed in this Story.
+
+**`ragas.metrics`'s flat imports** (`faithfulness`, `answer_relevancy`, etc.) are
+deprecated as of the installed version (`0.4.3`) — future use should migrate to
+`ragas.metrics.collections` if RAGAS is ever revisited.
+
+**CI coverage gap: generation-quality tests skip in CI (expected, by design).**
+`tests/test_generation_quality.py` requires a live Ollama instance and skips cleanly
+when unreachable, mirroring `test_retrieval_quality.py`'s existing Chroma-unreachable
+skip pattern from 1.2.5. CI runs Chroma (`test_retrieval_quality.py`'s tests execute
+there — confirmed via the CI run itself) but not Ollama — so all 3 generation-quality
+cases (2 pass, 1 `xfail` locally) show as `skipped` in CI (128 passed, 3 skipped, 2
+xfailed there, vs. 130 passed, 3 xfailed locally). Not a bug: running a local LLM in CI
+is a deliberate cost/complexity tradeoff, not attempted in this Story. This means CI
+alone does NOT verify generation quality or the primacy-bias regression — only a local
+run with Ollama actually does. Worth flagging as a real gap if CI-only verification is
+ever assumed sufficient for this pipeline going forward.
+
+## Test Results
+
+Final: **130 passed, 3 xfailed** locally (up from Story 1.3's 112 passed, 2 xfailed);
+**128 passed, 3 skipped, 2 xfailed** in CI (Ollama unavailable — see Known Limitations
+above).
+
+Notable additions this Story: `ChromaAdapter.query()`'s `doc_type`→`where` clause
+translation; Qdrant/pgvector's `NotImplementedError` guard for `doc_type`;
+`infer_doc_type()`'s classification rule (7 table-driven cases); a regression test for
+the chunk-metadata bug (`test_run_pipeline_passes_document_metadata_to_chunking_strategy`);
+a new live test suite `tests/test_generation_quality.py` (real retrieval + real
+generation via `answer_question()`, skips cleanly if Chroma/Ollama unreachable) with
+the new `oci-compute-shape-generation-primacy-bias` `xfail`.
+
+Bugs found and fixed via test-writing, independent of the main pollution/generation
+work: `tests/test_document_loader.py` had no `eai.registrations` (or scoped
+equivalent) import — passed only via full-suite execution-order side effects, failed
+4/13 tests standalone. Swept all other test files; this was the only real gap (9
+already have scoped registration imports; `test_rag_pipeline.py`/`test_llm_providers.py`/
+`test_loaders.py`/`test_prompts.py` confirmed fine standalone). `tests/test_retrieval_quality.py`'s
+`indexed_adapter` fixture had the *same* `metadata=doc.metadata` omission independently
+present — a second, separate occurrence of the exact 1.4.4 bug pattern, found and fixed
+while building the new generation-quality fixture off the same shape.
+
+## Gotchas
+
+- **Same bug, independent occurrences, twice** — `metadata=doc.metadata` missing from
+  a `strategy.chunk()` call happened in both `rag_pipeline.py` (production) and
+  `test_retrieval_quality.py`'s test fixture, found separately in 1.4.4 and 1.4.5.
+  Worth grepping for this specific call shape (`strategy.chunk(` without a `metadata=`
+  kwarg) anywhere else chunks get built manually.
+- **Registration-import omissions, recurring, now in a fourth location class** —
+  after `rag_pipeline.py`/`measure_chunking_and_batching.py`/`vector_db_comparison.py`
+  in 1.3.6, `tests/test_document_loader.py` was found missing the same class of import
+  in 1.4.5. Worth a standing habit of running any new/modified test file standalone,
+  not just as part of the full suite, before considering it done.
+- **Python evaluates function default arguments once, at definition time** — a default
+  like `k: int = AppConfig.retrieval.top_k` doesn't just fail (pydantic model fields
+  aren't class attributes); even a version that somehow worked would freeze at import
+  time and never track `config.yml` changes. Config-driven values must be resolved at
+  call time, inside the function body, not baked into the signature.
+- **Ollama isn't fully deterministic even at `temperature=0`** on some
+  backends/models — contributed to (though wasn't the sole cause of) a confusing
+  false-alarm investigation in 1.4.4 before the real primacy-bias mechanism was found.
+  Worth pinning `temperature=0` for reproducible testing regardless, but don't assume
+  it guarantees identical output run-to-run.
+- **A truncated preview string is not evidence of absence** — an early notebook
+  conclusion ("the decision chunk isn't in the top-8") was wrong because it was based
+  on ~80-character previews rather than an explicit substring check on full chunk
+  text. Retracted once checked properly. Always check full text with `in` before
+  concluding a chunk doesn't contain something.
+- **Container and host-venv Chroma state can silently diverge** — the container's
+  indexed collection was found missing `doc_type` on all chunks even after the fix
+  landed and was verified via the host-venv notebook path; a plain `make rag-demo`
+  (full re-ingest) resolved it. Worth re-ingesting via whichever path you're about to
+  test against, not assuming one path's state reflects the other's.
+- **`make reset-vector-db` does not exist** — the actual reset target is
+  `make reset-db DB=chroma` (or `qdrant`/`pgvector`).
 
 ## Status
 
-- 1.4.1 (Study) — COMPLETE
-- 1.4.2 (Lab) — COMPLETE. `notebooks/04_retrieval_generation_eval.ipynb`
-  execution-verified.
-- 1.4.3 (Build) — IN PROGRESS. Design decisions finalized (naming, config-resolution
-  pattern, `AppConfig` fields); `eai/llm_providers.py`, `eai/generation_providers/`,
-  `eai/prompts.py`, and unit tests not yet written.
-- 1.4.4 (Build, continued) — NOT STARTED. Scope: wire retrieval+generation into
-  `rag_pipeline.py`, implement the corpus-pollution mitigation (content restructuring +
-  metadata `doc_type` tagging), finalize `top_k`.
-- 1.4.5 (Test) — NOT STARTED.
-- 1.4.6 (Review) — NOT STARTED. This file to be finalized here.
+Story 1.4 (Sub 1.4.1 through 1.4.5) complete. Retrieval+generation is production-wired
+via `answer_question()` and the `make rag-query` CLI; corpus pollution is resolved via
+`doc_type` tagging; evaluation uses a keyphrase-match harness, with RAGAS documented as
+attempted-not-adopted. One significant Known Limitation remains open and documented
+(generation-reliability primacy bias, needs reranking) — does not block this Story's
+"v1, basic evaluation" scope. 1.4.6 (this Review) and 1.4.7 (Buffer/Rest — RAGAS retry +
+config-resolution standardization) remain.
