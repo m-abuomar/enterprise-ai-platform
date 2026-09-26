@@ -1,9 +1,10 @@
-"""Importing this package registers every loader plugin via @register_loader.
+"""Importing this package registers every LLM provider plugin via
+@register_llm_provider.
 
-Adding a new format = new file in this directory + one import line here —
+Adding a new provider = new file in this directory + one import line here —
 the same pattern used by eai/chunking_strategies/__init__.py and
-eai/embedding_providers/__init__.py. Never edit document_loader.py itself
-to add a format.
+eai/embedding_providers/__init__.py. Never edit llm_providers.py itself
+to add a provider.
 """
 
 from eai.generation_providers import ollama  # noqa: F401

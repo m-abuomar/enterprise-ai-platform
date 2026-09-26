@@ -69,9 +69,10 @@ def indexed_adapter():
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
     docs, _ingestion_result = load_documents("notes")
     chunks: list[Chunk] = []
+
     for doc in docs:
         source_id = doc.metadata.get("source", "unknown")
-        chunks.extend(strategy.chunk(doc.content, source_id=source_id))
+        chunks.extend(strategy.chunk(doc.content, source_id=source_id, metadata=doc.metadata))
 
     adapter.upsert(chunks)
     return adapter

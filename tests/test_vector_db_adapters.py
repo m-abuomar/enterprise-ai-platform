@@ -143,6 +143,7 @@ def test_chroma_adapter_query_calls_collection_query():
 
     _, kwargs = adapter.collection.query.call_args
     assert kwargs["n_results"] == 5
+    assert kwargs["where"] is None  # no doc_type passed -> unfiltered, backward compatible
     assert result == {"documents": [["doc"]]}
 
 
@@ -324,6 +325,19 @@ def test_qdrant_adapter_query_uses_query_points_and_returns_chroma_shaped_dict()
     assert result["distances"][0][0] == 1 - 0.8
 
 
+def test_qdrant_adapter_query_doc_type_raises_not_implemented():
+    adapter = qdrant_module.QdrantAdapter(FakeEmbedder())
+    adapter.client = MagicMock()
+    adapter.collection_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="Chroma-only"):
+        adapter.query("test query", k=1, doc_type="primary")
+
+    # doc_type=None (the default) must NOT raise — existing callers unaffected
+    adapter.client.query_points.return_value.points = []
+    adapter.query("test query", k=1)  # no exception
+
+
 def test_qdrant_adapter_get_ids_for_source_uses_chunk_id_payload():
     adapter = qdrant_module.QdrantAdapter(FakeEmbedder())
     adapter.client = MagicMock()
@@ -457,6 +471,21 @@ def test_pgvector_adapter_query_uses_cosine_distance_operator():
     assert result["distances"][0][0] == 0.2
 
 
+def test_pgvector_adapter_query_doc_type_raises_not_implemented():
+    adapter = pgvector_module.PgvectorAdapter(FakeEmbedder())
+    adapter.conn = MagicMock()
+    fake_cursor = MagicMock()
+    adapter.conn.cursor.return_value.__enter__.return_value = fake_cursor
+    adapter.table_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="Chroma-only"):
+        adapter.query("test query", k=3, doc_type="primary")
+
+    # doc_type=None (the default) must NOT raise — existing callers unaffected
+    fake_cursor.fetchall.return_value = []
+    adapter.query("test query", k=3)  # no exception
+
+
 def test_pgvector_adapter_get_ids_for_source():
     adapter = pgvector_module.PgvectorAdapter(FakeEmbedder())
     adapter.conn = MagicMock()
@@ -550,3 +579,17 @@ def test_reconcile_source_chunks_new_document_no_existing_ids():
 
     fake_adapter.delete.assert_not_called()
     assert result == {"source_id": "new.md", "upserted": 1, "deleted": 0}
+
+
+def test_chroma_adapter_query_doc_type_translates_to_where_clause():
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.query.return_value = {"documents": [["doc"]]}
+
+    adapter.query("test query", k=3, doc_type="primary")
+    _, kwargs = adapter.collection.query.call_args
+    assert kwargs["where"] == {"doc_type": "primary"}
+
+    adapter.query("test query", k=3, doc_type="meta")
+    _, kwargs = adapter.collection.query.call_args
+    assert kwargs["where"] == {"doc_type": "meta"}

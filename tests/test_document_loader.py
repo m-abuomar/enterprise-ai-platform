@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from eai.document_loaders import load_documents
+import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
+from eai.document_loaders import infer_doc_type, load_documents
 
 
 @pytest.fixture
@@ -99,3 +100,22 @@ def test_load_documents_all_four_formats(tmp_path):
     assert len(result.skipped_unsupported) == 0
     assert len(result.errored) == 0
     assert len(docs) >= 4  # PDF contributes 2 (one per page), so >= not ==
+
+
+@pytest.mark.parametrize(
+    "filename,expected_doc_type",
+    [
+        ("oci-compute.md", "primary"),
+        ("dev-environment.md", "primary"),
+        ("vector-databases-overview.md", "meta"),
+        ("rag-v1-ingestion-overview.md", "meta"),
+        ("rag-v1-retrieval-generation-overview.md", "meta"),
+        ("capstone-progress-log.md", "meta"),
+        (
+            "some-new-file-nobody-has-written-yet.md",
+            "primary",
+        ),  # confirms the default branch, not just special cases
+    ],
+)
+def test_infer_doc_type(filename, expected_doc_type):
+    assert infer_doc_type(filename) == expected_doc_type
