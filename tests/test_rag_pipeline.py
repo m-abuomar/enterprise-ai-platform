@@ -118,6 +118,45 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     fake_adapter.connect.assert_called_once()
 
 
+def test_run_pipeline_passes_document_metadata_to_chunking_strategy(monkeypatch):
+    """Regression test for the 1.4.4 bug: strategy.chunk() was being
+    called without metadata=doc.metadata at all, so doc_type (and
+    anything else set on doc.metadata, e.g. by infer_doc_type()) never
+    reached stored chunks. See notes/rag-v1-retrieval-generation-overview.md,
+    1.4.4 Decisions."""
+    docs = [
+        LoadedDocument(
+            content="content A",
+            metadata={"source": "a.md", "doc_type": "primary"},
+        ),
+    ]
+    chunks_a = [Chunk(id="a.md::1", text="content A", source_id="a.md", chunk_index=0, metadata={})]
+
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: (docs, make_fake_ingestion_result())
+    )
+
+    fake_strategy = MagicMock()
+    fake_strategy.name = "recursive"
+    fake_strategy.chunk.return_value = chunks_a
+    monkeypatch.setattr(
+        pipeline_module, "get_chunking_strategy_from_config", lambda *a, **kw: fake_strategy
+    )
+
+    fake_adapter = make_fake_adapter()
+    monkeypatch.setattr(pipeline_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        pipeline_module,
+        "reconcile_source_chunks",
+        MagicMock(return_value={"upserted": 1, "deleted": 0}),
+    )
+
+    pipeline_module.run_pipeline(source_dir="fake_dir", test_query="q?")
+
+    _, kwargs = fake_strategy.chunk.call_args
+    assert kwargs.get("metadata") == {"source": "a.md", "doc_type": "primary"}
+
+
 def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
     monkeypatch.setattr(
         pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
