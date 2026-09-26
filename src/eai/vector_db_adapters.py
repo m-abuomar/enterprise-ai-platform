@@ -38,7 +38,7 @@ class VectorDBAdapter:
     def upsert(self, chunks: list[Chunk]) -> int:
         raise NotImplementedError
 
-    def query(self, query_text: str, k: int = 3) -> dict:
+    def query(self, query_text: str, k: int = 3, doc_type: str | None = None) -> dict:
         raise NotImplementedError
 
     def get_ids_for_source(self, source_id: str) -> set[str]:

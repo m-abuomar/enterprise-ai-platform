@@ -401,3 +401,45 @@ def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_co
     from_config_strategy_spy.assert_not_called()
     get_adapter_spy.assert_not_called()
     explicit_adapter.connect.assert_called_once()
+
+
+# tests/test_rag_pipeline.py — add alongside existing tests
+def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
+    import eai.rag_pipeline as pipeline_module
+
+    fake_config = MagicMock()
+    fake_config.retrieval.top_k = 5
+    fake_config.retrieval.doc_type = "primary"
+    monkeypatch.setattr(pipeline_module.AppConfig, "load", MagicMock(return_value=fake_config))
+
+    fake_adapter = MagicMock()
+    fake_adapter.query.return_value = {
+        "documents": [["some chunk text"]],
+        "metadatas": [[{"source": "oci-compute.md", "doc_type": "primary"}]],
+    }
+    fake_llm_provider = MagicMock()
+    fake_llm_provider.generate.return_value = "the answer"
+
+    result = pipeline_module.answer_question(fake_adapter, fake_llm_provider, "a question?")
+
+    fake_adapter.query.assert_called_once_with("a question?", k=5, doc_type="primary")
+    assert result == {"answer": "the answer", "sources": ["oci-compute.md"]}
+
+
+def test_answer_question_explicit_args_override_config(monkeypatch):
+    import eai.rag_pipeline as pipeline_module
+
+    from_config_spy = MagicMock(side_effect=AssertionError("should not be called"))
+    monkeypatch.setattr(pipeline_module.AppConfig, "load", from_config_spy)
+
+    fake_adapter = MagicMock()
+    fake_adapter.query.return_value = {
+        "documents": [["chunk"]],
+        "metadatas": [[{"source": "x.md", "doc_type": "meta"}]],
+    }
+    fake_llm_provider = MagicMock()
+    fake_llm_provider.generate.return_value = "answer"
+
+    pipeline_module.answer_question(fake_adapter, fake_llm_provider, "q?", k=3, doc_type="meta")
+
+    fake_adapter.query.assert_called_once_with("q?", k=3, doc_type="meta")

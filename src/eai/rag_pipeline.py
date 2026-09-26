@@ -106,7 +106,9 @@ def run_pipeline(
     for doc in documents:
         source_id = doc.metadata.get("source", "unknown")
         seen_sources.add(source_id)
-        doc_chunks: list[Chunk] = strategy.chunk(doc.content, source_id=source_id)
+        doc_chunks: list[Chunk] = strategy.chunk(
+            doc.content, source_id=source_id, metadata=doc.metadata
+        )
         result = reconcile_source_chunks(adapter, source_id, doc_chunks)
         total_upserted += result["upserted"]
         total_deleted += result["deleted"]
@@ -153,9 +155,20 @@ def run_pipeline(
 
 
 def answer_question(
-    adapter: VectorDBAdapter, llm_provider: LLMProvider, question: str, k: int
+    adapter: VectorDBAdapter,
+    llm_provider: LLMProvider,
+    question: str,
+    k: int | None = None,
+    doc_type: str | None = None,
+    config: AppConfig | None = None,
 ) -> dict:
-    result = adapter.query(question, k=k)
+    if k is None or doc_type is None:
+        if config is None:
+            config = AppConfig.load()
+        k = k if k is not None else config.retrieval.top_k
+        doc_type = doc_type if doc_type is not None else config.retrieval.doc_type
+
+    result = adapter.query(question, k=k, doc_type=doc_type)
     documents = result["documents"][0]
     metadatas = result["metadatas"][0]
     prompt = build_grounded_prompt(question, documents, metadatas)

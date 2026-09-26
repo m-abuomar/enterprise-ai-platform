@@ -98,19 +98,29 @@ class ChromaAdapter(VectorDBAdapter):
         )
         return len(chunks)
 
-    def query(self, query_text: str, k: int = 3) -> dict:
+    def query(self, query_text: str, k: int = 5, doc_type: str | None = None) -> dict:
         """
         Embed a query and retrieve the top-k nearest chunks.
 
         Uses self.embedder — the SAME provider used to index this
         collection, guaranteed by construction since both upsert() and
         query() read from the same adapter instance.
+
+        doc_type: optional filter on chunk metadata's doc_type field
+        ("primary" | "meta", set at ingestion — see
+        document_loaders.py::infer_doc_type()). Pass "primary" to exclude
+        process/meta documentation from generation queries without removing
+        it from the index (see notes/rag-v1-retrieval-generation-overview.md,
+        1.4.4 Decisions). None (default) searches the full corpus, unchanged
+        from pre-1.4.4 behavior.
         """
         query_embedding = self.embedder.embed([query_text])
+        where = {"doc_type": doc_type} if doc_type else None
 
         return self.collection.query(
             query_embeddings=query_embedding,
             n_results=k,
+            where=where,
         )
 
     def get_ids_for_source(self, source_id: str) -> set[str]:

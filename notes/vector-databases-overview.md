@@ -110,10 +110,11 @@ Two known-answer queries tested against all three DBs (tests/test_vector_db_comp
 The 1.3.4 resolution above held for several verified runs, but broke
 again once `notes/rag-v1-ingestion-overview.md` (part of the same
 `notes/` corpus this test indexes) grew extensive content *about* this
-very limitation — discussing "compute shape," `E2.1.Micro`, and the
-`oci-compute-shape` test case itself while documenting the original
-finding and its resolution. That documentation now out-ranks
-`oci-compute.md` for the query under Chroma's L2 metric.
+very limitation — see `oci-compute.md` and
+`notes/rag-v1-retrieval-generation-overview.md`'s 1.4.2 Decisions for
+the specific facts involved and the full resolve/reopen history. That
+documentation now out-ranks `oci-compute.md` for the query under
+Chroma's L2 metric.
 
 This is a **different mechanism** from the original 1.1.5 finding
 (distance-metric choice affecting borderline rankings) — it's **corpus

@@ -76,6 +76,17 @@ class EmbeddingConfig(BaseModel):
     model_name: str | None = None
 
 
+class LLMConfig(BaseModel):
+    provider: str = "ollama"
+    model_name: str = "llama3.2"
+    temperature: float = 0.0
+
+
+class RetrievalConfig(BaseModel):
+    top_k: int = 5
+    doc_type: str | None = "primary"
+
+
 class AppConfig(BaseModel):
     """Tunable, version-controlled defaults — loaded from config.yml.
     Not secrets, not environment-specific; product behavior meant to
@@ -84,11 +95,8 @@ class AppConfig(BaseModel):
     vector_db: str = "chroma"
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
-    llm_provider: str = "ollama"
-    llm_model: str = "llama3.2"
-    top_k: int = 3  # NOTE: not 8 — 1.4.2's k=8 was a diagnostic workaround for
-    # the pollution issue, deferred to 1.4.4. Revisit once fixed.
-    temperature: float = 0.0
+    llm: LLMConfig = Field(default_factory=LLMConfig)
+    retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:

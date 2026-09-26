@@ -1,4 +1,4 @@
-.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -14,6 +14,7 @@ help:
 	@echo "  check-pgvector - Verify pgvector connectivity"
 	@echo "  measure-chunking - Run the chunking-strategy/batching measurement script"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
+	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
@@ -49,6 +50,13 @@ measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
 	docker compose exec app python -m eai.rag_pipeline
+rag-query:
+	@if [ -z "$(QUESTION)" ]; then \
+		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary]"; \
+		exit 1; \
+	fi
+	docker compose exec app python -m eai.scripts.rag_query --question "$(QUESTION)" \
+		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE))
 compare-dbs:
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:

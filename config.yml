@@ -12,3 +12,21 @@ chunking:
 embedding:
   provider: sentence_transformers  # sentence_transformers | ollama
   model_name: null  # null -> per-provider default (see src/embeddings.py)
+
+llm:
+  provider: ollama  # ollama (only option for v1)
+  model_name: llama3.2
+  temperature: 0.0
+
+retrieval:
+  top_k: 5  # raised from 3 in 1.4.4 — doc_type filtering alone wasn't enough;
+            # oci-compute.md's own "considered vs. decided" chunk split still
+            # needs k=5. NOTE: fixes RETRIEVAL only — generation isn't guaranteed
+            # to answer correctly even with the right chunk present (embedding-
+            # distance ordering + model primacy bias; needs reranking to fully
+            # fix, deferred to a future Story). See notes/rag-v1-retrieval-
+            # generation-overview.md, 1.4.4 Known Limitations.
+  doc_type: primary  # primary | meta | null (unfiltered) — excludes
+                      # process/meta docs (notes/*-overview.md) from
+                      # generation queries by default; still fully
+                      # searchable via doc_type="meta" explicitly.

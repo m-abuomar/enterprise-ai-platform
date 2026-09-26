@@ -88,6 +88,22 @@ class IngestionResult:
         return "\n".join(lines)
 
 
+def infer_doc_type(source_filename: str) -> str:
+    """Classify a source file as 'meta' (process/progress documentation
+    that discusses the RAG pipeline's own findings and limitations) or
+    'primary' (actual project knowledge). Path-based, not content-based —
+    simple and deterministic. Used to exclude meta docs from the default
+    generation query (see notes/rag-v1-retrieval-generation-overview.md,
+    1.4.4 Decisions) without removing them from the index — they remain
+    fully searchable when explicitly queried.
+    """
+    # Callers may provide either a bare filename or a path, and source names
+    # should be classified consistently regardless of case.
+    filename = Path(source_filename).name.lower()
+    meta_filenames = {"capstone-progress-log.md"}
+    return "meta" if filename.endswith("-overview.md") or filename in meta_filenames else "primary"
+
+
 def load_documents(source_dir: str) -> tuple[list[LoadedDocument], IngestionResult]:
     """Walk source_dir (non-recursive, top-level files only) and dispatch
     every file through its registered loader (all formats — PDF/DOCX/
@@ -137,6 +153,7 @@ def load_documents(source_dir: str) -> tuple[list[LoadedDocument], IngestionResu
 
         for doc in loaded:
             doc.metadata["source"] = entry
+            doc.metadata["doc_type"] = infer_doc_type(entry)
 
         docs.extend(loaded)
         result.loaded.append((path, len(loaded)))

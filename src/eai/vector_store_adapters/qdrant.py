@@ -107,12 +107,18 @@ class QdrantAdapter(VectorDBAdapter):
         self.client.upsert(collection_name=self.collection_name, points=points)
         return len(chunks)
 
-    def query(self, query_text: str, k: int = 3) -> dict:
+    def query(self, query_text: str, k: int = 3, doc_type: str | None = None) -> dict:
         """
         Returns a dict shaped like {"documents": [...], "metadatas":
         [...], "distances": [...]} to match Chroma's return shape, so
         comparison code can treat all three DBs uniformly.
         """
+        if doc_type is not None:
+            raise NotImplementedError(
+                "doc_type filtering is Chroma-only for v1 (comparison-only adapters not "
+                "extended — see notes/rag-v1-retrieval-generation-overview.md, 1.4.4 Decisions)"
+            )
+
         query_embedding = self.embedder.embed([query_text])[0]
 
         response = self.client.query_points(
