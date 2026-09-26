@@ -15,8 +15,8 @@ on Oracle Cloud.
 |---|---|---|
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
-| 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG) | 🚧 In progress |
-| 4 | Enterprise RAG (hybrid search, RAGAS eval, containerization) | ⬜ Not started |
+| 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
+| 4 | Enterprise RAG (hybrid search, reranking, RAGAS eval, containerization) | ⬜ Not started |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
@@ -24,6 +24,10 @@ on Oracle Cloud.
 | 9 | Monitoring & Observability | ⬜ Not started |
 | 10 | CI/CD & DevOps (GitHub Actions, Docker, OKE, Terraform) | ⬜ Not started |
 | 11 | Capstone Launch (production deployment, portfolio polish) | ⬜ Not started |
+
+> Stage 3 marked Done on completion of Story 1.4 (retrieval + generation,
+> basic evaluation) — confirm against the Plan Tracker if any further Story
+> is still scoped under Stage 3 before treating it as fully closed.
 
 ## Setup
 
@@ -44,8 +48,8 @@ Two supported paths — pick one:
    Dependencies install automatically.
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
-   `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make compare-dbs`,
-   `make reset-db DB=chroma`, `make measure-chunking`.
+   `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make rag-query`,
+   `make compare-dbs`, `make reset-db DB=chroma`, `make measure-chunking`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -88,9 +92,15 @@ Two supported paths — pick one:
 ```bash
    pre-commit install
 ```
-7. This project uses [Ollama](https://ollama.com/) for local LLM inference.
-   Ensure it's installed and running, then verify connectivity using the
-   command for your path (see steps above).
+7. This project uses [Ollama](https://ollama.com/) for local LLM inference —
+   both embeddings (optional provider) and RAG generation. Ensure it's
+   installed and running, pull the generation model
+   (`config.yml`'s `llm.model_name` default is `llama3.2`):
+```bash
+   ollama pull llama3.2
+```
+   then verify connectivity using the command for your path (see steps
+   above).
 8. This project uses [Chroma](https://www.trychroma.com/), [Qdrant](https://qdrant.tech/),
    and [pgvector](https://github.com/pgvector/pgvector) as local vector
    databases for hands-on comparison (all three run as Docker Compose
@@ -107,7 +117,13 @@ Run the full test suite with:
 pytest
 ```
 
-Tests live under `tests/` and mirror the structure of `src/eai/`.
+Tests live under `tests/` and mirror the structure of `src/eai/`. Two test
+files (`tests/test_retrieval_quality.py`, `tests/test_generation_quality.py`)
+require live services (Chroma, and for the latter, Ollama) and skip cleanly
+when unreachable — this means CI, which runs Chroma but not Ollama, does not
+exercise generation-quality coverage; only a local run with Ollama running
+does. See [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
+Known Limitations for detail.
 
 ## Configuration: `.env` vs `config.yml`
 
@@ -121,17 +137,20 @@ different kind of value:
   Copy `.env.example` to `.env` and fill in real values (see Setup above).
 - **`config.yml`** (version-controlled, at the repo root) — tunable
   application defaults with sensible built-in values: chunking strategy/size/
-  overlap, embedding provider/model, and which vector DB backs the RAG
-  pipeline (`vector_db: chroma | qdrant | pgvector`). These are product
-  behavior decisions, not secrets — meant to be reviewed and changed
-  deliberately via a pull request, not hidden in an untracked `.env` file.
+  overlap, embedding provider/model, which vector DB backs the RAG pipeline
+  (`vector_db: chroma | qdrant | pgvector`), the LLM provider/model/
+  temperature used for generation (`llm:`), and retrieval tuning
+  (`retrieval.top_k`, `retrieval.doc_type` — see "RAG Generation" below).
+  These are product behavior decisions, not secrets — meant to be reviewed
+  and changed deliberately via a pull request, not hidden in an untracked
+  `.env` file.
 
 Both are loaded via `eai/settings.py`: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
 file is missing). Every entry point (`rag_pipeline.py`,
-`eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`, etc.)
-reads through these two classes rather than calling `os.environ.get()`
-directly.
+`eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
+`eai/scripts/rag_query.py`, etc.) reads through these two classes rather
+than calling `os.environ.get()` directly.
 
 ## Why `eai`, not `src.eai`
 
@@ -177,29 +196,31 @@ for the full concept writeup, decisions, and test results.
 
 ## Extending the Platform: Self-Registering Plugins
 
-Chunking strategies, embedding providers, vector DB adapters, and document
-loaders all follow the same self-registering plugin pattern: adding a new
-one never requires editing the core module that resolves it by name.
+Chunking strategies, embedding providers, vector DB adapters, document
+loaders, and LLM (generation) providers all follow the same self-registering
+plugin pattern: adding a new one never requires editing the core module
+that resolves it by name.
 
 To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking_strategies/`,
-   `eai/embedding_providers/`, `eai/vector_store_adapters/`, or
-   `eai/loaders/`).
+   `eai/embedding_providers/`, `eai/vector_store_adapters/`, `eai/loaders/`,
+   or `eai/generation_providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
-   `VectorDBAdapter`, or `DocumentLoader` respectively).
+   `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
 3. Decorate the class with the matching registration decorator
    (`@register_strategy("name")`, `@register_provider("name")`,
-   `@register_adapter("name")`, or `@register_loader`).
+   `@register_adapter("name")`, `@register_loader`, or
+   `@register_llm_provider("name")`).
 4. Add one import line for the new module wherever the package's
    `__init__.py` (or the relevant `noqa: F401` import) registers its
    siblings, so the decorator actually runs.
 
 Once registered, the new strategy/provider/adapter/loader is selectable
 purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
-`vector_db`) or file extension (loaders) — no other code needs to change.
-Every entry point registers all four plugin kinds via a single
-`import eai.registrations` (see `eai/registrations.py`), rather than
+`vector_db`, `llm.provider`) or file extension (loaders) — no other code
+needs to change. Every entry point registers all five plugin kinds via a
+single `import eai.registrations` (see `eai/registrations.py`), rather than
 importing each registration package individually. (`rag_pipeline.py`
 itself, along with the operational CLI tools in `eai/scripts/`, stay in
 the core package rather than being plugins — they're the things that
@@ -207,12 +228,8 @@ the core package rather than being plugins — they're the things that
 
 ## RAG Pipeline
 
-A full end-to-end retrieval pipeline: load → chunk → embed → store →
-retrieve. No LLM generation wired in yet.
-
-### Document Ingestion (Multi-Format)
-
-Documents are ingested via a self-registering loader plugin
+Full end-to-end pipeline: load → chunk → embed → store → retrieve →
+generate. Documents are ingested via a self-registering loader plugin
 architecture (`eai/document_loaders.py` + `eai/loaders/`), supporting
 four formats:
 
@@ -229,11 +246,19 @@ reported per-file, so one bad document never aborts the whole batch.
 Source files deleted from disk have their previously-indexed chunks
 automatically cleaned up on the next run (`VectorDBAdapter.get_all_known_sources()`).
 
-Adding a new format follows the same plugin pattern as chunking
-strategies/embedding providers/vector DB adapters — see "Extending the
-Platform" above.
+Every ingested document is also tagged `doc_type` at load time
+(`eai/document_loaders.py::infer_doc_type()`) — process/meta documentation
+(`notes/*-overview.md`, `capstone-progress-log.md`) is tagged `"meta"`,
+everything else `"primary"`. This exists to keep the platform's own
+working notes from polluting retrieval for real questions (see "RAG
+Generation" below) without removing them from the index — meta content
+stays fully searchable when explicitly requested.
 
-### Running the pipeline
+Adding a new format follows the same plugin pattern as chunking
+strategies/embedding providers/vector DB adapters/LLM providers — see
+"Extending the Platform" above.
+
+### Running the ingestion pipeline
 
 The vector DB adapter, chunking strategy, and embedding provider are all
 resolved from `config.yml` (see Configuration above) — `vector_db: chroma`
@@ -258,7 +283,7 @@ python -m eai.rag_pipeline
 PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline
 ```
 
-By default it indexes `notes/` and runs a sample query. See
+By default it indexes `notes/` and runs a sample retrieval-only query. See
 [`notes/rag-v1-ingestion-overview.md`](notes/rag-v1-ingestion-overview.md)
 for the full document-ingestion design writeup, decisions, and known
 limitations, [`notes/rag-stack-overview.md`](notes/rag-stack-overview.md)
@@ -267,13 +292,55 @@ for the original pipeline design writeup, and
 for the embeddings/chunking layer's design, decisions, and known
 limitations.
 
+## RAG Generation (v1 — retrieval + generation, basic evaluation)
+
+Full retrieve → generate loop, built on the ingestion pipeline above.
+Generation runs through a fifth self-registering plugin kind — LLM
+providers (`eai/llm_providers.py` + `eai/generation_providers/`) — with
+Ollama as the only provider implemented for v1.
+
+**Usage:**
+```bash
+make rag-query QUESTION="What compute shape did we provision for the OCI instance?" [K=5] [DOC_TYPE=primary]
+```
+
+`K` and `DOC_TYPE` are optional overrides; without them, both come from
+`config.yml`'s `retrieval:` section (`top_k: 5`, `doc_type: primary` by
+default). `doc_type: primary` excludes the platform's own process/meta
+notes from generation queries by default — pass `DOC_TYPE=meta` to search
+that content explicitly instead. The LLM itself (provider, model,
+temperature) comes from `config.yml`'s `llm:` section.
+
+**Known limitation:** retrieval is correct and stable, but generation is
+not fully reliable for at least one known-answer query — the model can
+answer incorrectly even when the right chunk is retrieved, due to
+embedding-distance ordering combined with LLM primacy bias (the model
+favors earlier context regardless of correctness). Diagnosed in detail,
+reproduced through both a notebook investigation and this live CLI, and
+tracked as a regression test (`tests/test_generation_quality.py`) rather
+than silently accepted. The real fix — reranking retrieved chunks by
+actual relevance rather than raw embedding distance — is scoped to a
+future Story.
+
+RAGAS was evaluated as an automated evaluation framework and found not
+viable with a small local judge model (structured-output parsing failures
+on the majority of its metrics, even on a correct answer). A hand-rolled
+keyphrase-match harness is the adopted evaluation approach for v1 instead.
+
+See [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
+for the full design writeup, all decisions (including the ones above,
+in more depth), Known Limitations, and test results.
+
 ## Vector Databases Overview (Chroma, Qdrant, pgvector)
 
 In addition to Chroma (the pipeline's current default backing store, via
 `config.yml`'s `vector_db` setting), Qdrant and pgvector run locally as
 Docker Compose services for a hands-on comparison of the three approaches —
 embedded/library-style (Chroma), dedicated server-based (Qdrant), and
-Postgres-extension-based (pgvector).
+Postgres-extension-based (pgvector). `doc_type` filtering (see "RAG
+Generation" above) is Chroma-only for v1 — Qdrant and pgvector raise
+`NotImplementedError` if a filtered query is attempted against them,
+since both are comparison-only, not production backing stores.
 
 **Usage:**
 ```bash
@@ -398,19 +465,25 @@ enterprise-ai-platform/
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
-│       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents()
+│       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
-│       ├── registrations.py         # single import for all 4 plugin registrations
-│       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve (stays in
-│       │                       # core, not eai.scripts — it's the tested, documented pipeline)
+│       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
+│       ├── generation_providers/    # ollama.py
+│       ├── prompts.py               # build_grounded_prompt()
+│       ├── registrations.py         # single import for all 5 plugin registrations
+│       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
+│       │                       # (answer_question()); stays in core, not eai.scripts —
+│       │                       # it's the tested, documented pipeline
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
 │           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
-│           ├── reset_vector_db.py, vector_db_comparison.py
+│           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py
 ├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
+├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
+│   │                             # (e.g. 04_retrieval_generation_eval.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure)
 │   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
