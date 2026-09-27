@@ -118,18 +118,32 @@ attempted and reverted — exceeds available system RAM. Comparable to Story 7's
 Ampere-capacity-driven compute-shape decision: a real hardware constraint.
 
 **Evaluation approach: hand-rolled keyphrase-match harness adopted as primary. RAGAS
-attempted, NOT adopted.** On a clean, correctly-answered query, 3 of RAGAS's 4 metrics
-(`faithfulness`, `answer_relevancy`, `context_precision`) failed outright with
-`OutputParserException: Invalid json output` after exhausting `max_retries=10`
-(137-249s per attempt) — even at `temperature=0`. Only `context_recall` succeeded, and
-separately, an earlier run on a *deliberately polluted* context misleadingly scored
-`context_recall=1.0` despite the context not containing the reference answer.
-Conclusion: `llama3.2` cannot reliably produce the structured JSON output RAGAS's judge
-role requires — a small-local-model capability limitation, not a config/tuning issue.
-The keyphrase harness produced `{'hit_rate': 1.0, 'hits': [...]}` on the same query —
-comparable signal, negligible cost, no external-model dependency. RAGAS documented as a
-future option only with a larger/cloud-hosted judge model. Revisiting the local-judge
-angle once more (raw Ollama JSON mode, or `llama3.1` as judge) is 1.4.7's scope.
+attempted twice, NOT adopted — root cause now precisely understood (1.4.7).** On a
+clean, correctly-answered query, 3 of RAGAS's 4 metrics (`faithfulness`,
+`answer_relevancy`, `context_precision`) failed outright with `OutputParserException:
+Invalid json output` after exhausting `max_retries=10` (137-249s per attempt) — even at
+`temperature=0`. Only `context_recall` succeeded, and separately, an earlier run on a
+*deliberately polluted* context misleadingly scored `context_recall=1.0` despite the
+context not containing the reference answer.
+
+**1.4.7 retry, three further angles:** (1) raw Ollama JSON mode (`format="json"`) on an
+isolated statement-extraction task — succeeded, valid JSON. (2) The same setting via
+`ChatOllama(format="json")` — succeeded identically, confirming the LangChain wrapper
+honors it correctly. (3) The same `judge_llm` invoked with RAGAS's actual internal
+prompt (not the short isolated task) — returned `{}`: syntactically valid, semantically
+empty JSON. **This is the real, precise root cause**: `format="json"` constrains JSON
+*syntax* only, not schema-conformant *content* — `llama3.2` satisfies the constraint by
+giving up on the actual task once the prompt is RAGAS's real, long, complex one, rather
+than failing outright. (4) Attempted `llama3.1` (4.9GB, larger, same family) as judge —
+crashed WSL2/the kernel before producing a result, the same 13.85GB host-RAM ceiling
+that ruled out `qwen2.5:7b`/`mistral` for generation in 1.4.2. Not retried further.
+
+**Conclusion: RAGAS remains not viable in this environment.** A larger judge model
+would very likely resolve it, but none fits this environment's hardware. Revisit only
+with a genuine hardware upgrade or a cloud-hosted judge model — both explicitly out of
+scope for this project. The keyphrase harness produced `{'hit_rate': 1.0, 'hits':
+[...]}` on the same query — comparable signal, negligible cost, no external-model
+dependency, and remains the adopted mechanism, unchanged by this retry.
 
 **Dependency pin: `langchain-community==0.4.1`.** `ragas==0.4.3` unconditionally
 imports `langchain_community.chat_models.vertexai` at module load — a module removed
@@ -184,16 +198,30 @@ Story); `top_k` is more self-documenting in `config.yml`. Connected via explicit
 call-site translation, not a wrapper function — `vector_db_adapters.py` has no
 `_from_config` wrapper (a genuine, pre-existing inconsistency — see below).
 
-**Config-resolution pattern inconsistency across plugin swap points — flagged, not
-fixed.** Four existing swap points use four different approaches:
+**Config-resolution pattern across plugin swap points — investigated in 1.4.7,
+concluded NOT an inconsistency needing a fix.** Originally flagged in 1.4.3 as four
+different, seemingly inconsistent conventions:
 `chunking.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
 module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
-`vector_db_adapters.py` (no `_from_config` wrapper at all — callers resolve
-`config.vector_db` inline); `document_loaders.py` (no `AppConfig` involvement — loader
-selection is per-file/extension-based, structurally nothing to resolve). `llm_providers.py`
-follows `chunking.py`'s pattern (most testable). Standardizing the other two on this
-pattern is **1.4.7's scope**, not fixed here to avoid unrelated scope creep in 1.4.3/1.4.4.
+`vector_db_adapters.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
+inline); `document_loaders.py` (no `AppConfig` involvement — genuinely config-free by
+design, loader selection is per-file/extension-based).
+
+On closer inspection in 1.4.7: `chunking.py` and `embeddings.py`'s wrappers exist
+because they do real work worth centralizing — `chunking.py` resolves
+`strategy`/`chunk_size`/`chunk_overlap`; `embeddings.py` resolves the provider *and*
+applies per-provider default model names when `model_name` is unset. `embeddings.py`'s
+`config=None` optional-default behavior is also a deliberately tested contract
+(`tests/test_embeddings.py`'s `fake_load.assert_called_once()` explicitly verifies it)
+— not an oversight to remove. `vector_db_adapters.py` has no such wrapper because
+`config.vector_db` needs no transformation or defaulting at all — `get_adapter(config.vector_db,
+embedder)` is already exactly as simple as any wrapper could make it; adding one would
+be pure indirection with no behavior to centralize. **Conclusion: each module's shape
+is appropriate to its own resolution complexity, not inconsistent drift.** No code
+change made. `llm_providers.py`'s `chunking.py`-style wrapper (required param,
+real defaulting logic) remains the right choice for its own situation, independent of
+this finding.
 
 **`eai/llm_providers.py` naming: paired subpackage is `eai/generation_providers/`.**
 Not `eai/llm_providers/` (collision with the module name). "generation_providers" over
@@ -228,12 +256,12 @@ regression: `tests/test_generation_quality.py::oci-compute-shape-generation-prim
 (`xfail`), distinct from `tests/test_retrieval_quality.py`'s older
 `oci-compute-shape-e2-micro` `xfail` (a different, k=1-ranking-only mechanism from 1.3.5).
 
-**RAGAS is not usable with a small local judge model in this environment.** See
-Decisions. Revisit only with a larger/cloud-hosted judge, or after 1.4.7's raw-JSON-
-mode/`llama3.1`-judge retry.
+**RAGAS is not usable with a small local judge model in this environment — confirmed
+via a second, more targeted retry (1.4.7).** See Decisions above for the precise root
+cause. Revisit only with a genuine hardware upgrade or a cloud-hosted judge model.
 
-**Config-resolution pattern inconsistency** across the four existing plugin swap
-points — harmless, documented, deferred to 1.4.7.
+~~Config-resolution pattern inconsistency~~ — investigated in 1.4.7, concluded not a
+real inconsistency (see Decisions above). No longer an open item.
 
 **`make_fake_strategy`'s `**kw` signature** (`tests/test_rag_pipeline.py`) swallows
 `metadata=` (and any other kwarg) without checking it — no existing test using this
