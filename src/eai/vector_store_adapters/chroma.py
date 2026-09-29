@@ -144,3 +144,23 @@ class ChromaAdapter(VectorDBAdapter):
             return 0
         self.collection.delete(ids=list(ids))
         return len(ids)
+
+    def get_all_chunks(self, doc_type: str | None = None) -> list[Chunk]:
+        """Full scan reconstructing Chunk objects from stored
+        documents/metadatas. Reverses the {"source": ..., "chunk_index":
+        ..., **c.metadata} shape written in upsert() — everything besides
+        source/chunk_index goes back into Chunk.metadata."""
+        where = {"doc_type": doc_type} if doc_type else None
+        result = self.collection.get(include=["documents", "metadatas"], where=where)
+
+        chunks = []
+        for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"]):
+            meta = dict(meta or {})
+            source_id = meta.pop("source", "")
+            chunk_index = meta.pop("chunk_index", 0)
+            chunks.append(
+                Chunk(
+                    id=cid, text=text, source_id=source_id, chunk_index=chunk_index, metadata=meta
+                )
+            )
+        return chunks

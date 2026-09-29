@@ -70,6 +70,15 @@ class VectorDBAdapter:
         Returns the number deleted."""
         raise NotImplementedError
 
+    def get_all_chunks(self, doc_type: str | None = None) -> list[Chunk]:
+        """Return every chunk currently stored, optionally filtered by
+        doc_type. Used by hybrid search (Story 1.5) to build a BM25 index
+        over the same chunk universe as vector search — query() alone
+        can't supply this, since it's similarity search, not a full dump.
+
+        Full-scan cost caveat is the same as get_all_known_sources()."""
+        raise NotImplementedError
+
 
 # Populated by side effect when adapter modules are imported via
 # @register_adapter — never edited directly, never hardcoded here.

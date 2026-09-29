@@ -289,7 +289,93 @@ verified step, not after accumulating several.
 resilient batch-processing design (error isolation over fail-fast),
 root-cause diagnosis under a misleading initial hypothesis (the
 self-reference case), recognizing and structurally eliminating a
-recurring bug class rather than patching each instance, catching a
+recurring bug class rather than patching each instance of it, catching a
 data-integrity bug before it reached production data, and converting a
 personal process failure into an adopted team practice rather than a
 one-off apology.
+
+## Story 1.4 — Retrieval + Generation, and a Limitation Diagnosed All the Way Down
+
+Turned the ingestion pipeline into a working question-answering system —
+retrieve, build a grounded prompt, generate with a local LLM, and a CLI
+to run it (`make rag-query`) — entirely on local infrastructure (Chroma +
+Ollama). The more valuable output was the set of findings along the way,
+including one that was diagnosed thoroughly and deliberately left unfixed.
+
+**What was built:**
+- **A fifth self-registering plugin swap point: LLM providers.** Generation
+  runs through the same registry pattern used for chunking, embeddings,
+  vector DB adapters, and document loaders — Ollama first, a new provider
+  is one file plus one import. A naming collision between the interface
+  module and its plugin subpackage was spotted before it became a bug (the
+  same class of issue that had forced a rename in Story 1.3).
+- **Config restructured as nested, typed sections.** `LLMConfig` and
+  `RetrievalConfig` (`top_k`, `doc_type`) now sit in `config.yml` alongside
+  the chunking and embedding sections, replacing a flat-field first draft
+  before it ever reached real code. A tempting shortcut — reading config
+  values as function default arguments — was rejected after working out
+  that Python evaluates defaults once at import time, so it could never
+  track config changes.
+- **`doc_type` metadata tagging, resolving the open question from Story
+  1.3.** Process documentation is tagged `meta` at load time and excluded
+  from generation queries by default, but stays in the index and remains
+  searchable on request — a surgical fix rather than deleting content.
+- **A live CLI and 13 new tests**, including a regression test for the bug
+  below and a new live end-to-end suite that exercises real retrieval and
+  real generation (final: 130 passed, 3 xfailed).
+
+**A silent bug found by following a symptom to its real cause.** `doc_type`
+wasn't reaching stored chunks, and the obvious explanation was in the new
+tagging code. It wasn't: the pipeline's chunking call had never passed
+document-level metadata through at all, so every chunk had always been
+stored with only three fields regardless of what the loader attached. The
+same omission turned up independently in a test fixture, a reminder to
+search for the call shape once one instance is found rather than assume a
+single fix covers it. The regression test deliberately avoids an existing
+test helper whose loose signature would have swallowed the exact missing
+argument being tested for.
+
+**A build-vs-buy call made on evidence.** RAGAS was evaluated as the
+automated evaluation framework and not adopted. Getting there meant
+reading the library's source to find a version conflict (it imports a
+module its own dependency had removed), then two rounds of investigation
+into why its metrics failed. The second round found the actual mechanism:
+Ollama's JSON mode guarantees valid syntax, not schema-conformant content,
+so a small local model returns a valid but empty object when handed
+RAGAS's real, complex prompt. A larger judge model would probably work, but
+none fits the available RAM (the same 13.85GB ceiling that had already
+ruled out 7B-class generation models). A lightweight keyphrase-match
+harness was adopted instead, sized to the project rather than to the
+framework.
+
+**A limitation diagnosed all the way down, and deliberately left open.**
+With retrieval fully fixed, the model still answered one known-answer
+question wrongly. The investigation went through two hypotheses that were
+formed, tested, and explicitly retracted in the record rather than quietly
+deleted — first index instability, then sampling temperature — before
+printing what was actually retrieved at each `k` showed the real picture:
+retrieval was correct and stable, but the answer-bearing chunk ranked last
+by embedding distance, and the model favored earlier context regardless of
+correctness. Ruling out `temperature=0` and an explicit prompt instruction
+narrowed it further, and a diagnostic reorder (which fixed it, but only by
+using knowledge unavailable at real inference time) confirmed the mechanism
+without being a deployable fix. The real remedy, reranking, was already out
+of scope, so the limitation was reproduced through the live CLI and tracked
+as a regression test rather than forced into the release.
+
+**Judgment about when not to refactor.** A suspected inconsistency in how
+four plugin modules resolve their configuration was flagged, then
+investigated properly in the final sub-task. Reading the code and tests
+showed each module's shape matched its own complexity, and one apparent
+"inconsistency" was a deliberately tested contract. The outcome was no code
+change and a corrected note, rather than a refactor that would have added
+indirection for its own sake.
+
+**Skills demonstrated:** LLM application design (retrieval, prompt
+grounding, generation), plugin architecture extension, retrieval-quality
+diagnosis through to root cause, disciplined hypothesis testing including
+retracting wrong ones openly, reading third-party source to resolve a
+dependency conflict, evidence-based build-vs-buy evaluation, resource-
+constrained engineering (hardware limits shaping model and tooling
+choices), regression-test design, and knowing when a documented, tracked
+limitation is a better outcome than an incomplete fix.
