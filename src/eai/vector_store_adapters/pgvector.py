@@ -178,3 +178,16 @@ class PgvectorAdapter(VectorDBAdapter):
             n_deleted = cur.rowcount
         self.conn.commit()
         return n_deleted
+
+    def get_all_chunks(self, doc_type: str | None = None) -> list[Chunk]:
+        """Not implemented for pgvector in v1 (hybrid search comparison
+        scoped to Chroma only — see doc_type guard on query() for the
+        same precedent). If implemented later: SELECT chunk_id, text,
+        source, chunk_index FROM {table}, filtered by a doc_type
+        column if one gets added — no doc_type column exists in the
+        current schema (see _get_or_create_table()'s CREATE TABLE)."""
+        if doc_type is not None:
+            raise NotImplementedError(
+                "doc_type filtering is Chroma-only for v1 (see query()'s guard)"
+            )
+        raise NotImplementedError("get_all_chunks() not implemented for PgvectorAdapter")

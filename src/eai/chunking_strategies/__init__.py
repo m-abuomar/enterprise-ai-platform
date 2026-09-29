@@ -10,6 +10,6 @@ Adding a new strategy:
 No existing strategy file or src/chunking.py needs to change.
 """
 
-from . import recursive, token  # noqa: F401 — imported for registration side effect
+from . import recursive, semantic, token  # noqa: F401 — imported for registration side effect
 
-__all__ = ["recursive", "token"]
+__all__ = ["recursive", "semantic", "token"]

@@ -184,3 +184,17 @@ class QdrantAdapter(VectorDBAdapter):
         point_ids = [_stable_point_id(chunk_id) for chunk_id in ids]
         self.client.delete(collection_name=self.collection_name, points_selector=point_ids)
         return len(ids)
+
+    def get_all_chunks(self, doc_type: str | None = None) -> list[Chunk]:
+        """Not implemented for Qdrant in v1 (hybrid search comparison
+        scoped to Chroma only — see doc_type guard on query() for the
+        same precedent). Uses the scroll pattern from
+        get_ids_for_source()/get_all_known_sources() if implemented
+        later: walk with with_payload=["chunk_id", "text", "source",
+        "chunk_index"] and reconstruct Chunk objects, filtering on the
+        payload's doc_type field if present."""
+        if doc_type is not None:
+            raise NotImplementedError(
+                "doc_type filtering is Chroma-only for v1 (see query()'s guard)"
+            )
+        raise NotImplementedError("get_all_chunks() not implemented for QdrantAdapter")
