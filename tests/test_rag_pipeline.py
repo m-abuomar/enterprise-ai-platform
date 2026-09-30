@@ -442,19 +442,21 @@ def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_co
     explicit_adapter.connect.assert_called_once()
 
 
-# tests/test_rag_pipeline.py — add alongside existing tests
 def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
     import eai.rag_pipeline as pipeline_module
 
     fake_config = MagicMock()
     fake_config.retrieval.top_k = 5
     fake_config.retrieval.doc_type = "primary"
+    fake_config.retrieval.mode = "vector"
+    fake_config.reranker.enabled = False
     monkeypatch.setattr(pipeline_module.AppConfig, "load", MagicMock(return_value=fake_config))
 
     fake_adapter = MagicMock()
     fake_adapter.query.return_value = {
         "documents": [["some chunk text"]],
         "metadatas": [[{"source": "oci-compute.md", "doc_type": "primary"}]],
+        "ids": [["oci-compute.md::1"]],
     }
     fake_llm_provider = MagicMock()
     fake_llm_provider.generate.return_value = "the answer"
@@ -475,10 +477,13 @@ def test_answer_question_explicit_args_override_config(monkeypatch):
     fake_adapter.query.return_value = {
         "documents": [["chunk"]],
         "metadatas": [[{"source": "x.md", "doc_type": "meta"}]],
+        "ids": [["x.md::1"]],
     }
     fake_llm_provider = MagicMock()
     fake_llm_provider.generate.return_value = "answer"
 
-    pipeline_module.answer_question(fake_adapter, fake_llm_provider, "q?", k=3, doc_type="meta")
+    pipeline_module.answer_question(
+        fake_adapter, fake_llm_provider, "q?", k=3, doc_type="meta", mode="vector"
+    )
 
     fake_adapter.query.assert_called_once_with("q?", k=3, doc_type="meta")

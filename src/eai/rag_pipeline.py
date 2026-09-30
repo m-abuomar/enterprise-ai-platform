@@ -32,17 +32,32 @@ re-ingest). Chunking strategy is resolved via
 get_chunking_strategy_from_config(config), mirroring the embedder's
 existing config-first resolution.
 
-As of 1.5.3: answer_question() supports an opt-in hybrid retrieval
-path (BM25 + vector, fused via RRF) alongside the existing pure-vector
-path, which is unchanged. Hybrid requires both use_hybrid=True at the
-call site AND config.hybrid_search.enabled — see HybridSearchConfig
-in settings.py and config.yml. Hybrid search is Chroma-only for v1
-(see VectorDBAdapter.get_all_chunks()'s docstring); Qdrant/pgvector
-raise NotImplementedError if hybrid is requested against them. 1.5.2's
-lab found hybrid search does NOT resolve the primacy-bias limitation
-noted in config.yml's retrieval.top_k comment — see
+As of 1.5.3/1.5.4: answer_question() supports four retrieval modes
+(vector | keyword | hybrid | all) via config.retrieval.mode, plus
+optional cross-encoder reranking via config.reranker.enabled — either
+can be overridden per-call. mode="all" bypasses vector/BM25 scoring
+entirely and REQUIRES reranking (raises ValueError otherwise). Modes
+other than vector are Chroma-only for v1 (see
+VectorDBAdapter.get_all_chunks()'s docstring); Qdrant/pgvector raise
+NotImplementedError if requested. 1.5.2's lab notebook found hybrid
+search alone inconclusive against Story 1.4's primacy-bias limitation
+(rank comparison only); 1.5.3/1.5.4 corrected this — tested through
+the real pipeline, both hybrid search and reranking (independently)
+fix the actual generation-time failure. See
 notes/advanced-chunking-hybrid-search-overview.md.
+
+Preserves 1.5.3's lazy-config contract
+(test_answer_question_explicit_args_override_config): passing k,
+doc_type, AND mode explicitly skips AppConfig.load() entirely.
+mode=None (the default) is config-driven, resolved from
+config.retrieval.mode — same pattern as k/doc_type. use_reranker=None
+resolves from config.reranker.enabled UNLESS k, doc_type, and mode
+were all passed explicitly, in which case it defaults to False
+without consulting config, to keep that fully-explicit case free
+of any config load.
 """
+
+from pathlib import Path
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
@@ -52,7 +67,8 @@ from eai.hybrid_retrieval import reciprocal_rank_fusion
 from eai.keyword_search import KeywordSearchIndex
 from eai.llm_providers import LLMProvider
 from eai.prompts import build_grounded_prompt
-from eai.settings import AppConfig
+from eai.reranking import rerank
+from eai.settings import AppConfig, RerankerConfig, RetrievalMode
 from eai.vector_db_adapters import VectorDBAdapter, get_adapter, reconcile_source_chunks
 
 
@@ -165,49 +181,55 @@ def run_pipeline(
     return results
 
 
-def _hybrid_retrieve(
+def _resolve_candidates(
     adapter: VectorDBAdapter,
     question: str,
-    k: int,
+    mode: RetrievalMode,
     doc_type: str | None,
-    config: AppConfig,
-) -> tuple[list[str], list[dict]]:
-    """Returns (documents, metadatas) for the top-k fused results, in
-    the same shape adapter.query() returns them (list of text, list
-    of metadata dicts each carrying a "source" key) — so callers don't
-    need to branch on which retrieval path was used.
-
-    Rebuilds the BM25 index from scratch on every call — fine at this
-    corpus size (1.5.2 lab: <100 chunks); revisit (cache the index,
-    invalidate on ingestion) if this gets slow at a larger corpus.
+    k: int,
+    use_reranker: bool,
+    candidate_depth: int,
+    rrf_k: int,
+) -> list[Chunk]:
+    """Returns candidate Chunk objects, best-first, per the requested
+    mode. Only over-fetches beyond k when something downstream needs a
+    wider pool than the final k — fusion (keyword/hybrid) always does;
+    vector alone only does when reranking will narrow it back down.
+    mode="all" ignores k/depth entirely and returns every chunk,
+    relying on the caller's reranker to select from that.
     """
-    depth = config.hybrid_search.candidate_depth
+    fetch_k = candidate_depth if (use_reranker or mode != RetrievalMode.VECTOR) else k
 
-    # Hybrid search requires get_all_chunks(), which is Chroma-only for
-    # v1 (see VectorDBAdapter.get_all_chunks() docstring) — Qdrant/
-    # pgvector raise NotImplementedError here rather than silently no-op.
+    if mode == RetrievalMode.VECTOR:
+        result = adapter.query(question, k=fetch_k, doc_type=doc_type)
+        return [
+            Chunk(
+                id=cid,
+                text=doc,
+                source_id=meta.get("source", ""),
+                chunk_index=meta.get("chunk_index", 0),
+                metadata={k2: v for k2, v in meta.items() if k2 not in ("source", "chunk_index")},
+            )
+            for cid, doc, meta in zip(
+                result["ids"][0], result["documents"][0], result["metadatas"][0]
+            )
+        ]
+
     chunk_universe = adapter.get_all_chunks(doc_type=doc_type)
     id_to_chunk = {c.id: c for c in chunk_universe}
 
-    keyword_index = KeywordSearchIndex(chunk_universe)
-    bm25_ids = keyword_index.rank(question, n=depth)
+    if mode == RetrievalMode.KEYWORD:
+        ids = KeywordSearchIndex(chunk_universe).rank(question, n=fetch_k)
+    elif mode == RetrievalMode.HYBRID:
+        vector_result = adapter.query(question, k=fetch_k, doc_type=doc_type)
+        bm25_ids = KeywordSearchIndex(chunk_universe).rank(question, n=fetch_k)
+        ids = reciprocal_rank_fusion([vector_result["ids"][0], bm25_ids], k=rrf_k, n=fetch_k)
+    elif mode == RetrievalMode.ALL:
+        ids = [c.id for c in chunk_universe]
+    else:
+        raise ValueError(f"Unknown retrieval mode: {mode}")
 
-    vector_result = adapter.query(question, k=depth, doc_type=doc_type)
-    vector_ids = vector_result["ids"][0]
-
-    fused_ids = reciprocal_rank_fusion([vector_ids, bm25_ids], k=config.hybrid_search.rrf_k, n=k)
-
-    documents = [id_to_chunk[cid].text for cid in fused_ids if cid in id_to_chunk]
-    metadatas = [
-        {
-            "source": id_to_chunk[cid].source_id,
-            "chunk_index": id_to_chunk[cid].chunk_index,
-            **id_to_chunk[cid].metadata,
-        }
-        for cid in fused_ids
-        if cid in id_to_chunk
-    ]
-    return documents, metadatas
+    return [id_to_chunk[cid] for cid in ids if cid in id_to_chunk]
 
 
 def answer_question(
@@ -216,42 +238,74 @@ def answer_question(
     question: str,
     k: int | None = None,
     doc_type: str | None = None,
+    mode: RetrievalMode | str | None = None,
+    use_reranker: bool | None = None,
     config: AppConfig | None = None,
-    use_hybrid: bool = False,
 ) -> dict:
-    """As of 1.5.3: use_hybrid=True switches to BM25+vector fusion
-    (RRF) instead of pure-vector retrieval — but only if
-    config.hybrid_search.enabled is ALSO true (a double gate: a
-    per-call opt-in plus a global kill-switch). The existing
-    pure-vector path below is unchanged when either is false, which
-    is the default.
+    """As of 1.5.4: mode selects candidate generation (vector | keyword
+    | hybrid | all); use_reranker optionally reranks any mode's
+    candidates. mode="all" bypasses scoring entirely and REQUIRES
+    reranking (raises ValueError otherwise).
 
-    config is only loaded lazily when actually needed — either
-    because k/doc_type weren't both supplied, or because use_hybrid
-    requires reading config.hybrid_search.enabled. A caller passing
-    k, doc_type, and leaving use_hybrid at its default never triggers
-    AppConfig.load() at all (tested contract, test_rag_pipeline.py::
-    test_answer_question_explicit_args_override_config).
+    Preserves 1.5.3's lazy-config contract
+    (test_answer_question_explicit_args_override_config): passing k,
+    doc_type, AND mode explicitly skips AppConfig.load() entirely.
+    mode=None (the default) is config-driven, resolved from
+    config.retrieval.mode — same pattern as k/doc_type. use_reranker=None
+    resolves from config.reranker.enabled UNLESS k, doc_type, and mode
+    were all passed explicitly, in which case it defaults to False
+    without consulting config, to keep that fully-explicit case free
+    of any config load.
     """
-    if k is None or doc_type is None:
-        if config is None:
-            config = AppConfig.load()
-        k = k if k is not None else config.retrieval.top_k
-        doc_type = doc_type if doc_type is not None else config.retrieval.doc_type
+    needs_config = k is None or doc_type is None or mode is None
+    if needs_config and config is None:
+        config = AppConfig.load()
 
-    hybrid_enabled = False
-    if use_hybrid:
-        if config is None:
-            config = AppConfig.load()
-        hybrid_enabled = config.hybrid_search.enabled
+    k = k if k is not None else config.retrieval.top_k
+    doc_type = doc_type if doc_type is not None else config.retrieval.doc_type
+    mode = (
+        RetrievalMode(mode)
+        if mode is not None
+        else (config.retrieval.mode if config is not None else RetrievalMode.VECTOR)
+    )
 
-    if hybrid_enabled:
-        documents, metadatas = _hybrid_retrieve(adapter, question, k, doc_type, config)
+    if use_reranker is None:
+        use_reranker = config.reranker.enabled if config is not None else False
+
+    if mode == RetrievalMode.ALL and not use_reranker:
+        raise ValueError(
+            "retrieval mode 'all' bypasses vector/keyword scoring entirely and "
+            "relies on the reranker to select relevant chunks — pass "
+            "use_reranker=True (or enable hybrid_search.reranker.enabled), "
+            "or choose a scored mode (vector/keyword/hybrid) instead."
+        )
+
+    candidate_depth = config.hybrid_search.candidate_depth if config is not None else k
+    rrf_k = config.hybrid_search.rrf_k if config is not None else 60
+
+    candidates = _resolve_candidates(
+        adapter, question, mode, doc_type, k, use_reranker, candidate_depth, rrf_k
+    )
+
+    if use_reranker:
+        reranker_cfg = config.reranker if config is not None else RerankerConfig()
+        candidates = rerank(question, candidates, reranker_cfg.model_name, top_n=k)
     else:
-        result = adapter.query(question, k=k, doc_type=doc_type)
-        documents = result["documents"][0]
-        metadatas = result["metadatas"][0]
+        candidates = candidates[:k]
+
+    documents = [c.text for c in candidates]
+    metadatas = [
+        {"source": c.source_id, "chunk_index": c.chunk_index, **c.metadata} for c in candidates
+    ]
 
     prompt = build_grounded_prompt(question, documents, metadatas)
     answer = llm_provider.generate(prompt)
     return {"answer": answer, "sources": [m["source"] for m in metadatas]}
+
+
+if __name__ == "__main__":
+    notes_dir = str(Path(__file__).parent.parent.parent / "notes")
+    run_pipeline(
+        source_dir=notes_dir,
+        test_query="How does Docker Compose handle container restarts?",
+    )

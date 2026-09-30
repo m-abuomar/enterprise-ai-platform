@@ -25,6 +25,7 @@ onto the .env-vs-config.yml mental model and are easier to review.
 
 from __future__ import annotations
 
+from enum import Enum
 from pathlib import Path
 
 import yaml
@@ -82,15 +83,28 @@ class LLMConfig(BaseModel):
     temperature: float = 0.0
 
 
+class RetrievalMode(str, Enum):
+    VECTOR = "vector"
+    KEYWORD = "keyword"
+    HYBRID = "hybrid"
+    ALL = "all"  # bypasses vector/BM25 scoring entirely — reranker-only,
+    # rejected by answer_question() unless reranker.enabled
+
+
 class RetrievalConfig(BaseModel):
     top_k: int = 5
     doc_type: str | None = "primary"
+    mode: RetrievalMode = RetrievalMode.VECTOR  # vector | keyword | hybrid | all
 
 
-class HybridSearchConfig(BaseModel):  # or dataclass, matching your existing convention
+class RerankerConfig(BaseModel):
     enabled: bool = False
+    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+
+class HybridSearchConfig(BaseModel):
     rrf_k: int = 60
-    candidate_depth: int = 50  # how deep each of vector/BM25 search before fusing
+    candidate_depth: int = 50
 
 
 class AppConfig(BaseModel):
@@ -104,6 +118,7 @@ class AppConfig(BaseModel):
     llm: LLMConfig = Field(default_factory=LLMConfig)
     retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
     hybrid_search: HybridSearchConfig = Field(default_factory=HybridSearchConfig)
+    reranker: RerankerConfig = Field(default_factory=RerankerConfig)
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
