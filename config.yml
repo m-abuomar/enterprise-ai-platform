@@ -19,10 +19,14 @@ llm:
   temperature: 0.0
 
 retrieval:
-  top_k: 5  # raised from 3 in 1.4.4 — see notes/rag-v1-retrieval-generation-overview.md
-  doc_type: primary  # primary | meta | null (unfiltered) — excludes meta docs by default
+  top_k: 5
+  doc_type: primary
+  mode: vector  # vector | keyword | hybrid | all
 
 hybrid_search:
-  enabled: false  # opt-in; pure-vector path above is unchanged when false
-  rrf_k: 60  # RRF fusion constant — see notes/advanced-chunking-hybrid-search-overview.md
-  candidate_depth: 50  # depth searched before fusion, independent of retrieval.top_k
+  rrf_k: 60
+  candidate_depth: 50
+  
+reranker:
+  enabled: false
+  model_name: cross-encoder/ms-marco-MiniLM-L-6-v2
