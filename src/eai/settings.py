@@ -87,6 +87,12 @@ class RetrievalConfig(BaseModel):
     doc_type: str | None = "primary"
 
 
+class HybridSearchConfig(BaseModel):  # or dataclass, matching your existing convention
+    enabled: bool = False
+    rrf_k: int = 60
+    candidate_depth: int = 50  # how deep each of vector/BM25 search before fusing
+
+
 class AppConfig(BaseModel):
     """Tunable, version-controlled defaults — loaded from config.yml.
     Not secrets, not environment-specific; product behavior meant to
@@ -97,6 +103,7 @@ class AppConfig(BaseModel):
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
+    hybrid_search: HybridSearchConfig = Field(default_factory=HybridSearchConfig)
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:

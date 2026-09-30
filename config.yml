@@ -19,14 +19,10 @@ llm:
   temperature: 0.0
 
 retrieval:
-  top_k: 5  # raised from 3 in 1.4.4 — doc_type filtering alone wasn't enough;
-            # oci-compute.md's own "considered vs. decided" chunk split still
-            # needs k=5. NOTE: fixes RETRIEVAL only — generation isn't guaranteed
-            # to answer correctly even with the right chunk present (embedding-
-            # distance ordering + model primacy bias; needs reranking to fully
-            # fix, deferred to a future Story). See notes/rag-v1-retrieval-
-            # generation-overview.md, 1.4.4 Known Limitations.
-  doc_type: primary  # primary | meta | null (unfiltered) — excludes
-                      # process/meta docs (notes/*-overview.md) from
-                      # generation queries by default; still fully
-                      # searchable via doc_type="meta" explicitly.
+  top_k: 5  # raised from 3 in 1.4.4 — see notes/rag-v1-retrieval-generation-overview.md
+  doc_type: primary  # primary | meta | null (unfiltered) — excludes meta docs by default
+
+hybrid_search:
+  enabled: false  # opt-in; pure-vector path above is unchanged when false
+  rrf_k: 60  # RRF fusion constant — see notes/advanced-chunking-hybrid-search-overview.md
+  candidate_depth: 50  # depth searched before fusion, independent of retrieval.top_k

@@ -52,7 +52,12 @@ score(doc) = sum over each ranked list of 1 / (k + rank(doc))
 
 - BM25 should favour the exact keyword match (`E2.1.Micro`), which embeddings blur; hybrid is a plausible mitigation.
 - Chunking may also matter if the shape names sit in the same chunk and dilute each other.
-- Status: **hypothesis, not yet tested.** Test in 1.5.2 (lab) using the `oci-compute-shape` query.
+- Status: **confirmed in 1.5.3.** Tested via the real answer_question() pipeline
+  (not just retrieval rank) at production top_k=5: pure vector consistently
+  answers incorrectly (A1.Flex), hybrid consistently answers correctly
+  (E2.1.Micro), across both real Story 1.4 test queries, temperature=0.0,
+  repeated 3x. 1.5.2's lab notebook's rank-only comparison underestimated this —
+  see notebook section 9 and 1.5.3's Jira comment.
 
 ## 5. Shortlist for 1.5.2 (Lab)
 
