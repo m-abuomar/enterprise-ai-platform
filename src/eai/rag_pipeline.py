@@ -44,8 +44,6 @@ noted in config.yml's retrieval.top_k comment — see
 notes/advanced-chunking-hybrid-search-overview.md.
 """
 
-from pathlib import Path
-
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
@@ -227,14 +225,27 @@ def answer_question(
     per-call opt-in plus a global kill-switch). The existing
     pure-vector path below is unchanged when either is false, which
     is the default.
+
+    config is only loaded lazily when actually needed — either
+    because k/doc_type weren't both supplied, or because use_hybrid
+    requires reading config.hybrid_search.enabled. A caller passing
+    k, doc_type, and leaving use_hybrid at its default never triggers
+    AppConfig.load() at all (tested contract, test_rag_pipeline.py::
+    test_answer_question_explicit_args_override_config).
     """
-    if k is None or doc_type is None or config is None:
+    if k is None or doc_type is None:
         if config is None:
             config = AppConfig.load()
         k = k if k is not None else config.retrieval.top_k
         doc_type = doc_type if doc_type is not None else config.retrieval.doc_type
 
-    if use_hybrid and config.hybrid_search.enabled:
+    hybrid_enabled = False
+    if use_hybrid:
+        if config is None:
+            config = AppConfig.load()
+        hybrid_enabled = config.hybrid_search.enabled
+
+    if hybrid_enabled:
         documents, metadatas = _hybrid_retrieve(adapter, question, k, doc_type, config)
     else:
         result = adapter.query(question, k=k, doc_type=doc_type)
@@ -244,11 +255,3 @@ def answer_question(
     prompt = build_grounded_prompt(question, documents, metadatas)
     answer = llm_provider.generate(prompt)
     return {"answer": answer, "sources": [m["source"] for m in metadatas]}
-
-
-if __name__ == "__main__":
-    notes_dir = str(Path(__file__).parent.parent.parent / "notes")
-    run_pipeline(
-        source_dir=notes_dir,
-        test_query="How does Docker Compose handle container restarts?",
-    )
