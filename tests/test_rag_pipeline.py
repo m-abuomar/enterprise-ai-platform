@@ -33,6 +33,8 @@ MagicMock's default return value isn't set-subtractable.
 
 from unittest.mock import MagicMock
 
+import pytest
+
 import eai.rag_pipeline as pipeline_module
 from eai.chunking import Chunk
 from eai.document_loaders import LoadedDocument
@@ -487,3 +489,51 @@ def test_answer_question_explicit_args_override_config(monkeypatch):
     )
 
     fake_adapter.query.assert_called_once_with("q?", k=3, doc_type="meta")
+
+
+def test_resolve_candidates_vector_mode_calls_adapter_query():
+    fake_adapter = MagicMock()
+    fake_adapter.query.return_value = {
+        "ids": [["a"]],
+        "documents": [["text a"]],
+        "metadatas": [[{"source": "x.md"}]],
+    }
+    candidates = pipeline_module._resolve_candidates(
+        fake_adapter, "q", pipeline_module.RetrievalMode.VECTOR, "primary", 5, False, 50, 60
+    )
+    assert len(candidates) == 1
+    assert candidates[0].text == "text a"
+    fake_adapter.query.assert_called_once_with("q", k=5, doc_type="primary")
+
+
+def test_resolve_candidates_keyword_mode_uses_get_all_chunks():
+    fake_adapter = MagicMock()
+    chunk_a = Chunk(id="a", text="relevant text", source_id="x.md", chunk_index=0, metadata={})
+    fake_adapter.get_all_chunks.return_value = [chunk_a]
+    candidates = pipeline_module._resolve_candidates(
+        fake_adapter, "relevant", pipeline_module.RetrievalMode.KEYWORD, "primary", 5, False, 50, 60
+    )
+    assert candidates == [chunk_a]
+    fake_adapter.get_all_chunks.assert_called_once_with(doc_type="primary")
+
+
+def test_resolve_candidates_all_mode_returns_every_chunk_unscored():
+    fake_adapter = MagicMock()
+    chunks = [
+        Chunk(id=str(i), text=f"t{i}", source_id="x.md", chunk_index=0, metadata={})
+        for i in range(3)
+    ]
+    fake_adapter.get_all_chunks.return_value = chunks
+    candidates = pipeline_module._resolve_candidates(
+        fake_adapter, "q", pipeline_module.RetrievalMode.ALL, None, 5, True, 50, 60
+    )
+    assert len(candidates) == 3
+
+
+def test_answer_question_mode_all_without_reranker_raises():
+    fake_adapter = MagicMock()
+    fake_adapter.get_all_chunks.return_value = []
+    with pytest.raises(ValueError, match="relies on the reranker"):
+        pipeline_module.answer_question(
+            fake_adapter, MagicMock(), "q", k=3, doc_type=None, mode="all", use_reranker=False
+        )
