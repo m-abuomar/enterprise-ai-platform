@@ -7,6 +7,9 @@ select = ["E", "F", "I", "UP"]  # pycodestyle errors, pyflakes, isort, pyupgrade
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+]
 filterwarnings = [
     # langchain-community was sunset/archived in 2026; PyPDFLoader,
     # Docx2txtLoader, UnstructuredMarkdownLoader, and TextLoader all
