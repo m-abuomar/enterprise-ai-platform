@@ -18,6 +18,18 @@ flip this query to the correct top-1 result under Chroma too —
 confirmed consistently across 4+ repeated live runs, not a flake. This
 is now a normal passing assertion for all three DBs.
 
+As of 1.5.5: reopened again — resolved. The IndexError investigated
+during Story 1.5 testing turned out to be unrelated to ranking: this
+test file was missing an `eai.loaders` import, so `load_documents()`
+silently returned 0 documents when run standalone (same bug class as
+1.4.5's test_document_loader.py gap — it only ever worked via
+full-suite import-order side effects). Fixed by adding the missing
+import. Once fixed, the oci-compute-shape query passed consistently
+across 4 repeated runs with --runxfail, so the xfail is removed. Given
+this metric's history (resolved 1.3.4, reopened 1.3.5), don't be
+surprised if corpus growth reopens it again later — the underlying
+self-reference risk is structural, not actually eliminated.
+
 NOTE: unlike test_retrieval_quality.py (which deliberately uses a
 dedicated test collection), this test resets and reuses each DB's
 PRODUCTION collection/table — that was the original 1.1.5 design
@@ -30,6 +42,7 @@ import pytest
 
 import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
+import eai.loaders  # noqa: F401 — registers document loader plugins via @register_loader
 import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
@@ -46,21 +59,6 @@ KNOWN_ANSWER_QUERIES = [
         "What compute shape is the OCI instance running on?",
         "oci-compute.md",
         id="oci-compute-shape",
-        marks=pytest.mark.xfail(
-            reason=(
-                "Reopened (1.3.5): briefly resolved after the 1.3.4 "
-                "MarkdownLoader migration (confirmed passing across 4+ runs), "
-                "but reverted once notes/rag-v1-ingestion-overview.md itself "
-                "grew extensive content discussing 'compute shape' and "
-                "E2.1.Micro (documenting this very limitation) — that file, "
-                "being part of the same notes/ corpus this test indexes, now "
-                "out-ranks oci-compute.md for this query under Chroma's L2 "
-                "metric. A corpus-self-reference problem, not a loader or "
-                "ranking regression — documenting a RAG limitation inside the "
-                "indexed corpus itself can pollute retrieval for the very "
-                "query being documented. See notes/vector-databases-overview.md."
-            ),
-        ),
     ),
 ]
 

@@ -593,3 +593,74 @@ def test_chroma_adapter_query_doc_type_translates_to_where_clause():
     adapter.query("test query", k=3, doc_type="meta")
     _, kwargs = adapter.collection.query.call_args
     assert kwargs["where"] == {"doc_type": "meta"}
+
+
+# --- get_all_chunks() guard tests (1.5.2/1.5.5 — hybrid search is Chroma-only) ---
+
+
+def test_qdrant_adapter_get_all_chunks_raises_not_implemented():
+    adapter = qdrant_module.QdrantAdapter(FakeEmbedder())
+    adapter.client = MagicMock()
+    adapter.collection_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="not implemented"):
+        adapter.get_all_chunks()
+
+
+def test_qdrant_adapter_get_all_chunks_with_doc_type_raises_chroma_only_message():
+    adapter = qdrant_module.QdrantAdapter(FakeEmbedder())
+    adapter.client = MagicMock()
+    adapter.collection_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="Chroma-only"):
+        adapter.get_all_chunks(doc_type="primary")
+
+
+def test_pgvector_adapter_get_all_chunks_raises_not_implemented():
+    adapter = pgvector_module.PgvectorAdapter(FakeEmbedder())
+    adapter.conn = MagicMock()
+    adapter.table_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="not implemented"):
+        adapter.get_all_chunks()
+
+
+def test_pgvector_adapter_get_all_chunks_with_doc_type_raises_chroma_only_message():
+    adapter = pgvector_module.PgvectorAdapter(FakeEmbedder())
+    adapter.conn = MagicMock()
+    adapter.table_name = "capstone_docs"
+
+    with pytest.raises(NotImplementedError, match="Chroma-only"):
+        adapter.get_all_chunks(doc_type="primary")
+
+
+def test_chroma_adapter_get_all_chunks_reconstructs_chunk_objects():
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.get.return_value = {
+        "ids": ["src.md::aaa1"],
+        "documents": ["hello"],
+        "metadatas": [{"source": "src.md", "chunk_index": 0, "doc_type": "primary"}],
+    }
+
+    chunks = adapter.get_all_chunks(doc_type="primary")
+
+    adapter.collection.get.assert_called_once_with(
+        include=["documents", "metadatas"], where={"doc_type": "primary"}
+    )
+    assert len(chunks) == 1
+    assert chunks[0].id == "src.md::aaa1"
+    assert chunks[0].text == "hello"
+    assert chunks[0].source_id == "src.md"
+    assert chunks[0].chunk_index == 0
+    assert chunks[0].metadata == {"doc_type": "primary"}  # source/chunk_index popped out
+
+
+def test_chroma_adapter_get_all_chunks_no_doc_type_filter_passes_none_where():
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.get.return_value = {"ids": [], "documents": [], "metadatas": []}
+
+    adapter.get_all_chunks()
+
+    adapter.collection.get.assert_called_once_with(include=["documents", "metadatas"], where=None)

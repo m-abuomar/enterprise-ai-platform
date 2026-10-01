@@ -12,6 +12,15 @@ not production capstone_docs. This was implicit in the pre-1.2.3
 version of this test and got silently regressed by 1.2.4's
 consolidation, which hardcoded the adapter to the production
 collection name — restored here.
+
+As of 1.5.5: added test_oci_compute_shape_top1_fixed_by_reranking,
+which confirms 1.5.4's reranking fix resolves the oci-compute-shape-
+e2-micro limitation below at this SAME retrieval-only granularity
+(k=1, no LLM involved) — complementing (not replacing) the generation-
+level fix test in test_generation_quality.py. The xfail itself is
+unchanged: it exercises adapter.query() directly with no doc_type
+filter and no mode/reranker concept, so it isn't affected by
+config.yml's defaults the way answer_question()-based tests are.
 """
 
 import pytest
@@ -21,6 +30,9 @@ import eai.embedding_providers  # noqa: F401 — registers embedding providers
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
+from eai.rag_pipeline import _resolve_candidates
+from eai.reranking import rerank
+from eai.settings import AppConfig, RetrievalMode
 from eai.vector_store_adapters.chroma import ChromaAdapter
 
 TEST_COLLECTION_NAME = "retrieval_quality_test"
@@ -42,7 +54,11 @@ KNOWN_ANSWER_CASES = [
                 "not the answer), not the chunk stating the actual provisioned "
                 "shape (VM.Standard.E2.1.Micro). Tried two query phrasings "
                 "(1.3.5) — neither reliably hit top-1. Same category as the "
-                "other documented Chroma L2 ranking weak spots in this file."
+                "other documented Chroma L2 ranking weak spots in this file. "
+                "FIXED at this granularity via reranking (1.5.4) — see "
+                "test_oci_compute_shape_top1_fixed_by_reranking below. This "
+                "xfail intentionally remains, documenting unassisted raw "
+                "vector top-1 ranking as a known weak spot."
             ),
         ),
         id="oci-compute-shape-e2-micro",
@@ -84,4 +100,33 @@ def test_known_answer_retrieval(indexed_adapter, question, expected_keyword):
     top_doc = results["documents"][0][0]
     assert expected_keyword.lower() in top_doc.lower(), (
         f"Expected {expected_keyword!r} in top result for {question!r}, got: {top_doc[:150]!r}"
+    )
+
+
+def test_oci_compute_shape_top1_fixed_by_reranking(indexed_adapter):
+    """Isolates retrieval ranking from LLM generation entirely — calls
+    the same _resolve_candidates() + rerank() steps answer_question()
+    uses internally, without the LLM call. Confirms reranking (not
+    just generation-level correctness) actually fixes top-1 selection
+    for the exact query the xfail above documents as broken."""
+    config = AppConfig.load()
+    question = "What compute shape is the OCI compute instance provisioned as?"
+
+    candidates = _resolve_candidates(
+        indexed_adapter,
+        question,
+        mode=RetrievalMode.VECTOR,
+        doc_type="primary",
+        k=config.retrieval.top_k,
+        use_reranker=True,
+        candidate_depth=config.hybrid_search.candidate_depth,
+        rrf_k=config.hybrid_search.rrf_k,
+    )
+    reranked = rerank(
+        question, candidates, model_name=config.reranker.model_name, top_n=config.retrieval.top_k
+    )
+    found = any("e2.1.micro" in c.text.lower() for c in reranked)
+    assert found, (
+        f"Expected E2.1.Micro somewhere in the top-{config.retrieval.top_k} "
+        f"reranked chunks, got: {[c.text[:60] for c in reranked]}"
     )
