@@ -32,7 +32,7 @@ import yaml
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_CONFIG_PATH = Path(__file__).parent.parent / "config.yml"
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yml"
 
 
 class DeploymentSettings(BaseSettings):
