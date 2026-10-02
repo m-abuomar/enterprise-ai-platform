@@ -83,7 +83,8 @@ def indexed_adapter():
         pytest.skip("Chroma not reachable — skipping retrieval quality test")
 
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
-    docs, _ingestion_result = load_documents("notes")
+    docs, ingestion_result = load_documents("notes")
+    assert docs, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
     chunks: list[Chunk] = []
 
     for doc in docs:
