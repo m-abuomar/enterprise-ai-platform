@@ -16,7 +16,7 @@ on Oracle Cloud.
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
-| 4 | Enterprise RAG (hybrid search, reranking, RAGAS eval, containerization) | ⬜ Not started |
+| 4 | Enterprise RAG (hybrid search, reranking, RAGAS eval, containerization) | 🔄 In progress (hybrid search + reranking done) |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
@@ -140,7 +140,8 @@ different kind of value:
   overlap, embedding provider/model, which vector DB backs the RAG pipeline
   (`vector_db: chroma | qdrant | pgvector`), the LLM provider/model/
   temperature used for generation (`llm:`), and retrieval tuning
-  (`retrieval.top_k`, `retrieval.doc_type` — see "RAG Generation" below).
+  (`retrieval.top_k`, `retrieval.doc_type`, `retrieval.mode`) and the optional
+  cross-encoder reranker (`reranker.enabled`) — see "RAG Generation" below.
   These are product behavior decisions, not secrets — meant to be reviewed
   and changed deliberately via a pull request, not hidden in an untracked
   `.env` file.
@@ -175,7 +176,11 @@ independently swappable pieces, both selected via `config.yml`:
 
 - **Chunking strategies** (`eai/chunking.py` + `eai/chunking_strategies/`):
   `recursive` (structure-aware, the default) and `token` (splits by token
-  count via `tiktoken`, useful for LLM context-window budgeting). Chunk IDs
+  count via `tiktoken`, useful for LLM context-window budgeting). A third,
+  `semantic` (splits where embedding similarity drops), is implemented and
+  tested but not used and not enabled by default: it showed no measured
+  benefit on this corpus and depends on the unmaintained
+  `langchain-experimental`. Chunk IDs
   are content-hash-derived (`make_chunk_id`), not index-based — re-indexing
   unchanged content produces the same ID (safe, idempotent upsert), while
   editing a document produces new IDs for the changed chunks only.
@@ -301,26 +306,38 @@ Ollama as the only provider implemented for v1.
 
 **Usage:**
 ```bash
-make rag-query QUESTION="What compute shape did we provision for the OCI instance?" [K=5] [DOC_TYPE=primary]
+make rag-query QUESTION="What compute shape did we provision for the OCI instance?" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]
 ```
 
-`K` and `DOC_TYPE` are optional overrides; without them, both come from
-`config.yml`'s `retrieval:` section (`top_k: 5`, `doc_type: primary` by
-default). `doc_type: primary` excludes the platform's own process/meta
+`K`, `DOC_TYPE`, `MODE`, and `RERANK` are optional overrides; without them, they come from
+`config.yml`'s `retrieval:` and `reranker:` sections (`top_k: 5`, `doc_type: primary`,
+`mode: vector`, `reranker.enabled: true` by default). `doc_type: primary` excludes the platform's own process/meta
 notes from generation queries by default — pass `DOC_TYPE=meta` to search
 that content explicitly instead. The LLM itself (provider, model,
 temperature) comes from `config.yml`'s `llm:` section.
 
-**Known limitation:** retrieval is correct and stable, but generation is
-not fully reliable for at least one known-answer query — the model can
-answer incorrectly even when the right chunk is retrieved, due to
-embedding-distance ordering combined with LLM primacy bias (the model
-favors earlier context regardless of correctness). Diagnosed in detail,
-reproduced through both a notebook investigation and this live CLI, and
-tracked as a regression test (`tests/test_generation_quality.py`) rather
-than silently accepted. The real fix — reranking retrieved chunks by
-actual relevance rather than raw embedding distance — is scoped to a
-future Story.
+**Hybrid retrieval and reranking (Story 1.5):** retrieval is configured in
+`config.yml`, and can be overridden per query with `MODE=`/`RERANK=` (handy for
+comparing modes without editing the file):
+
+- `retrieval.mode` — `vector` (default), `keyword` (BM25), `hybrid`
+  (BM25 + vector, fused with Reciprocal Rank Fusion), or `all` (every chunk,
+  requires the reranker).
+- `reranker.enabled` — `true` (default) rescoring retrieved candidates with a
+  cross-encoder.
+
+The production default is `reranker.enabled: true` with `mode: vector`.
+This resolves the generation limitation found in Story 1.4, where the
+model could answer incorrectly even when the right chunk was retrieved
+(embedding-distance ordering combined with LLM primacy bias). Reranking
+alone fixes it in every mode, including plain vector search. Hybrid search
+also fixes it but is a wash on its own (it improves one real query's rank
+and worsens another's, a known RRF equal-weighting trade-off), so it is
+available but not the default. Keyword and hybrid modes read all chunks via
+`VectorDBAdapter.get_all_chunks()`, which is implemented for Chroma only;
+Qdrant and pgvector raise `NotImplementedError`. The original failure stays
+tracked as a pinned regression marker in `tests/test_generation_quality.py`.
+See [`notes/advanced-chunking-hybrid-search-overview.md`](notes/advanced-chunking-hybrid-search-overview.md).
 
 RAGAS was evaluated as an automated evaluation framework and found not
 viable with a small local judge model (structured-output parsing failures
@@ -460,7 +477,7 @@ enterprise-ai-platform/
 │       │                       # "Why eai, not src.eai" above
 │       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
 │       ├── chunking.py         # Chunk dataclass, ChunkingStrategy ABC, registry
-│       ├── chunking_strategies/    # recursive.py, token.py
+│       ├── chunking_strategies/    # recursive.py, token.py, semantic.py (dormant)
 │       ├── embeddings.py       # EmbeddingProvider ABC, registry
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
@@ -469,6 +486,9 @@ enterprise-ai-platform/
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
 │       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
 │       ├── generation_providers/    # ollama.py
+│       ├── keyword_search.py        # BM25 keyword retrieval
+│       ├── hybrid_retrieval.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
+│       ├── reranking.py             # cross-encoder reranker
 │       ├── prompts.py               # build_grounded_prompt()
 │       ├── registrations.py         # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
@@ -483,7 +503,7 @@ enterprise-ai-platform/
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
-│   │                             # (e.g. 04_retrieval_generation_eval.ipynb), committed to git
+│   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure)
 │   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
