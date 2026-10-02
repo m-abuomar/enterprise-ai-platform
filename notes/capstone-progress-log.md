@@ -2,7 +2,8 @@
 
 > Archived reference log for the enterprise-ai-platform capstone. Originally
 > generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
-> compacted + extended with Story 1.3 on this update. Stories 1–8 are
+> compacted + extended with Story 1.3 on this update. Extended with
+> Story 1.5 on 2026-10-02. Stories 1–8 are
 > summarized (not re-verified against current repo state); Stories 1.1
 > onward are kept closer to full detail since they're recent/active.
 
@@ -350,6 +351,72 @@ limitations in `notes/rag-v1-retrieval-generation-overview.md`. Final verified s
 xfailed in CI — the 3 skips are `test_generation_quality.py`'s live Ollama-dependent
 cases, which CI doesn't run).
 
+## Story 1.5 (Advanced chunking + hybrid search) — COMPLETE
+
+Phase 1/Sprint 6, following directly from Story 1.4. Originally scoped around
+hybrid search (BM25 + vector) as the fix for the Story 1.4 primacy-bias limitation;
+the actual fix turned out to be simpler (see summary).
+
+- **1.5.1 (Study)** — reading list on chunking strategies and hybrid search;
+  `notes/advanced-chunking-hybrid-search-overview.md` started.
+- **1.5.2 (Lab, `notebooks/05_advanced_chunking_hybrid_search.ipynb`)** — built
+  `SemanticChunkingStrategy`, BM25 (`rank_bm25`), and RRF fusion. Found and fixed a
+  real bug: BM25's tokenizer collapsed dotted compound strings
+  (`VM.Standard.E2.1.Micro`) into one token, so a bare `E2.1.Micro` query never
+  matched. Initial verdict, from rank comparison alone on real Story 1.4 queries:
+  inconclusive / no clear improvement. **Later corrected in 1.5.3.**
+- **1.5.3 (Build)** — wired hybrid search into `answer_question()`
+  (`eai/keyword_search.py`, `eai/hybrid_retrieval.py`,
+  `VectorDBAdapter.get_all_chunks()` — Chroma-only; Qdrant/pgvector raise
+  `NotImplementedError`). **Corrected 1.5.2's verdict** by testing through the real
+  pipeline at production `top_k`, `temperature=0`, repeated: hybrid search does fix
+  the Story 1.4 primacy-bias failure (pure vector answered "A1.Flex", wrong; hybrid
+  answered "E2.1.Micro", correct, consistently).
+- **1.5.4 (Build, continued)** — generalized into `RetrievalMode` (`vector` |
+  `keyword` | `hybrid` | `all`) plus an independent `config.reranker.enabled`
+  (cross-encoder, `eai/reranking.py`). **Bigger finding**: reranking alone fixes the
+  primacy-bias failure in every mode, including plain vector — the simplest fix, not
+  hybrid search as originally scoped. Two real bugs found and fixed (both caught by
+  CI): `mode`'s parameter default silently shadowed `config.retrieval.mode` (dead
+  config), and a stale test mock survived a config restructure and crashed with
+  `NotADirectoryError`.
+- **1.5.5 (Test)** — full unit coverage: chunking, keyword search, RRF, reranking,
+  `get_all_chunks()` across all three adapters, `_resolve_candidates()` across all
+  four modes. **Production default set**: `reranker.enabled: true`,
+  `mode: vector`. Both `oci-compute-shape` xfails resolved: the original was pinned
+  to its exact failing configuration so it stays a true regression marker, and
+  fix-confirmation tests were added. Found and fixed an unrelated bug in
+  `test_vector_db_comparison_quality.py` (missing `eai.loaders` import, same class as
+  a 1.4.5 finding) — this was the real cause of the earlier mysterious xpass, not the
+  1.1.5 Chroma-vs-Qdrant xfail as 1.5.3/1.5.4's Jira comments had wrongly guessed.
+  Final: 163 passed, 2 xfailed, 0 xpassed.
+- **1.5.6 (Review)** — notes file closed out (outcome + known-limitation sections),
+  `SemanticChunkingStrategy` kept with its `DeprecationWarning` suppressed only at its
+  single import site, portfolio-highlights and this log updated.
+  **Decision: keep `SemanticChunkingStrategy`, but dormant** (not used, not enabled by
+  default) despite 1.5.2 finding no measured benefit and `langchain-experimental` being
+  sunset/unmaintained — already implemented and tested, zero cost to retain, may suit a
+  future corpus.
+  Late 1.5.6 finding, via live `make rag-query` checks: `DEFAULT_CONFIG_PATH` in
+  `eai/settings.py` was off by one directory since the 1.2.7 reorg, so `config.yml` had
+  never been read — `AppConfig.load()` silently used built-in defaults. Hidden because every
+  other config.yml value equals its default; `reranker.enabled: true` was the first to differ.
+  Fixed, with regression tests.
+- **1.5.7 (Buffer/Rest)** — [fill in once decided: repurposed (candidate: final
+  full-suite sanity pass + loose-end check, per the 1.4.7 precedent) or left empty].
+
+**Story 1.5 summary**: the Story's actual fix is `reranker.enabled=true` +
+`mode=vector` — simpler than the hybrid-search pipeline it was named after. Hybrid
+search (BM25 + RRF) is implemented and available but is a wash on its own: it helps
+one real query's rank and hurts another's, a known RRF equal-weighting trade-off,
+regression-tested. The Story 1.4 primacy-bias limitation is **resolved**. Two process
+lessons: a rank-only lab comparison gave the wrong verdict and was overturned by an
+end-to-end test (the verdict correction is recorded openly, not edited away), and an
+earlier Jira attribution of the xpass was wrong and was corrected once the real cause
+was found. Full writeup in `notes/advanced-chunking-hybrid-search-overview.md`. Final
+verified state: 165 passed, 2 xfailed, 0 xpassed (163 after 1.5.5, +2 config-path regression
+tests in 1.5.6).
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
@@ -413,3 +480,22 @@ cases, which CI doesn't run).
   `metadata=doc.metadata` omission (Story 1.4) hit both `rag_pipeline.py` and a test
   fixture separately; worth grepping for the same call shape elsewhere once one
   instance is found, not assuming a single fix covers it.
+- **Evaluate a retrieval change through the real pipeline, not rank comparison
+  alone** — 1.5.2's rank-only comparison called hybrid search inconclusive; testing via
+  `answer_question()` at production `top_k`, `temperature=0`, repeated, showed it fixed
+  the failure. Test at the level where the failure was actually observed. Found in
+  Story 1.5.
+- **A parameter default can silently shadow config** — `mode`'s default hid
+  `config.retrieval.mode`, leaving the config setting dead. Related to the
+  defaults-evaluated-at-definition-time lesson from Story 1.4; check that every
+  config-driven parameter actually reaches the code path. Found in Story 1.5.4.
+- **After a config restructure, sweep the test mocks** — a stale mock survived one
+  and failed with `NotADirectoryError`, caught only by CI. Found in Story 1.5.4.
+- **Check the cause of an unexpected xpass before editing xfail markers or Jira
+  notes** — the 1.5 xpass was a missing import in an unrelated test file, not the
+  xfail it was first blamed on. Found in Story 1.5.5.
+- **A silent fallback can hide a broken path for months** — `AppConfig.load()`'s "missing file ->
+  defaults" behavior hid a wrong `DEFAULT_CONFIG_PATH` from the 1.2.7 reorg until a config value
+  differed from its default. After relocating a module, test that its file-path constants resolve
+  to real files, and verify config-driven behavior end to end, not just via explicit arguments.
+  Found in Story 1.5.6.

@@ -379,3 +379,89 @@ dependency conflict, evidence-based build-vs-buy evaluation, resource-
 constrained engineering (hardware limits shaping model and tooling
 choices), regression-test design, and knowing when a documented, tracked
 limitation is a better outcome than an incomplete fix.
+
+## Story 1.5 — Hybrid Retrieval, and a Fix Simpler Than the Feature It Was Named After
+
+Added advanced chunking, keyword search, rank fusion, and cross-encoder
+reranking to the RAG pipeline, then tested each through the real
+end-to-end path rather than trusting isolated metrics. The headline
+result was not the one the Story was scoped around: the generation
+failure left open in Story 1.4 was fixed by the simplest component,
+reranking, not by hybrid search.
+
+**What was built:**
+- **`SemanticChunkingStrategy`**, a second chunking strategy behind the
+  existing plugin interface, alongside BM25 keyword search
+  (`rank_bm25`) and Reciprocal Rank Fusion (RRF) in
+  `eai/keyword_search.py` and `eai/hybrid_retrieval.py`.
+- **`RetrievalMode`** (`vector` | `keyword` | `hybrid` | `all`) and an
+  independent `config.reranker.enabled` switch for a cross-encoder
+  reranker (`eai/reranking.py`), so each technique can be measured alone
+  and in combination. `VectorDBAdapter.get_all_chunks()` supports this
+  on Chroma; Qdrant and pgvector raise `NotImplementedError`, matching
+  the earlier comparison-only scoping.
+- **Production default chosen on evidence:** `reranker.enabled: true`
+  with `mode: vector`.
+- **Full unit coverage** for chunking, keyword search, RRF, reranking,
+  `get_all_chunks()` across all three adapters, and candidate resolution
+  across all four modes (final: 165 passed, 2 xfailed, 0 xpassed).
+
+**A wrong verdict, corrected by testing at the right level.** The lab
+compared ranks on real Story 1.4 queries and concluded hybrid search was
+inconclusive. Rebuilding the test through the real pipeline, at
+production `top_k`, `temperature=0`, and repeated runs, showed the
+opposite: pure vector search answered "A1.Flex" (wrong) while hybrid
+answered "E2.1.Micro" (correct), consistently. The earlier verdict was
+corrected openly, in the record, rather than left standing.
+
+**A bigger finding that reframed the Story.** Generalizing into
+independent switches showed that reranking alone fixes the primacy-bias
+failure in every mode, including plain vector search. Hybrid search is
+implemented and available but is a wash on its own: it improves one real
+query's rank and worsens another's, a known RRF equal-weighting
+trade-off, pinned with a regression test. The Story was named after the
+feature that turned out not to be the answer.
+
+**Real bugs found and fixed:**
+- **A tokenizer that silently broke exact-match search.** BM25's
+  tokenizer collapsed dotted compound strings such as
+  `VM.Standard.E2.1.Micro` into a single token, so a bare `E2.1.Micro`
+  query never matched. Exactly the kind of identifier keyword search
+  exists to catch.
+- **Dead configuration.** A parameter default for `mode` silently
+  shadowed `config.retrieval.mode`, so the config setting had no effect.
+  Caught by CI.
+- **A stale test mock** that survived a config restructure and crashed
+  with `NotADirectoryError`, also caught by CI.
+- **A configuration file that had silently never been read.** `DEFAULT_CONFIG_PATH` pointed one
+  directory too shallow after an earlier package reorg, so `AppConfig.load()` quietly fell back
+  to built-in defaults and ignored `config.yml`. It stayed invisible because every other value
+  matched its default; the reranker, the one value that differed, exposed it during final live
+  verification of the Story's own fix. Fixed, with regression tests that assert the path resolves
+  to a real file and the production default is actually loaded.
+- **A missing `eai.loaders` import** in the vector-DB comparison quality
+  test, the same bug class as an earlier Story 1.4 finding. It was the
+  real cause of a mysterious unexpected pass, which earlier notes had
+  wrongly attributed to a different known failure; the attribution was
+  corrected rather than left in the record.
+
+**Evidence-based handling of known failures.** Two xfail markers for the
+same known-answer query were resolved properly: the original was pinned
+to its exact failing configuration so it stays a true regression marker,
+and separate tests confirm the fix in the production configuration.
+
+**Keeping a feature that didn't earn its place, deliberately.**
+Semantic chunking showed no measured benefit and its upstream package is
+unmaintained. It was kept anyway, but left dormant (not used, not enabled by
+default): it is already implemented and tested, costs nothing to retain, and may suit a
+different corpus. Its deprecation
+warning is suppressed only at the single import site, with a comment
+recording the decision, so no other warning is hidden.
+
+**Skills demonstrated:** hybrid retrieval design (BM25, rank fusion,
+cross-encoder reranking), evaluating techniques independently and in
+combination, correcting an earlier conclusion when end-to-end testing
+contradicted it, root-causing a tokenizer bug that defeated exact-match
+search, finding dead configuration, regression-test design for known
+trade-offs, and choosing the simplest effective solution over the
+feature the work was scoped around.

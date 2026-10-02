@@ -276,7 +276,7 @@ def answer_question(
         raise ValueError(
             "retrieval mode 'all' bypasses vector/keyword scoring entirely and "
             "relies on the reranker to select relevant chunks — pass "
-            "use_reranker=True (or enable hybrid_search.reranker.enabled), "
+            "use_reranker=True (or set reranker.enabled: true in config.yml), "
             "or choose a scored mode (vector/keyword/hybrid) instead."
         )
 

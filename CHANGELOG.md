@@ -107,6 +107,24 @@ All notable changes to this project will be documented in this file.
 - `AppConfig`: nested `LLMConfig`/`RetrievalConfig` under `config.yml`'s new `llm:`/
   `retrieval:` sections
 - `tests/test_generation_quality.py` — live end-to-end generation tests
+- `notes/advanced-chunking-hybrid-search-overview.md` — study notes plus the Story 1.5 outcome
+  (1.5.1, 1.5.6); `notebooks/05_advanced_chunking_hybrid_search.ipynb` (1.5.2)
+- `SemanticChunkingStrategy` (`eai/chunking_strategies/semantic.py`), BM25 keyword search
+  (`eai/keyword_search.py`, `rank_bm25`), and Reciprocal Rank Fusion (`eai/hybrid_retrieval.py`)
+  (1.5.2, 1.5.3). Semantic chunking is implemented and tested but not used and not enabled by
+  default
+- `VectorDBAdapter.get_all_chunks()` — implemented for Chroma; Qdrant and pgvector raise
+  `NotImplementedError`, matching their comparison-only scope (1.5.3)
+- `RetrievalMode` (`vector` | `keyword` | `hybrid` | `all`) and an independent cross-encoder
+  reranker (`eai/reranking.py`), configured via `config.yml`'s `retrieval.mode` and
+  `reranker.enabled` (1.5.4)
+- Unit coverage for semantic chunking, keyword search, RRF, reranking, `get_all_chunks()` across
+  all three adapters, and candidate resolution across all four retrieval modes; fix-confirmation
+  tests for the `oci-compute-shape` generation case (1.5.5)
+- `rag_query.py` `--mode` and `--reranker/--no-reranker` overrides, exposed as `make rag-query`'s
+  `MODE=` and `RERANK=` options, for comparing retrieval modes and reranking without editing
+  `config.yml` (1.5.7)
+- `rank_bm25` and `langchain_experimental` added to the CI smoke test's dependency import check (1.5.7)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -124,6 +142,12 @@ All notable changes to this project will be documented in this file.
 - `src/eai/rag_pipeline_v0.py` renamed to `src/eai/rag_pipeline.py` (and `tests/test_rag_pipeline_v0.py` → `tests/test_rag_pipeline.py`); `src/eai/scripts/measure_1_2_5.py` renamed to `src/eai/scripts/measure_chunking_and_batching.py` (and its `Makefile` target `measure-1-2-5` → `measure-chunking`) — both names had drifted from what the files actually do, mirroring naming already moved away from Story/Sub-task-number coupling elsewhere in the project (1.3.6)
 - `document_loader.py` renamed to `document_loaders.py` (plural) to avoid a naming collision introduced mid-1.3.3 between the old `.txt`-only loader module and the new `DocumentLoader`/`register_loader` architecture (1.3.3)
 - `src/eai/chunking.py`'s stale `from src.eai.settings import AppConfig` corrected to `from eai.settings import AppConfig` — the incorrect form had been silently creating two divergent `AppConfig` classes at runtime via an implicit namespace-package fallback, invisible until surfaced while restoring test coverage in 1.3.4 (1.3.4)
+- `make rag-query` output cleaned up: command echo suppressed, Hugging Face progress bars and warnings silenced via environment variables, and repeated sources collapsed (`oci-compute.md (x5)`) (1.5.6)
+- Production retrieval defaults set to `reranker.enabled: true` with `retrieval.mode: vector`,
+  after testing showed reranking alone fixes the Story 1.4 generation failure in every mode
+  (1.5.4, 1.5.5)
+- The `oci-compute-shape-generation-primacy-bias` `xfail` pinned to its exact original failing
+  configuration so it remains a true regression marker (1.5.5)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -173,8 +197,26 @@ All notable changes to this project will be documented in this file.
 - `tests/test_retrieval_quality.py`'s indexed-adapter fixture had the same omission
 - `tests/test_document_loader.py` was missing a plugin-registration import, only
   passing via full-suite execution-order side effects
+- The Story 1.4 generation limitation (the model answering "A1.Flex" instead of "E2.1.Micro"
+  despite correct retrieval, from embedding-distance ordering plus model primacy bias) is
+  resolved by reranking; hybrid search also fixes it but is a wash on its own (1.5.3, 1.5.4)
+- `DEFAULT_CONFIG_PATH` in `eai/settings.py` pointed at `src/config.yml` instead of the repo-root
+  `config.yml` (a `Path(__file__).parent` depth error left over from the 1.2.7 reorg), so
+  `AppConfig.load()` silently fell back to built-in defaults and ignored `config.yml` entirely.
+  Invisible until `reranker.enabled` (the one value that differs from its default) failed to take
+  effect in `make rag-query`; fixed, with regression tests in `tests/test_settings_config_path.py`
+  (1.5.6)
+- BM25's tokenizer collapsed dotted compound strings such as `VM.Standard.E2.1.Micro` into a
+  single token, so a bare `E2.1.Micro` query never matched (1.5.2)
+- `mode`'s parameter default silently shadowed `config.retrieval.mode`, leaving the config
+  setting dead; caught by CI (1.5.4)
+- A stale test mock survived a config restructure and crashed with `NotADirectoryError`;
+  caught by CI (1.5.4)
+- `tests/test_vector_db_comparison_quality.py` was missing an `eai.loaders` import (same class
+  as a 1.4.5 finding). This was the real cause of an earlier unexpected xpass, which earlier
+  notes had wrongly attributed to the 1.1.5 Chroma-vs-Qdrant `xfail` (1.5.5)
 
 ### Known Issues
-- Generation can answer incorrectly for at least one known-answer query despite
-  correct retrieval, due to embedding-distance ordering + model primacy bias. Tracked
-  via `xfail` in `tests/test_generation_quality.py`; real fix (reranking) deferred.
+- `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
+  The strategy is kept (implemented and tested) but not used and not enabled by default; its
+  `DeprecationWarning` is suppressed only at its single import site
