@@ -123,8 +123,8 @@ All notable changes to this project will be documented in this file.
   tests for the `oci-compute-shape` generation case (1.5.5)
 - `rag_query.py` `--mode` and `--reranker/--no-reranker` overrides, exposed as `make rag-query`'s
   `MODE=` and `RERANK=` options, for comparing retrieval modes and reranking without editing
-  `config.yml` (1.5.7)
-- `rank_bm25` and `langchain_experimental` added to the CI smoke test's dependency import check (1.5.7)
+  `config.yml` (1.5.6)
+- `rank_bm25` and `langchain_experimental` added to the CI smoke test's dependency import check (1.5.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -148,6 +148,7 @@ All notable changes to this project will be documented in this file.
   (1.5.4, 1.5.5)
 - The `oci-compute-shape-generation-primacy-bias` `xfail` pinned to its exact original failing
   configuration so it remains a true regression marker (1.5.5)
+- `tests/test_retrieval_quality.py` and `tests/test_generation_quality.py` now assert a non-empty document load right after `load_documents("notes")`, so a wrong working directory fails with a clear message instead of indexing nothing (1.5.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
