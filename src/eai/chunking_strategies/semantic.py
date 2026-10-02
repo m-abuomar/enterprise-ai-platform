@@ -1,5 +1,14 @@
+import warnings
+
 from langchain_core.embeddings import Embeddings
-from langchain_experimental.text_splitter import SemanticChunker
+
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore",
+        message="`langchain-experimental` is being sunset",
+        category=DeprecationWarning,
+    )
+    from langchain_experimental.text_splitter import SemanticChunker
 
 from eai.chunking import ChunkingStrategy, register_strategy
 
