@@ -148,6 +148,7 @@ All notable changes to this project will be documented in this file.
   (1.5.4, 1.5.5)
 - The `oci-compute-shape-generation-primacy-bias` `xfail` pinned to its exact original failing
   configuration so it remains a true regression marker (1.5.5)
+- `tests/test_retrieval_quality.py` and `tests/test_generation_quality.py` now assert a non-empty document load right after `load_documents("notes")`, so a wrong working directory fails with a clear message instead of indexing nothing (1.5.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
