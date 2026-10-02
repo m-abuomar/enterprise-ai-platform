@@ -14,7 +14,7 @@ help:
 	@echo "  check-pgvector - Verify pgvector connectivity"
 	@echo "  measure-chunking - Run the chunking-strategy/batching measurement script"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
-	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary])"
+	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
@@ -52,11 +52,14 @@ rag-demo:
 	docker compose exec app python -m eai.rag_pipeline
 rag-query:
 	@if [ -z "$(QUESTION)" ]; then \
-		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary]"; \
+		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]"; \
 		exit 1; \
 	fi
-	docker compose exec app python -m eai.scripts.rag_query --question "$(QUESTION)" \
-		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE))
+	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
+		app python -m eai.scripts.rag_query --question "$(QUESTION)" \
+		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
+		$(if $(MODE),--mode $(MODE)) \
+		$(if $(RERANK),$(if $(filter true,$(RERANK)),--reranker,--no-reranker))
 compare-dbs:
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
