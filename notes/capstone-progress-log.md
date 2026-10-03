@@ -3,7 +3,7 @@
 > Archived reference log for the enterprise-ai-platform capstone. Originally
 > generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
 > compacted + extended with Story 1.3 on this update. Extended with
-> Story 1.5 on 2026-10-02. Stories 1–8 are
+> Story 1.5 on 2026-10-03. Stories 1–8 are
 > summarized (not re-verified against current repo state); Stories 1.1
 > onward are kept closer to full detail since they're recent/active.
 
@@ -402,8 +402,7 @@ the actual fix turned out to be simpler (see summary).
   never been read — `AppConfig.load()` silently used built-in defaults. Hidden because every
   other config.yml value equals its default; `reranker.enabled: true` was the first to differ.
   Fixed, with regression tests.
-- **1.5.7 (Buffer/Rest)** — [fill in once decided: repurposed (candidate: final
-  full-suite sanity pass + loose-end check, per the 1.4.7 precedent) or left empty].
+- **1.5.7 (Buffer/Rest)**: repurposed as a path audit after the 1.5.6 config-path bug. Audited every Path(__file__) constant and hard-coded path string in src/ and tests/; all anchored paths resolve correctly. Found two live tests (test_retrieval_quality.py, test_generation_quality.py) loading notes/ relative to the working directory without checking the result; added a non-empty-load assertion to each. No other changes.
 
 **Story 1.5 summary**: the Story's actual fix is `reranker.enabled=true` +
 `mode=vector` — simpler than the hybrid-search pipeline it was named after. Hybrid
@@ -413,7 +412,10 @@ regression-tested. The Story 1.4 primacy-bias limitation is **resolved**. Two pr
 lessons: a rank-only lab comparison gave the wrong verdict and was overturned by an
 end-to-end test (the verdict correction is recorded openly, not edited away), and an
 earlier Jira attribution of the xpass was wrong and was corrected once the real cause
-was found. Full writeup in `notes/advanced-chunking-hybrid-search-overview.md`. Final
+was found. 1.5.7 was repurposed as a path audit after the 1.5.6 config-path bug: every
+`Path(__file__)` constant and hard-coded path string in `src/` and `tests/` was
+checked and all resolve correctly, and two live tests that loaded `notes/` without
+checking the result gained a non-empty-load assertion. Full writeup in `notes/advanced-chunking-hybrid-search-overview.md`. Final
 verified state: 165 passed, 2 xfailed, 0 xpassed (163 after 1.5.5, +2 config-path regression
 tests in 1.5.6).
 
