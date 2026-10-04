@@ -1,7 +1,8 @@
 # RAG Evaluation Frameworks (RAGAS, DeepEval, custom metrics) — Story 1.6
 
-> Sub-task 1.6.1 (Study), written 2026-10-03. Study-stage notes: nothing has been
-> installed or run yet. Sections for Setup / Implementation / Test Results are filled
+> Written during 1.6.1 (Study) on 2026-10-03 and updated during 1.6.2 (Lab) with the
+> environment findings. Test Results, Implementation and the final Decisions are
+> completed in 1.6.2 to 1.6.6.
 
 ## Summary
 
@@ -82,17 +83,43 @@ RAGAS v0.4 notes:
 
 ## Setup
 
-Lab in progress (1.6.2). Existing pins from Story 1.4: `ragas==0.4.3`,
-`langchain-community==0.4.1`. Baseline before the lab (2026-10-03): `openai==1.109.1`,
-`instructor==1.3.2`, `litellm` not installed, suite 165 passed / 2 xfailed.
+Lab in progress (1.6.2).
 
-Memory constraint: WSL2 reports 6.7GiB total (about 4.2GiB available at idle),
+**Baseline before the lab (2026-10-03):** `ragas==0.4.3`, `openai==1.109.1`,
+`instructor==1.3.2`, `langchain-community==0.4.2` (as pinned in `requirements.txt`),
+`litellm` not installed. `make test`: 165 passed, 2 xfailed (234.81s).
+
+**Memory constraint:** WSL2 reports 6.7GiB total (about 4.2GiB available at idle),
 well below the 13.85GB host RAM, so no 7B-class local judge (llama3.1 at 4.9GB as
 judge crashed WSL2 in 1.4.7). llama3.2 (2.0GB) fits.
 
-Dependency conflict found: a plain `pip install litellm` (1.104.0) upgraded `openai`
-to 2.54.0, but `instructor 1.3.2` (pulled in by ragas) requires `openai<2`, so
-`pip check` fails. Resolution is recorded below once settled.
+**Lab venv (host `.venv`) after setup:** `ragas 0.4.3`, `litellm 1.80.0`,
+`openai 1.109.1`, `instructor 1.3.2`, `langchain-community 0.4.1`. `import ragas`,
+`from ragas.llms import llm_factory` and `import eai.registrations` all succeed.
+`requirements.txt` and the app container are unchanged.
+
+**Finding 1: litellm vs instructor.** A plain `pip install litellm` (1.104.0)
+upgraded `openai` to 2.54.0, but `instructor 1.3.2` requires `openai<2`, so
+`pip check` failed. Rolled back and resolved with `pip install litellm "openai<2"`
+(litellm 1.80.0; `openai` and `instructor` unchanged). ragas 0.4.3 calls
+`instructor.from_openai` and `instructor.from_litellm`, both in JSON mode and both
+present in instructor 1.3.2, so no instructor bump was needed.
+
+**Finding 2: `import ragas` is broken in the repo as pinned.** `requirements.txt`
+pins `langchain-community==0.4.2`, but `ragas==0.4.3` imports
+`langchain_community.chat_models.vertexai` at import time and that module was removed
+in 0.4.2, so `import ragas` fails in both the host venv and the app container. The
+1.4.2 fix was `langchain-community==0.4.1`. `pip` shows what likely moved the pin:
+`langchain-experimental 0.4.2` (used by the dormant `SemanticChunkingStrategy`)
+requires `langchain-community>=0.4.2`. Nothing caught it because no test imports
+ragas. ragas 0.4.3 is the newest release on PyPI (checked 2026-10-03), so there is no
+upgrade path. The lab venv runs the 0.4.1 pin with the `langchain-experimental`
+conflict knowingly left in place; `langchain_experimental.text_splitter` still imports
+(with its sunset warning).
+
+**LiteLLM with Ollama:** use the `ollama_chat/` model prefix (not `ollama/`) and set
+the `OLLAMA_API_BASE` environment variable. Pass `litellm.completion` (the function,
+not the module) as the client to `llm_factory(..., provider="litellm")`.
 
 ## Implementation
 
@@ -120,12 +147,26 @@ enabled only if a judge passes qualification in 1.6.2.
 3. results are stable across repeats at `temperature=0`.
 
 **1.6.2 test matrix.** {Instructor, LiteLLM} x {llama3.2, optionally one other model
-that fits in RAM}. Start with Faithfulness and a tiny fixed-schema probe call before
-running full metrics.
+that fits in RAM}. Start with a tiny fixed-schema probe (20 calls per route) before
+running Faithfulness on the 8-query set. Add a control probe that calls Ollama's native
+structured output directly (`format` set to the JSON schema). If the control passes
+and the adapters fail, the adapter's JSON mode is the bottleneck; if the control also
+fails, llama3.2 itself is the limit. Both ragas adapters use Instructor's JSON mode,
+the same class of request that returned `{}` in 1.4.7.
+
+**Repo dependency decision (needed only if RAGAS is adopted).** ragas 0.4.3 needs
+`langchain-community<0.4.2`, while `langchain-experimental 0.4.2` (dormant
+`SemanticChunkingStrategy`) needs `>=0.4.2`, and no newer ragas exists. Options: drop
+`langchain-experimental` and the dormant strategy, keep evaluation dependencies out of
+the main requirements, or wait for an upstream ragas fix. If RAGAS is not adopted,
+remove `ragas` from `requirements.txt`, since it is pinned today but cannot be
+imported. Whichever path is chosen, any pinned package the project keeps should have an
+import smoke test so pin drift fails loudly.
 
 ## Test Results
 
-N/A for this sub-task (study only, no code run).
+No results yet (1.6.2 in progress). The judge probe, the Faithfulness runs on the
+8-query set and the A1.Flex faithful-but-wrong check are recorded here once run.
 
 ## Known Limitations / Open Questions
 
@@ -133,11 +174,16 @@ N/A for this sub-task (study only, no code run).
   synthetic test generation, which would need a capable generator model.
 - Answer relevancy needs embeddings in addition to the judge. Wiring is unverified.
 - Whether the LiteLLM adapter passes a stricter schema to Ollama is unverified.
-- `litellm` would be another dependency to pin and verify in a fresh venv.
+- `litellm` is an extra dependency. At 1.80.0 it coexists with the pinned `openai` and
+  `instructor` only because of the `openai<2` bound; newer releases (1.104.0 observed)
+  require `openai` 2.x. It must be pinned and verified in a fresh venv if kept.
+- Adopting ragas hits the repo-level `langchain-community` conflict described under
+  Setup (Finding 2) and Decisions.
 
 ## Status
 
-1.6.1 Study complete. Next: 1.6.2 Lab (`notebooks/06_rag_evaluation.ipynb`).
+1.6.1 Study complete. 1.6.2 Lab in progress: environment resolved (see Setup); the
+notebook `notebooks/06_rag_evaluation.ipynb` is next.
 
 ## Sources (docs as read 2026-10-03)
 
@@ -165,3 +211,6 @@ Other
 - Hit Rate and MRR: https://docs.evidentlyai.com/metrics/explainer_recsys
 - Faithfulness vs accuracy: https://redis.io/blog/get-better-rag-responses-with-ragas/
 - Local judge reliability (blog, secondary): https://oneuptime.com/blog/post/2026-08-31-ragas-local-llm-invalid-json/view
+- LiteLLM Ollama provider: https://docs.litellm.ai/docs/providers/ollama
+- `ollama_chat` prefix and `OLLAMA_API_BASE`: https://google.github.io/adk-docs/agents/models/ollama
+- ragas 0.4.3 / `langchain-community` 0.4.2 import break (third-party reports): https://github.com/decko/raki/pull/337 and https://pypi.org/project/ragas-openttt/
