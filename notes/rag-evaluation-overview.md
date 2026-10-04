@@ -2,7 +2,6 @@
 
 > Sub-task 1.6.1 (Study), written 2026-10-03. Study-stage notes: nothing has been
 > installed or run yet. Sections for Setup / Implementation / Test Results are filled
-> in by 1.6.2 to 1.6.6. Items marked `TODO(1.6.1)` need your input before committing.
 
 ## Summary
 
@@ -12,10 +11,24 @@ Story 1.6 decides what a proper evaluation component should be. This sub-task
 studied how RAG evaluation is structured, what changed in RAGAS v0.4, what an
 alternative framework (DeepEval) offers, and which metrics need no judge model at all.
 
-Tutorial video watched: https://youtu.be/a3SMraZWNNs
+Tutorial video watched: "Best Practices for Building an LLM Evals Framework
+(Metrics, Tests, LLM-as-a-Judge)", https://youtu.be/a3SMraZWNNs. Per its description
+it builds on Hamel Husain's "Your AI Product Needs Evals".
 
-- `TODO(1.6.1)` title / channel:
-- `TODO(1.6.1)` 3 to 5 key takeaways (what applied to our setup, what did not):
+Takeaways for this project (from the study as a whole):
+
+- **Applies:** start with cheap deterministic checks. Our keyphrase harness plus
+  Hit@k / Recall@k / MRR need no judge model and can run in CI. LLM-judged metrics
+  are an optional second layer.
+- **Applies:** an LLM judge must be qualified before its scores are trusted
+  (structured-output success rate, agreement with known verdicts, repeat stability).
+  This becomes the gate in 1.6.2.
+- **Applies:** faithfulness measures grounding, not correctness, so it cannot
+  replace the known-answer checks (hypothesis to test on the A1.Flex case in 1.6.2).
+- **Applies:** RAGAS v0.4 moved off the LangChain wrapper route our 1.4 attempts
+  used. The Instructor and LiteLLM adapters are the paths worth retesting.
+- **Does not apply:** RAGAS synthetic test-set generation, multi-turn and agent
+  metrics. At this scale the 8-query golden set is better expanded by hand.
 
 ## Concepts
 
@@ -69,9 +82,17 @@ RAGAS v0.4 notes:
 
 ## Setup
 
-Not started (1.6.2). Existing pins from Story 1.4: `ragas==0.4.3`,
-`langchain-community==0.4.1`. Constraint: 13.85GB host RAM in WSL2, so no 7B+ local
-judge (llama3.1 as judge crashed WSL2 in 1.4.7).
+Lab in progress (1.6.2). Existing pins from Story 1.4: `ragas==0.4.3`,
+`langchain-community==0.4.1`. Baseline before the lab (2026-10-03): `openai==1.109.1`,
+`instructor==1.3.2`, `litellm` not installed, suite 165 passed / 2 xfailed.
+
+Memory constraint: WSL2 reports 6.7GiB total (about 4.2GiB available at idle),
+well below the 13.85GB host RAM, so no 7B-class local judge (llama3.1 at 4.9GB as
+judge crashed WSL2 in 1.4.7). llama3.2 (2.0GB) fits.
+
+Dependency conflict found: a plain `pip install litellm` (1.104.0) upgraded `openai`
+to 2.54.0, but `instructor 1.3.2` (pulled in by ragas) requires `openai<2`, so
+`pip check` fails. Resolution is recorded below once settled.
 
 ## Implementation
 
