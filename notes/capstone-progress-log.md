@@ -418,6 +418,13 @@ checked and all resolve correctly, and two live tests that loaded `notes/` witho
 checking the result gained a non-empty-load assertion. Full writeup in `notes/advanced-chunking-hybrid-search-overview.md`. Final
 verified state: 165 passed, 2 xfailed, 0 xpassed (163 after 1.5.5, +2 config-path regression
 tests in 1.5.6).
+Correction (found in 1.6.2): commit `aea6071` (1.5.5) replaced
+`tests/test_generation_quality.py` with a near-copy of `test_retrieval_quality.py`,
+so the generation-level tests (two known-answer cases and the
+`oci-compute-shape-generation-primacy-bias` xfail) and the 1.5.5 pins were missing
+until restored on `fix/1.6.2-restore-generation-quality-tests`. The 163/165 passed
+figures above included the duplicated retrieval cases; the corrected suite is
+161 passed, 2 xfailed, 0 xpassed.
 
 ## Workflow patterns established (apply going forward)
 
