@@ -9,6 +9,7 @@ import pytest
 
 import eai.chunking_strategies  # noqa: F401
 import eai.embedding_providers  # noqa: F401
+import eai.loaders  # noqa: F401 — registers document loader plugins
 from eai.chunking import get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
