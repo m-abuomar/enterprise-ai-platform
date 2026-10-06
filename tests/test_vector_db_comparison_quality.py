@@ -30,12 +30,11 @@ this metric's history (resolved 1.3.4, reopened 1.3.5), don't be
 surprised if corpus growth reopens it again later — the underlying
 self-reference risk is structural, not actually eliminated.
 
-NOTE: unlike test_retrieval_quality.py (which deliberately uses a
-dedicated test collection), this test resets and reuses each DB's
-PRODUCTION collection/table — that was the original 1.1.5 design
-(mirrors vector_db_comparison.py's own reset-before-run behavior), not
-something changed here. Worth knowing if you run this locally while
-also relying on production data being present.
+NOTE: as of 1.6.2 this test uses DEDICATED test collections/tables
+(comparison_quality_test) in every DB. Before that it reset and reused each
+DB's PRODUCTION collection/table (the original 1.1.5 design), which left the
+production Chroma collection without its chunks' doc_type metadata after every
+full `make test` run.
 """
 
 import pytest
@@ -47,7 +46,9 @@ import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
-from eai.vector_db_adapters import get_all_adapters
+from eai.vector_store_adapters.chroma import ChromaAdapter
+from eai.vector_store_adapters.pgvector import PgvectorAdapter
+from eai.vector_store_adapters.qdrant import QdrantAdapter
 
 KNOWN_ANSWER_QUERIES = [
     pytest.param(
@@ -73,10 +74,23 @@ def _build_chunks() -> list[Chunk]:
     return chunks
 
 
+TEST_COLLECTION_NAME = "comparison_quality_test"
+TEST_TABLE_NAME = "comparison_quality_test"
+
+
+def _test_adapters(embedder):
+    """One adapter per DB, each pointed at a dedicated test collection/table."""
+    return [
+        ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME),
+        QdrantAdapter(embedder, collection_name=TEST_COLLECTION_NAME),
+        PgvectorAdapter(embedder, table_name=TEST_TABLE_NAME),
+    ]
+
+
 def _adapters_reachable():
     try:
         embedder = get_embedding_provider_from_config()
-        for adapter in get_all_adapters(embedder):
+        for adapter in _test_adapters(embedder):
             adapter.connect()
         return True
     except Exception:
@@ -93,7 +107,7 @@ def indexed_adapters():
     chunks = _build_chunks()
     embedder = get_embedding_provider_from_config()
 
-    adapters = get_all_adapters(embedder)
+    adapters = _test_adapters(embedder)
     for adapter in adapters:
         adapter.connect()
         adapter.reset()
