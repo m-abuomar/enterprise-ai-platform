@@ -1,8 +1,8 @@
 # RAG Evaluation Frameworks (RAGAS, DeepEval, custom metrics) — Story 1.6
 
 > Written during 1.6.1 (Study) on 2026-10-03 and updated during 1.6.2 (Lab) with the
-> environment findings. Test Results, Implementation and the final Decisions are
-> completed in 1.6.2 to 1.6.6.
+> environment findings and the judge-qualification results (2026-10-04). Implementation
+> is completed in 1.6.3 and 1.6.4, and the final write-up in 1.6.6.
 
 ## Summary
 
@@ -52,8 +52,10 @@ with correct retrieval, and Story 1.5's reranker fixed it.
 
 **Faithfulness is not correctness.** A wrong answer that repeats text from a retrieved
 chunk can still score as faithful. Our known A1.Flex answer is grounded in a retrieved
-"shapes considered" chunk, so faithfulness may not flag it. This is a hypothesis to
-test in 1.6.2, not a finding.
+"shapes considered" chunk. Observed in 1.4.2 (notebook 04, Step 4) and again in 1.6.2:
+the local judge scored the wrong A1.Flex answer 0.50 and the right E2.1.Micro answer
+0.67 on the same context (see Test Results). A non-answer ("the context does not
+mention...") also scored 0.67.
 
 **ID-based metrics.** RAGAS has ID-based context precision that compares retrieved
 context IDs with reference IDs, with no judge. Our chunk IDs are content hashes
@@ -121,11 +123,52 @@ conflict knowingly left in place; `langchain_experimental.text_splitter` still i
 the `OLLAMA_API_BASE` environment variable. Pass `litellm.completion` (the function,
 not the module) as the client to `llm_factory(..., provider="litellm")`.
 
+**Finding 3: ragas routes on this stack.** The `instructor` route (ragas
+`llm_factory` with an async OpenAI-compatible client against Ollama) passes the tiny
+probe but fails every Faithfulness call with `1 validation error for
+StatementGeneratorOutput ... Field required`: llama3.2 returns the JSON schema itself
+instead of data, in Instructor's JSON mode. The `litellm` route returns an un-awaited
+coroutine, because `instructor 1.3.2`'s `from_litellm` only treats a client as async if
+`inspect.isawaitable()` is true, which it is not for `litellm.acompletion`; a sync
+`litellm.completion` client works only with `generate()`, while the metrics call
+`agenerate()`. A small subclass of ragas's `InstructorBaseRagasLLM` that asks Ollama for
+schema-enforced output (`format` = JSON schema) works with the unchanged Faithfulness
+metric (`NativeOllamaLLM`, in `notebooks/06_rag_evaluation.ipynb`).
+
+## Environment and repo findings (found during 1.6.2)
+
+- **`make test` damages the production collection.** `tests/test_vector_db_comparison_quality.py`
+  resets and rebuilds the production collection or table of each vector DB (its own
+  docstring says so) from chunks built without metadata. Measured 2026-10-04: after the
+  file ran, `capstone_docs` went from 464 total / 98 `doc_type=primary` to 451 / 0, so the
+  pipeline's `doc_type="primary"` filter matches nothing and answers become "the context
+  does not contain it". `make rag-demo` restores it. Before the restore, the known-answer
+  run passed 2 of 8 (only the two weak keyphrases); after it, 7 of 8. Run `make rag-demo`
+  after any `make test` and before any evaluation. The test is skipped when Qdrant and
+  pgvector are down, which hides the problem. A fix on its own branch would give the
+  test dedicated collections and tables (all three adapters accept a name override).
+- **`tests/test_generation_quality.py` had been replaced** by a near-copy of the retrieval
+  tests in commit `aea6071` (1.5.5); restored on `fix/1.6.2-restore-generation-quality-tests`.
+- **`tests/test_ingestion_e2e.py` failed in isolation** (5 failed, nothing loaded from the
+  fixtures) but passed inside the full suite. Confirmed cause: the file never imports
+  `eai.loaders`, which registers the loader plugins, so it only worked through other test
+  modules' import side effects. With `import eai.loaders  # noqa: F401` added, all 5 pass
+  alone (80s) and the full suite passes (165 passed, 2 xfailed on the lab branch). The fix
+  is on its own branch, `fix/test-isolation`.
+- **The reranker model is reloaded on every `rerank()` call** (16 "Loading weights"
+  progress bars for 8 questions in the first notebook version, which ran the reranker
+  twice per question). The notebook now captures the pipeline's own reranked chunks, and
+  with the cross-encoder cached in `eai/reranking.py` (separate branch,
+  `perf/cache-cross-encoder`) Step 4 loaded it once for all 8 questions: one progress
+  bar, against 16 before.
+- **Memory:** WSL2 sat at 1.2 to 2.0GiB of swap during runs; 20 tiny judge calls took
+  about 100 seconds.
+
 ## Implementation
 
 Not started (1.6.3 and 1.6.4).
 
-## Decisions (provisional, confirm before committing)
+## Decisions
 
 **Judge model options**
 
@@ -135,10 +178,10 @@ Not started (1.6.3 and 1.6.4).
 | B. Cloud judge (Ragas supports several providers through `llm_factory`) | far more capable structured output | cost, data leaves the machine, API key handling |
 | C. No LLM judge | deterministic, fast, runs in CI | no faithfulness or relevancy scoring |
 
-**Provisional recommendation.** Make a judge-free baseline the always-on layer:
-the existing keyphrase harness plus Hit@k, Recall@k and MRR on retrieval, run through
-the real pipeline at production `top_k`. Treat RAGAS LLM metrics as an optional layer,
-enabled only if a judge passes qualification in 1.6.2.
+**Recommendation (confirmed by the 1.6.2 gate result below).** Make a judge-free
+baseline the always-on layer: the existing keyphrase harness plus Hit@k, Recall@k and
+MRR on retrieval, run through the real pipeline at production `top_k`. RAGAS LLM
+metrics stay an optional layer, enabled only with a judge that passes qualification.
 
 **Judge qualification gate (1.6.2).** A judge is usable only if:
 1. structured-output success rate is high over repeated runs (malformed output counts
@@ -146,15 +189,31 @@ enabled only if a judge passes qualification in 1.6.2.
 2. its scores agree with the known verdicts on the 8-query set, and
 3. results are stable across repeats at `temperature=0`.
 
-**1.6.2 test matrix.** {Instructor, LiteLLM} x {llama3.2, optionally one other model
-that fits in RAM}. Start with a tiny fixed-schema probe (20 calls per route) before
-running Faithfulness on the 8-query set. Add a control probe that calls Ollama's native
-structured output directly (`format` set to the JSON schema). If the control passes
-and the adapters fail, the adapter's JSON mode is the bottleneck; if the control also
-fails, llama3.2 itself is the limit. Both ragas adapters use Instructor's JSON mode,
-the same class of request that returned `{}` in 1.4.7.
+**Gate outcome (llama3.2, 2026-10-04): not met. Do not adopt RAGAS LLM metrics with
+the local judge.**
+- Structured output: met only through a custom route. The `instructor` and `litellm`
+  routes fail (Finding 3). `NativeOllamaLLM` gave 20/20 on the probe and 0 errors in 24
+  Faithfulness calls.
+- Agreement with the known verdicts: not met. Correct answers scored 0.33 (OCI), 0.67
+  (supervised vs unsupervised, RAG) and 0.83 (extra_hosts), and the wrong A1.Flex answer
+  scored 0.50 against 0.67 for the right one, so the judge barely separates them.
+- Stability: not met. Run-to-run spread reached 0.50 at `temperature=0`.
+The variant check (`seed=0`, `num_ctx=4096`, Step 6b) gave identical scores, so this
+outcome stands.
 
-**Repo dependency decision (needed only if RAGAS is adopted).** ragas 0.4.3 needs
+**Options if an LLM judge is wanted later:** a cloud judge (cost, data leaves the
+machine, API key handling), or a stronger local model, which the 6.7GiB WSL2 limit
+rules out for now.
+
+**Inputs for 1.6.3:** return the retrieved chunk text from `answer_question()` (it
+returns only the answer and source filenames today); build the golden dataset with
+keyphrases written for answer wording, not chunk text; add the retrieval metrics;
+treat the "RAG" and "attention" keyphrases as weak.
+
+**Repo dependency decision.** Because RAGAS LLM metrics are not adopted, the
+recommended path is to remove `ragas` from `requirements.txt` (it cannot be imported as
+pinned) and not add `litellm`. If a cloud judge is adopted later, add ragas back in an
+optional evaluation requirements file and resolve the conflict then. Background: ragas 0.4.3 needs
 `langchain-community<0.4.2`, while `langchain-experimental 0.4.2` (dormant
 `SemanticChunkingStrategy`) needs `>=0.4.2`, and no newer ragas exists. Options: drop
 `langchain-experimental` and the dormant strategy, keep evaluation dependencies out of
@@ -165,15 +224,64 @@ import smoke test so pin drift fails loudly.
 
 ## Test Results
 
-No results yet (1.6.2 in progress). The judge probe, the Faithfulness runs on the
-8-query set and the A1.Flex faithful-but-wrong check are recorded here once run.
+All runs: llama3.2 as judge, production config (vector mode, reranker on, `top_k=5`,
+`doc_type=primary`), production collection re-indexed with `make rag-demo` first.
+
+**Judge probe** (20 calls per route, tiny schema, known correct verdict `False`):
+
+| Route | Valid | Correct verdict | Time | Note |
+|---|---|---|---|---|
+| instructor | 20/20 | 20/20 | about 100s | passes the tiny schema |
+| litellm | 0/20 | 0/20 | 16s | returns an un-awaited coroutine |
+| native Ollama (control) | 20/20 | 20/20 | about 106s | schema-enforced output |
+| native-ollama (ragas-compatible) | 20/20 | 20/20 | about 106s | `NativeOllamaLLM` |
+
+**Known-answer run through the real pipeline:** keyphrase pass 7 of 8. The failing case
+is "What Python version is used for local development?" (answer: the context does not
+mention it); whether `3.12.13` is still in `notes/` has not been checked. Answers and
+sources for the other seven read correctly, including OCI (`VM.Standard.E2.1.Micro`
+from five `oci-compute.md` chunks).
+
+**Faithfulness** (8 queries x 3 repeats): the `instructor` route produced 24 errors out
+of 24 (schema echoed), the `litellm` route a `TypeError` (synchronous client). The
+`native-ollama` route produced 0 errors:
+
+| Query | Keyphrase | Mean | Spread |
+|---|---|---|---|
+| extra_hosts | pass | 0.83 | 0.25 |
+| git files owned by root | pass | 1.00 | 0.00 |
+| venv in the Dev Container | pass | 1.00 | 0.00 |
+| supervised vs unsupervised | pass | 0.67 | 0.00 |
+| why RAG exists | pass | 0.67 | 0.00 |
+| self-attention | pass | 1.00 | 0.00 |
+| OCI compute shape | pass | 0.33 | 0.00 |
+| Python version | fail | 0.67 | 0.50 |
+
+Gate: zero errors met; spread at most 0.1 not met (max 0.50); mean at least 0.8 on
+keyphrase-pass rows not met (min 0.33).
+
+**Faithful but wrong (OCI):** wrong answer (A1.Flex) mean 0.50 (0.5 x 3), right answer
+(E2.1.Micro) mean 0.67 (0.67 x 3), against the same retrieved context.
+
+**Variant check** (`seed=0`, `num_ctx=4096`, Step 6b): identical scores. The correct OCI
+answer scored 0.33 in all 3 repeats, the wrong A1.Flex answer 0.50 and the right
+E2.1.Micro answer 0.67. A fixed seed and a larger context window changed nothing, so
+these errors are systematic and not run-to-run noise. Whether Ollama's default context
+window was already 4096 was not checked.
+
+**Reproducibility:** a second notebook session after re-indexing reproduced every
+Faithfulness mean and spread in the table above, including the spread on the
+extra_hosts and Python-version rows.
 
 ## Known Limitations / Open Questions
 
-- The golden set is 8 queries. Expanding it by hand is more realistic than RAGAS
+- The lab's golden set is 8 queries: the 7 cases in `tests/test_retrieval_quality.py`
+  plus the Python-version query from notebook 04. Their keyphrases were written for
+  chunk text, not answer wording. Expanding it by hand is more realistic than RAGAS
   synthetic test generation, which would need a capable generator model.
+- `NativeOllamaLLM` has only been exercised with Faithfulness; other metrics use other
+  schemas.
 - Answer relevancy needs embeddings in addition to the judge. Wiring is unverified.
-- Whether the LiteLLM adapter passes a stricter schema to Ollama is unverified.
 - `litellm` is an extra dependency. At 1.80.0 it coexists with the pinned `openai` and
   `instructor` only because of the `openai<2` bound; newer releases (1.104.0 observed)
   require `openai` 2.x. It must be pinned and verified in a fresh venv if kept.
@@ -182,8 +290,11 @@ No results yet (1.6.2 in progress). The judge probe, the Faithfulness runs on th
 
 ## Status
 
-1.6.1 Study complete. 1.6.2 Lab in progress: environment resolved (see Setup); the
-notebook `notebooks/06_rag_evaluation.ipynb` is next.
+1.6.1 Study complete. 1.6.2 Lab: results in and the gate decision recorded (local
+llama3.2 judge not adopted). Remaining: the `requirements.txt` cleanup, and the
+repo fixes found along the way, each on its own branch (generation tests restored, e2e
+loader import, comparison-test isolation, cross-encoder cache). Next: 1.6.3 Build
+(judge-free harness).
 
 ## Sources (docs as read 2026-10-03)
 
