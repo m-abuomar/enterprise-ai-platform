@@ -1,0 +1,73 @@
+# Golden dataset for RAG evaluation (Story 1.6).
+#
+# Lives outside notes/ on purpose: everything under notes/ is ingested into the index.
+# - expected_keyphrases: written for ANSWER wording; every phrase must appear in the generated
+#   answer (case-insensitive).
+# - chunk_markers: text a RELEVANT CHUNK from expected_source must contain (one marker per piece
+#   of evidence the answer needs).
+# - known_failing: the case is expected to fail; the value is the reason.
+version: 1
+cases:
+  - id: extra-hosts-host-gateway
+    question: Why do I need extra_hosts host-gateway in docker-compose?
+    expected_source: dev-environment.md
+    chunk_markers: [host.docker.internal]
+    expected_keyphrases: [host.docker.internal, host-gateway]
+    tags: [docker]
+
+  - id: git-files-owned-by-root
+    question: Git commands leave files owned by root
+    expected_source: dev-environment.md
+    chunk_markers: [chown]
+    expected_keyphrases: [chown, root]
+    tags: [docker]
+
+  - id: venv-in-dev-container
+    question: Should I create a venv inside the Dev Container?
+    expected_source: dev-environment.md
+    chunk_markers: [redundant]
+    expected_keyphrases: [redundant]
+    tags: [docker]
+
+  - id: supervised-vs-unsupervised
+    question: What is the difference between supervised and unsupervised learning?
+    expected_source: ml-fundamentals.md
+    chunk_markers: [labeled data]
+    expected_keyphrases: [labeled data]
+    tags: [ml]
+
+  - id: why-rag-exists
+    question: Why does RAG exist if we cannot retrain an LLM?
+    expected_source: ml-fundamentals.md
+    chunk_markers: [retrieves relevant text at request time]
+    expected_keyphrases: [retrain, request time]
+    tags: [ml, rag]
+
+  - id: self-attention
+    question: How does self-attention work in a transformer?
+    expected_source: ml-fundamentals.md
+    chunk_markers: [far apart]
+    expected_keyphrases: [weigh, far apart]
+    tags: [ml]
+
+  - id: oci-compute-shape
+    question: What compute shape is the OCI compute instance provisioned as?
+    expected_source: oci-compute.md
+    chunk_markers: [E2.1.Micro]
+    expected_keyphrases: [E2.1.Micro]
+    tags: [oci, primacy-bias]
+
+  - id: oci-compute-shape-generation-wording
+    question: What compute shape did we provision for the OCI instance?
+    expected_source: oci-compute.md
+    chunk_markers: [E2.1.Micro]
+    expected_keyphrases: [E2.1.Micro]
+    tags: [oci, primacy-bias]
+
+  - id: python-version-local-dev
+    question: What Python version is used for local development?
+    expected_source: capstone-progress-log.md
+    chunk_markers: ["3.12.13"]
+    expected_keyphrases: ["3.12.13"]
+    tags: [meta-doc]
+    known_failing: "The only mention is in capstone-progress-log.md, an archived log that the doc_type=primary filter probably excludes; confirm how doc_type is assigned before changing this case."
