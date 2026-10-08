@@ -30,5 +30,8 @@ def get_llm_provider(name: str, **kwargs) -> LLMProvider:
 
 def get_llm_provider_from_config(config: AppConfig) -> LLMProvider:
     return get_llm_provider(
-        config.llm.provider, model=config.llm.model_name, temperature=config.llm.temperature
+        config.llm.provider,
+        model=config.llm.model_name,
+        temperature=config.llm.temperature,
+        keep_alive=config.llm.keep_alive,
     )

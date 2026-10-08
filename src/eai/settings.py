@@ -81,6 +81,7 @@ class LLMConfig(BaseModel):
     provider: str = "ollama"
     model_name: str = "llama3.2"
     temperature: float = 0.0
+    keep_alive: int | str = 0  # 0 = unload after each call; e.g. "10m" keeps the model loaded
 
 
 class RetrievalMode(str, Enum):
