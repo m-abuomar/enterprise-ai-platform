@@ -300,7 +300,11 @@ def answer_question(
 
     prompt = build_grounded_prompt(question, documents, metadatas)
     answer = llm_provider.generate(prompt)
-    return {"answer": answer, "sources": [m["source"] for m in metadatas]}
+    return {
+        "answer": answer,
+        "sources": [m["source"] for m in metadatas],
+        "contexts": documents,  # chunk texts, same order as "sources" (1.6.3)
+    }
 
 
 if __name__ == "__main__":

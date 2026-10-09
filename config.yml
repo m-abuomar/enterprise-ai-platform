@@ -17,6 +17,7 @@ llm:
   provider: ollama  # ollama (only option for v1)
   model_name: llama3.2
   temperature: 0.0
+  keep_alive: 0  # 0 = unload the model after each call; "10m" keeps it loaded (about 2GB of RAM)
 
 retrieval:
   top_k: 5
@@ -30,3 +31,8 @@ hybrid_search:
 reranker:
   enabled: true        # on by default: reranking alone fixes the Story 1.4 primacy-bias failure in every mode
   model_name: cross-encoder/ms-marco-MiniLM-L-6-v2
+
+evaluation:
+  dataset: eval/golden_set.yaml  # relative to the repo root; kept outside notes/ (notes/ is indexed)
+  repeats: 1                     # runs per case; raise to measure answer stability
+  k: null                        # null -> retrieval.top_k; the k used for Hit@k / Recall@k

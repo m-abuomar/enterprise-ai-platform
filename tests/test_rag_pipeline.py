@@ -466,7 +466,9 @@ def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
     result = pipeline_module.answer_question(fake_adapter, fake_llm_provider, "a question?")
 
     fake_adapter.query.assert_called_once_with("a question?", k=5, doc_type="primary")
-    assert result == {"answer": "the answer", "sources": ["oci-compute.md"]}
+    assert result["answer"] == "the answer"
+    assert result["sources"] == ["oci-compute.md"]
+    assert len(result["contexts"]) == len(result["sources"])
 
 
 def test_answer_question_explicit_args_override_config(monkeypatch):
