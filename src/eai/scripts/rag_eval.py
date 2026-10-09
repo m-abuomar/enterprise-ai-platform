@@ -36,7 +36,7 @@ from eai.settings import AppConfig
 
 # Keep llama3.2 loaded between questions so a run is not one model reload per case.
 # Needs about 2GB of RAM while loaded; use --keep-alive 0 to unload after each call.
-DEFAULT_KEEP_ALIVE = "10m"
+DEFAULT_KEEP_ALIVE = "2m"
 
 ConnectFn = Callable[[AppConfig], tuple[Any, Callable[[AppConfig], Callable[[str], Any]]]]
 
