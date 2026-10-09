@@ -108,6 +108,18 @@ class HybridSearchConfig(BaseModel):
     candidate_depth: int = 50
 
 
+class EvaluationConfig(BaseModel):
+    """RAG evaluation harness settings (Story 1.6)."""
+
+    # Relative paths resolve from the repo root (never the working directory); absolute
+    # paths are used as given. Lives outside notes/ because everything in notes/ is indexed.
+    dataset: str = "eval/golden_set.yaml"
+    repeats: int = Field(default=1, ge=1)  # runs per case (1.6.4 CLI); 1 = single run
+    # k for Hit@k / Recall@k. None -> use retrieval.top_k, so the metrics judge exactly what
+    # the pipeline retrieves.
+    k: int | None = Field(default=None, ge=1)
+
+
 class AppConfig(BaseModel):
     """Tunable, version-controlled defaults — loaded from config.yml.
     Not secrets, not environment-specific; product behavior meant to
@@ -120,6 +132,7 @@ class AppConfig(BaseModel):
     retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
     hybrid_search: HybridSearchConfig = Field(default_factory=HybridSearchConfig)
     reranker: RerankerConfig = Field(default_factory=RerankerConfig)
+    evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
