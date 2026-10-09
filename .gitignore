@@ -243,3 +243,4 @@ infra/oci/crash.*.log
 infra/oci/override.tf
 infra/oci/override.tf.json
 infra/oci/*_override.tf
+eval/results/
