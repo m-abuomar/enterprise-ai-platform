@@ -1,0 +1,237 @@
+import json
+
+import pytest
+
+from eai.evaluation.results import RESULTS_DIR
+from eai.scripts.rag_eval import DEFAULT_KEEP_ALIVE, build_parser, main
+from eai.settings import AppConfig
+
+GOLDEN_YAML = """
+version: 1
+cases:
+  - id: oci
+    question: Which shape?
+    expected_source: a.md
+    chunk_markers: [alpha]
+    expected_keyphrases: [alpha]
+  - id: other
+    question: Something else?
+    expected_source: a.md
+    chunk_markers: [alpha]
+    expected_keyphrases: [alpha]
+"""
+GOOD = {"answer": "It is alpha.", "sources": ["a.md"], "contexts": ["alpha text"]}
+BAD = {"answer": "No idea.", "sources": ["a.md"], "contexts": ["alpha text"]}
+
+
+class FakeAdapter:
+    def __init__(self, documents=("chunk",)):
+        self.documents = list(documents)
+
+    def query(self, question, k=5, doc_type="primary"):
+        return {"documents": [self.documents], "metadatas": [[{} for _ in self.documents]]}
+
+
+def make_config(tmp_path, **extra):
+    dataset = tmp_path / "golden.yaml"
+    dataset.write_text(GOLDEN_YAML)
+    return AppConfig.model_validate({"evaluation": {"dataset": str(dataset)}, **extra})
+
+
+def make_connect(answer_for_config, adapter=None, seen=None):
+    def connect_fn(config):
+        if seen is not None:
+            seen.append(config)
+        return adapter or FakeAdapter(), answer_for_config
+
+    return connect_fn
+
+
+def reranker_decides(run_config):
+    """Pipeline stand-in: only the reranker makes the 'oci' question come out right."""
+
+    def answer(question):
+        if question == "Which shape?" and not run_config.reranker.enabled:
+            return BAD
+        return GOOD
+
+    return answer
+
+
+def always(value):
+    return lambda run_config: lambda question: value
+
+
+# --- parser ---------------------------------------------------------------------------------
+
+
+def test_parser_defaults_leave_everything_to_config():
+    args = build_parser().parse_args([])
+
+    assert args.modes is None
+    assert args.rerank is None
+    assert args.compare is False
+    assert args.repeats is None
+    assert args.keep_alive == DEFAULT_KEEP_ALIVE
+    assert args.strict is False
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("0", 0), ("10m", "10m"), ("300", 300)])
+def test_keep_alive_is_an_int_when_numeric_else_a_string(raw, expected):
+    assert build_parser().parse_args(["--keep-alive", raw]).keep_alive == expected
+
+
+def test_mode_can_be_repeated_and_must_be_a_known_mode():
+    assert build_parser().parse_args(["--mode", "vector", "--mode", "hybrid"]).modes == [
+        "vector",
+        "hybrid",
+    ]
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--mode", "fuzzy"])
+
+
+def test_repeats_and_k_must_be_positive():
+    for flag in ("--repeats", "--k"):
+        with pytest.raises(SystemExit):
+            build_parser().parse_args([flag, "0"])
+
+
+def test_conflicting_flags_are_rejected(tmp_path):
+    config = make_config(tmp_path)
+    for argv in (["--compare", "--mode", "vector"], ["--compare", "--rerank", "on"]):
+        with pytest.raises(SystemExit):
+            main(argv, connect_fn=make_connect(always(GOOD)), config=config)
+    with pytest.raises(SystemExit):
+        main(["--output", "x.json", "--no-output"], config=config)
+
+
+# --- main -----------------------------------------------------------------------------------
+
+
+def test_default_run_uses_config_and_writes_a_result_file(tmp_path, capsys):
+    config = make_config(tmp_path, reranker={"enabled": True})
+    out = tmp_path / "result.json"
+
+    code = main(["--output", str(out)], connect_fn=make_connect(reranker_decides), config=config)
+
+    assert code == 0
+    text = capsys.readouterr().out
+    assert "vector/rerank" in text and "2 cases" in text
+    payload = json.loads(out.read_text())
+    assert [r["combination"]["label"] for r in payload["runs"]] == ["vector/rerank"]
+    assert payload["repeats"] == 1
+
+
+def test_compare_shows_the_reranker_difference_and_the_skip(tmp_path, capsys):
+    config = make_config(tmp_path)
+
+    code = main(
+        ["--compare", "--no-output"], connect_fn=make_connect(reranker_decides), config=config
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0  # failures are information in a comparison, not an error
+    assert "skipped all/no-rerank: mode=all requires the reranker" in out
+    oci_row = next(line for line in out.splitlines() if line.startswith("oci"))
+    assert "FAIL" in oci_row and "ok" in oci_row
+
+
+def test_strict_turns_a_failed_case_into_exit_1(tmp_path):
+    config = make_config(tmp_path)
+    argv = ["--rerank", "off", "--no-output"]
+
+    assert main(argv, connect_fn=make_connect(reranker_decides), config=config) == 0
+    assert main([*argv, "--strict"], connect_fn=make_connect(reranker_decides), config=config) == 1
+
+
+def test_a_pipeline_error_always_exits_1(tmp_path):
+    def boom(run_config):
+        def answer(question):
+            raise RuntimeError("ollama down")
+
+        return answer
+
+    code = main(["--no-output"], connect_fn=make_connect(boom), config=make_config(tmp_path))
+
+    assert code == 1
+
+
+def test_an_empty_index_stops_before_any_generation(tmp_path, capsys):
+    calls = []
+
+    def answer_for(run_config):
+        def answer(question):
+            calls.append(question)
+            return GOOD
+
+        return answer
+
+    connect_fn = make_connect(answer_for, adapter=FakeAdapter(documents=[]))
+
+    code = main(["--no-output"], connect_fn=connect_fn, config=make_config(tmp_path))
+
+    assert code == 2
+    assert calls == []
+    assert "make rag-demo" in capsys.readouterr().err
+
+
+def test_repeats_run_each_combination_that_many_times(tmp_path):
+    asked = []
+
+    def answer_for(run_config):
+        def answer(question):
+            asked.append(question)
+            return GOOD
+
+        return answer
+
+    main(
+        ["--repeats", "3", "--no-output"],
+        connect_fn=make_connect(answer_for),
+        config=make_config(tmp_path),
+    )
+
+    assert len(asked) == 3 * 2
+
+
+def test_keep_alive_override_reaches_the_connection_and_is_recorded(tmp_path):
+    seen = []
+    out = tmp_path / "r.json"
+
+    main(
+        ["--output", str(out)],
+        connect_fn=make_connect(always(GOOD), seen=seen),
+        config=make_config(tmp_path),
+    )
+
+    assert seen[0].llm.keep_alive == DEFAULT_KEEP_ALIVE
+    assert json.loads(out.read_text())["config"]["llm"]["keep_alive"] == DEFAULT_KEEP_ALIVE
+
+
+def test_unsupported_combination_is_a_clear_error_before_connecting(tmp_path, capsys):
+    connected = []
+    config = make_config(tmp_path, vector_db="qdrant")
+
+    code = main(
+        ["--mode", "hybrid"],
+        connect_fn=lambda cfg: connected.append(cfg) or (FakeAdapter(), always(GOOD)),
+        config=config,
+    )
+
+    assert code == 2
+    assert connected == []
+    assert "Chroma" in capsys.readouterr().err
+
+
+def test_default_output_goes_to_the_results_dir(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("eai.evaluation.results.RESULTS_DIR", tmp_path / "results")
+
+    main(
+        ["--tag", "t"],
+        connect_fn=make_connect(always(GOOD)),
+        config=make_config(tmp_path),
+    )
+
+    written = list((tmp_path / "results").glob("*-t.json"))
+    assert len(written) == 1
+    assert RESULTS_DIR.name == "results"

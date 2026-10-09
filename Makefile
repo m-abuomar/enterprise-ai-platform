@@ -1,4 +1,4 @@
-.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -15,6 +15,7 @@ help:
 	@echo "  measure-chunking - Run the chunking-strategy/batching measurement script"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
+	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
@@ -60,6 +61,9 @@ rag-query:
 		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
 		$(if $(MODE),--mode $(MODE)) \
 		$(if $(RERANK),$(if $(filter true,$(RERANK)),--reranker,--no-reranker))
+rag-eval:
+	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
+		app python -m eai.scripts.rag_eval $(ARGS)
 compare-dbs:
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
