@@ -40,21 +40,22 @@ class CaseMetrics:
     reciprocal_rank: float  # 1 / rank of the first relevant chunk, 0.0 if none
 
 
-def _norm(text: str) -> str:
+def normalize_text(text: str) -> str:
+    """Casefold and collapse whitespace: the one matching rule shared by metrics and guards."""
     return " ".join(text.casefold().split())
 
 
 def keyphrase_pass(answer: str, keyphrases: Sequence[str], *, require_all: bool = True) -> bool:
     if not keyphrases:
         raise ValueError("keyphrases must not be empty")
-    haystack = _norm(answer)
-    found = [_norm(phrase) in haystack for phrase in keyphrases]
+    haystack = normalize_text(answer)
+    found = [normalize_text(phrase) in haystack for phrase in keyphrases]
     return all(found) if require_all else any(found)
 
 
 def is_abstention(answer: str) -> bool:
     """True when the answer says the context lacks the information (a heuristic)."""
-    text = _norm(answer)
+    text = normalize_text(answer)
     return any(phrase in text for phrase in ABSTAIN_PHRASES)
 
 
@@ -67,9 +68,9 @@ def relevant_flags(
     """One flag per retrieved chunk, in retrieval order."""
     if len(sources) != len(contexts):
         raise ValueError("sources and contexts must have the same length")
-    wanted = [_norm(marker) for marker in markers]
+    wanted = [normalize_text(marker) for marker in markers]
     return [
-        source == expected_source and any(marker in _norm(text) for marker in wanted)
+        source == expected_source and any(marker in normalize_text(text) for marker in wanted)
         for source, text in zip(sources, contexts, strict=True)
     ]
 
@@ -101,8 +102,8 @@ def recall_at_k(
         raise ValueError("sources and contexts must have the same length")
     pairs = list(zip(sources, contexts, strict=True))
     window = pairs if k is None else pairs[:k]
-    texts = [_norm(text) for source, text in window if source == expected_source]
-    found = sum(1 for marker in markers if any(_norm(marker) in text for text in texts))
+    texts = [normalize_text(text) for source, text in window if source == expected_source]
+    found = sum(1 for marker in markers if any(normalize_text(marker) in text for text in texts))
     return found / len(markers)
 
 

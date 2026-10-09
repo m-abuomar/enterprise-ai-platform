@@ -1,6 +1,12 @@
 import pytest
 
-from eai.evaluation.golden_set import DEFAULT_GOLDEN_SET, GoldenSetError, load_golden_set
+from eai.evaluation.golden_set import (
+    DEFAULT_GOLDEN_SET,
+    REPO_ROOT,
+    GoldenSetError,
+    load_golden_set,
+)
+from eai.evaluation.metrics import normalize_text
 
 VALID = """
 cases:
@@ -85,17 +91,15 @@ def test_default_golden_set_loads_with_unique_ids():
 
 
 def test_default_golden_set_sources_exist_in_notes():
-    notes = DEFAULT_GOLDEN_SET.parents[1] / "notes"
+    notes = REPO_ROOT / "notes"
     for case in load_golden_set():
         assert (notes / case.expected_source).is_file(), case.id
 
 
 def test_default_golden_set_markers_exist_in_their_source_notes():
     """A marker that is not in the expected note could never score a hit."""
-    notes = DEFAULT_GOLDEN_SET.parents[1] / "notes"
+    notes = REPO_ROOT / "notes"
     for case in load_golden_set():
-        text = " ".join(
-            (notes / case.expected_source).read_text(encoding="utf-8").casefold().split()
-        )
+        text = normalize_text((notes / case.expected_source).read_text(encoding="utf-8"))
         for marker in case.chunk_markers:
-            assert " ".join(marker.casefold().split()) in text, (case.id, marker)
+            assert normalize_text(marker) in text, (case.id, marker)
