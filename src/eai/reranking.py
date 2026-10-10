@@ -2,9 +2,10 @@
 Cross-encoder reranking — optional refinement stage applied after
 candidate retrieval (any mode), or as the sole ranking mechanism when
 mode="all" (see RetrievalMode.ALL). Lazy-imports sentence_transformers
-so the model never loads into memory unless actually enabled — this
-host has a 13.85GB RAM ceiling (see notes/rag-v1-retrieval-generation-
-overview.md), same constraint that ruled out 7B-class LLMs in 1.4.2.
+so the model never loads into memory unless actually enabled. The host
+has 13.85GB of RAM but WSL2 is limited to about 6.7GiB of it (see
+notes/rag-v1-retrieval-generation-overview.md), the same constraint that
+ruled out 7B-class LLMs in 1.4.2.
 """
 
 from __future__ import annotations

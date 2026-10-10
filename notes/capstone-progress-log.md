@@ -3,7 +3,7 @@
 > Archived reference log for the enterprise-ai-platform capstone. Originally
 > generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
 > compacted + extended with Story 1.3 on this update. Extended with
-> Story 1.5 on 2026-10-03. Stories 1–8 are
+> Story 1.5 on 2026-10-03 and Story 1.6 on 2026-10-11. Stories 1–8 are
 > summarized (not re-verified against current repo state); Stories 1.1
 > onward are kept closer to full detail since they're recent/active.
 
@@ -426,6 +426,45 @@ until restored on `fix/1.6.2-restore-generation-quality-tests`. The 163/165 pass
 figures above included the duplicated retrieval cases; the corrected suite is
 161 passed, 2 xfailed, 0 xpassed.
 
+## Story 1.6 (RAG evaluation) — COMPLETE (1.6.7 buffer still open)
+
+- **1.6.1 (Study)**: RAGAS v0.4 (moved off the LangChain wrapper route), DeepEval, a metric
+  catalogue and which metrics need no judge model. Notes in `notes/rag-evaluation-overview.md`.
+- **1.6.2 (Lab)**: `notebooks/06_rag_evaluation.ipynb`. A judge-qualification gate (structured
+  output, agreement with known verdicts, stability at `temperature=0`) was set before running
+  anything and **not met** by the local llama3.2 judge: the stock `instructor`/`litellm` routes
+  failed, a custom schema-enforced route fixed parsing but correct answers scored 0.33 to 0.83,
+  the wrong A1.Flex answer 0.50 against 0.67 for the right one, and repeats spread up to 0.50.
+  Decision: no LLM judge, RAGAS not adopted. The lab also found: `make test` was resetting the
+  production collection (98 `primary` chunks became 0), `import ragas` fails as pinned, the
+  generation tests had been replaced, one test file only passed via import side effects, and the
+  reranker reloaded its model on every call.
+- **1.6.3 (Build)**: `eai/evaluation/` (golden-set loading, keyphrase/abstention/Hit@k/Recall@k/MRR
+  metrics, runner with `pass`/`fail`/`xfail`/`xpass`/`error`, config binding); `answer_question()`
+  now returns the retrieved chunk texts; `eval/golden_set.yaml` (9 cases, one `known_failing`).
+- **1.6.4 (CLI + baseline)**: `eai.scripts.rag_eval` and `make rag-eval ARGS="..."` (mode/reranker
+  overrides, `--compare`, `--repeats`, `--k`, `--strict`), `llm.keep_alive`, result JSON under
+  `eval/results/` (git-ignored) and a committed `eval/baselines/baseline.json`.
+- **1.6.5 (Test)**: a session-wide guard that fails the test run if `capstone_docs` changes
+  (proved with a probe: 483/98 became 484/99), import smoke tests, fake-based tests for the
+  untested scripts (small refactors so `check_ollama`, `reset_vector_db`, `check_env_sync` and
+  `rag_query` are testable), metrics edge cases, and a live end-to-end golden-set test on its
+  own collection. Full suite: 315 passed, 2 xfailed, about 20 minutes.
+- **1.6.6 (Review)**: README "RAG Evaluation" section, CHANGELOG, the evaluation write-up with
+  baseline/comparison/cutoff results, portfolio entry. The `python-version-local-dev`
+  `known_failing` reason ("probably excludes") was checked and replaced: `infer_doc_type()` tags
+  `capstone-progress-log.md` as `meta`, so the production `doc_type=primary` filter excludes it by
+  design.
+
+**Story 1.6 summary**: the evaluation is judge-free and deterministic. Baseline (production
+config, 3 runs, k=5): 8 pass, 1 xfail, keyphrase 1.00, Hit@5 1.00, Recall@5 1.00, MRR 0.83. The
+reranker decides the outcome: with it every mode passes 8 of 8; without it vector passes 2 of 8
+and keyword/hybrid 6 of 8. Hit and Recall are already 1.00 at k=3, so on this 9-case set they
+cannot detect finer retrieval changes. Open for 1.6.7: remove `ragas` from `requirements.txt`
+(`chore/remove-ragas`), a `--top-k` override and candidate-depth sweep, a `live` test marker with
+`make test-fast`, and a clearer guard message when `capstone_docs` is absent. Full write-up in
+`notes/rag-evaluation-overview.md`.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
@@ -508,3 +547,22 @@ figures above included the duplicated retrieval cases; the corrected suite is
   differed from its default. After relocating a module, test that its file-path constants resolve
   to real files, and verify config-driven behavior end to end, not just via explicit arguments.
   Found in Story 1.5.6.
+- **Qualify a judge model before trusting its scores** — define the gate (parses reliably, agrees
+  with verdicts you already know, stable across repeats) first, and let a failed gate end the
+  idea instead of tuning until it passes. Found in Story 1.6.2.
+- **A test run must never share a collection with production** — a comparison test quietly reset
+  the production index, and the only symptom was answers turning into "the context does not
+  contain it". A before/after guard catches this, but prove it with a probe that actually changes
+  the data, and remember it cannot see an index that was already missing (after `make down` the
+  guard reports `absent`; restore with `make rag-demo`). Found in Story 1.6.2 and 1.6.5.
+- **An empty index must abort an evaluation, not score 0.00** — a zero that looks like a result
+  is worse than an error. Errors are never scored. Found in Story 1.6.3.
+- **Check what a metric can detect before drawing a conclusion** — Hit@k and Recall@k were 1.00
+  at k=3 and k=5, so they could separate "reranker on" from "off" but nothing finer; and the
+  `--k` flag changes only the scoring window, not what the model sees. Found in Story 1.6.4.
+- **Verify a guess before it stays in the record** — "probably excludes" in a `known_failing`
+  reason was checked against how `doc_type` is assigned and replaced with the confirmed cause.
+  Likewise, check what a figure measures when it is repeated across files: 13.85GB is the
+  host's RAM, but WSL2 only gets about 6.7GiB. Found in Story 1.6.6.
+- **A pinned package no test imports can break silently** — `ragas` was pinned but could not be
+  imported and nobody noticed; an import smoke test turns that into a failing test. Found in Story 1.6.2.

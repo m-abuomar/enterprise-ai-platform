@@ -465,3 +465,79 @@ contradicted it, root-causing a tokenizer bug that defeated exact-match
 search, finding dead configuration, regression-test design for known
 trade-offs, and choosing the simplest effective solution over the
 feature the work was scoped around.
+
+## Story 1.6 — RAG Evaluation: Measuring the Pipeline Without Trusting a Judge
+
+Story 1.4 had a hand-rolled keyphrase check and a failed attempt at RAGAS.
+Story 1.6 asked what a proper evaluation should be, tested whether a local
+judge model could be trusted to score answers, and built the harness the
+evidence supported.
+
+**A judge had to qualify before its scores counted.** The lab set a gate
+before running anything: structured output that reliably parses, agreement
+with verdicts already known from the known-answer set, and stable scores
+across repeats at `temperature=0`. The local llama3.2 judge failed all three.
+The stock integration routes failed outright (one echoed the schema back, the
+other returned an un-awaited coroutine), and a custom route that forced
+schema-enforced output fixed the parsing but not the scoring: correct answers
+scored anywhere from 0.33 to 0.83, the wrong A1.Flex answer scored 0.50
+against 0.67 for the right one, and repeats spread by up to 0.50. A fixed seed
+and a larger context window changed nothing, so the errors were systematic, not
+noise. The decision was recorded with the numbers: no LLM judge.
+
+**A judge-free harness instead.** The golden set runs through the real
+pipeline with deterministic metrics: a keyphrase check, an abstention flag,
+Hit@k, Recall@k and MRR. Because chunk IDs are content hashes that change with
+the text, relevance is keyed by source file plus marker text. Statuses mirror
+pytest (`pass`, `fail`, `xfail`, `xpass`), so a known failure is tracked with a
+reason and a stale marker is surfaced instead of silently kept. A pipeline
+error is never scored, and an empty index aborts the run, so a broken setup
+cannot masquerade as a result. A CLI compares every retrieval mode with the
+reranker on and off, repeats runs to measure stability, and a committed
+baseline records the production configuration.
+
+**What the numbers said.** With the reranker on, every retrieval mode passes
+8 of 8 scored cases and the modes are indistinguishable. Without it, plain
+vector search passes 2 of 8 even though a relevant chunk is in the top 5 for 7
+of 8: the problem is ordering and surrounding context, not recall. Hit@k and
+Recall@k are already 1.00 at k=3, so on a set this size they cannot detect a
+retrieval regression at the production setting. The harness separates "reranker
+on" from "off" and nothing finer, and the notes say so.
+
+**Real bugs found and fixed:**
+- **The test suite was destroying the production index.** A comparison test
+  reset and rebuilt the production collection from chunks without metadata:
+  after it ran, the `primary` chunk count went from 98 to 0 and every answer
+  became "the context does not contain it". It surfaced because the lab's
+  known-answer run passed 2 of 8 until the index was rebuilt. Fixed with
+  dedicated test collections and a session-wide guard that fails any test run
+  that changes production data, proved by a probe that added one chunk and
+  failed at teardown (483/98 became 484/99).
+- **A test file silently replaced.** The generation-quality tests had been
+  overwritten by a near-copy of the retrieval tests in an earlier commit, and
+  the suite stayed green. Found by reading the file, restored.
+- **Tests that passed only by accident.** One file worked only through other
+  modules' import side effects and failed alone; the fix was one missing
+  import. An import smoke test now checks every script and every third-party
+  import in `src/`.
+- **A dependency that could not be imported.** `ragas` was pinned but failed to
+  import because of a version conflict with another pinned package, and nothing
+  noticed because no test imported it.
+- **A reranker reloaded on every call**, cached after the lab showed 16 model
+  loads for 8 questions.
+- **Scripts with no tests.** Reset, env-sync, healthchecks and the query CLI got
+  fake-based tests; two needed a small refactor to return an exit code and read
+  their environment at call time so they could be tested at all.
+
+**Keeping a known failure honest.** One golden case stays `known_failing`: its
+only source is a process document the production filter excludes on purpose.
+The first reason written for it said the filter "probably excludes" the
+document; the review checked how documents are tagged and replaced the guess
+with the confirmed cause.
+
+**Skills demonstrated:** designing an evaluation with a qualification gate
+before trusting a model-based judge, choosing deterministic metrics when the
+evidence ruled the judge out, retrieval metrics keyed to a corpus whose IDs
+change, protecting production data from the test suite and proving the
+protection works, reading comparison results critically (what a metric can and
+cannot detect), and verifying a guess before leaving it in the record.

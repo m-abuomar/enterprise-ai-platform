@@ -16,7 +16,7 @@ on Oracle Cloud.
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
-| 4 | Enterprise RAG (hybrid search, reranking, RAGAS eval, containerization) | 🔄 In progress (hybrid search + reranking done) |
+| 4 | Enterprise RAG (hybrid search, reranking, evaluation, containerization) | 🔄 In progress (hybrid search, reranking and evaluation done) |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
@@ -49,7 +49,7 @@ Two supported paths — pick one:
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
    `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make rag-query`,
-   `make compare-dbs`, `make reset-db DB=chroma`, `make measure-chunking`.
+   `make rag-eval`, `make compare-dbs`, `make reset-db DB=chroma`, `make measure-chunking`.
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -117,13 +117,25 @@ Run the full test suite with:
 pytest
 ```
 
-Tests live under `tests/` and mirror the structure of `src/eai/`. Two test
-files (`tests/test_retrieval_quality.py`, `tests/test_generation_quality.py`)
-require live services (Chroma, and for the latter, Ollama) and skip cleanly
-when unreachable — this means CI, which runs Chroma but not Ollama, does not
-exercise generation-quality coverage; only a local run with Ollama running
-does. See [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
+Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
+files require live services and skip cleanly when unreachable:
+`tests/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
+and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
+Ollama, so it does not exercise generation-quality or live-evaluation coverage;
+only a local run with Ollama running does. A full local `make test` takes about
+20 minutes, mostly those live generation tests. See
+[`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
 Known Limitations for detail.
+
+A session-wide guard in `tests/conftest.py` records the production
+`capstone_docs` collection's chunk counts before the run and fails the run if
+they change, so a test that writes to or resets production data cannot go
+unnoticed; tests use their own dedicated collections instead. The header line
+`production-data guard: capstone_docs = ...` shows the counts at the start (and
+`absent` if the collection does not exist yet). If the index is missing, for
+example after `make down -v`, restore it with `make rag-demo`. The operational
+scripts have fake-based unit tests, and `tests/test_import_smoke.py` checks
+that every script and every third-party import in `src/` still imports.
 
 ## Configuration: `.env` vs `config.yml`
 
@@ -339,14 +351,75 @@ Qdrant and pgvector raise `NotImplementedError`. The original failure stays
 tracked as a pinned regression marker in `tests/test_generation_quality.py`.
 See [`notes/advanced-chunking-hybrid-search-overview.md`](notes/advanced-chunking-hybrid-search-overview.md).
 
-RAGAS was evaluated as an automated evaluation framework and found not
-viable with a small local judge model (structured-output parsing failures
-on the majority of its metrics, even on a correct answer). A hand-rolled
-keyphrase-match harness is the adopted evaluation approach for v1 instead.
+RAGAS was evaluated as an automated evaluation framework and not adopted:
+with a small local judge model it failed structured-output parsing on most
+metrics, and even with a custom route that fixed the parsing, the judge
+barely separated right answers from wrong ones and was unstable between
+runs. A judge-free harness is the adopted approach — see "RAG Evaluation"
+below.
 
 See [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
 for the full design writeup, all decisions (including the ones above,
 in more depth), Known Limitations, and test results.
+
+## RAG Evaluation (Story 1.6)
+
+A judge-free evaluation harness runs a hand-written golden set through the
+real pipeline (`answer_question()`, real Ollama generation) and scores each
+case with deterministic metrics, so it needs no judge model and gives the same
+verdict for the same answer. Run `make rag-demo` first: the evaluation needs
+an indexed collection and stops with a clear message if the index is empty.
+
+**Usage:**
+```bash
+make rag-eval                                  # production config, one run
+make rag-eval ARGS="--compare"                 # every valid mode x reranker combination
+make rag-eval ARGS="--k 3 --no-output"         # score at a different cutoff, write no file
+make rag-eval ARGS="--repeats 3 --strict --output eval/baselines/baseline.json"
+```
+
+| Flag | Meaning |
+|---|---|
+| `--mode`, `--rerank on\|off\|both` | Override `retrieval.mode` / `reranker.enabled` (`--mode` can repeat) |
+| `--compare` | Every valid mode x reranker combination (`all` needs the reranker) |
+| `--repeats N` | Runs per combination, to measure answer stability (default `evaluation.repeats`) |
+| `--k N` | Cutoff for Hit@k / Recall@k / MRR; retrieval still returns `retrieval.top_k` chunks |
+| `--dataset PATH` | Another golden set (default `evaluation.dataset`) |
+| `--keep-alive V` | Ollama `keep_alive` for the run (default `2m`; `0` unloads after each call) |
+| `--output PATH`, `--no-output`, `--tag T` | Result file control (default `eval/results/<timestamp>[-tag].json`, git-ignored) |
+| `--strict` | Also exit 1 on a failed case or an unexpected pass, not only on errors |
+
+Exit codes: `0` ok, `1` a pipeline error (or, with `--strict`, a failure or
+xpass), `2` the evaluation could not run (empty index, malformed golden set,
+bad arguments).
+
+**Golden set** (`eval/golden_set.yaml`, kept outside `notes/` because `notes/`
+is indexed). Each case has `id`, `question`, `expected_source` (the file that
+holds the answer), `chunk_markers` (text a relevant chunk must contain),
+`expected_keyphrases` (every phrase must appear in the answer), and optional
+`tags` and `known_failing` (a reason string; the case is expected to fail).
+Chunk IDs are content hashes that change with the text, so relevance is keyed by
+source file plus marker text instead.
+
+**Metrics.** Generation: keyphrase pass (all phrases present, case and
+whitespace-insensitive) and an abstention flag. Retrieval over the chunks the
+pipeline actually used: Hit@k (any relevant chunk in the top k), Recall@k
+(fraction of markers found in top-k chunks from the expected source) and MRR.
+A case is `pass` or `fail` on the keyphrase check; a `known_failing` case is
+`xfail` (still failing, as expected) or `xpass` (passing, so the marker is
+stale). A pipeline exception is `error` and is never scored; an empty
+retrieval aborts the run rather than reporting a zero.
+
+**Baseline** (`eval/baselines/baseline.json`, committed; production config,
+3 runs, k=5): 8 pass, 1 xfail, keyphrase 1.00, Hit@5 1.00, Recall@5 1.00,
+MRR 0.83, no flaky cases. In a one-run `--compare`, reranking is what matters:
+with it every mode passes 8 of 8; without it `vector` passes 2 of 8,
+`keyword` and `hybrid` 6 of 8. Details, the cutoff sensitivity and the open
+questions are in
+[`notes/rag-evaluation-overview.md`](notes/rag-evaluation-overview.md).
+
+Evaluation currently needs Chroma (`doc_type` filtering and keyword/hybrid
+retrieval are Chroma-only).
 
 ## Vector Databases Overview (Chroma, Qdrant, pgvector)
 
@@ -490,6 +563,7 @@ enterprise-ai-platform/
 │       ├── hybrid_retrieval.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
 │       ├── reranking.py             # cross-encoder reranker
 │       ├── prompts.py               # build_grounded_prompt()
+│       ├── evaluation/              # golden set, metrics, runner, results (Story 1.6)
 │       ├── registrations.py         # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —
@@ -498,13 +572,15 @@ enterprise-ai-platform/
 │           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
-│           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py
+│           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py, rag_eval.py
+├── eval/                       # golden_set.yaml, baselines/ (committed), results/ (git-ignored)
 ├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
-├── tests/                      # Test suite (mirrors src/eai/'s structure)
+├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds
+│                               # the production-data guard
 │   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
 │   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
