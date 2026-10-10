@@ -12,6 +12,7 @@ from collections import Counter
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.embeddings import get_embedding_provider_from_config
+from eai.evaluation.from_config import with_overrides
 from eai.llm_providers import get_llm_provider_from_config
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
@@ -20,7 +21,7 @@ from eai.vector_db_adapters import get_adapter
 RETRIEVAL_MODES = ["vector", "keyword", "hybrid", "all"]
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Ask a question against the indexed RAG corpus.")
     parser.add_argument("--question", required=True, help="The question to ask.")
     parser.add_argument(
@@ -48,27 +49,14 @@ def main() -> None:
         help="Force the cross-encoder reranker on/off (--reranker / --no-reranker). "
         "Defaults to config.reranker.enabled.",
     )
-    args = parser.parse_args()
+    return parser
 
-    config = AppConfig.load()
-    # Rebuild the nested config models (rather than assigning attributes) so
-    # pydantic validates/coerces the override exactly like a config.yml value.
-    if args.mode is not None:
-        config = config.model_copy(
-            update={
-                "retrieval": type(config.retrieval)(
-                    **{**config.retrieval.model_dump(), "mode": args.mode}
-                )
-            }
-        )
-    if args.reranker is not None:
-        config = config.model_copy(
-            update={
-                "reranker": type(config.reranker)(
-                    **{**config.reranker.model_dump(), "enabled": args.reranker}
-                )
-            }
-        )
+
+def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> None:
+    args = build_parser().parse_args(argv)
+
+    # Overrides are validated like config.yml values (see with_overrides).
+    config = with_overrides(config or AppConfig.load(), mode=args.mode, reranker=args.reranker)
     embedder = get_embedding_provider_from_config(config)
     adapter = get_adapter(config.vector_db, embedder)
     adapter.connect()

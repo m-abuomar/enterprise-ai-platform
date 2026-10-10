@@ -1,0 +1,98 @@
+import pytest
+
+from eai.scripts import rag_query
+from eai.settings import AppConfig
+
+
+class FakeAdapter:
+    def __init__(self):
+        self.connected = False
+
+    def connect(self):
+        self.connected = True
+
+
+@pytest.fixture
+def pipeline(monkeypatch):
+    """Fake every service rag_query builds and record what answer_question receives."""
+    seen = {"calls": [], "adapter": FakeAdapter(), "built_with": []}
+
+    def get_adapter(name, embedder):
+        seen["built_with"].append(name)
+        return seen["adapter"]
+
+    def answer_question(adapter, llm, question, **kwargs):
+        seen["calls"].append({"adapter": adapter, "question": question, **kwargs})
+        seen["connected_at_call"] = adapter.connected
+        return {"answer": "The answer.", "sources": ["a.md", "b.md", "a.md"], "contexts": []}
+
+    monkeypatch.setattr(rag_query, "get_embedding_provider_from_config", lambda config: "embedder")
+    monkeypatch.setattr(rag_query, "get_adapter", get_adapter)
+    monkeypatch.setattr(rag_query, "get_llm_provider_from_config", lambda config: "llm")
+    monkeypatch.setattr(rag_query, "answer_question", answer_question)
+    return seen
+
+
+BASE = AppConfig.model_validate(
+    {"retrieval": {"mode": "vector", "top_k": 5}, "reranker": {"enabled": True}}
+)
+
+
+def test_without_overrides_the_config_is_used_as_loaded(pipeline):
+    rag_query.main(["--question", "q"], config=BASE)
+
+    call = pipeline["calls"][0]
+    assert call["config"] == BASE
+    assert (call["k"], call["doc_type"], call["question"]) == (None, None, "q")
+
+
+def test_mode_and_reranker_overrides_reach_the_pipeline_config(pipeline):
+    rag_query.main(["--question", "q", "--mode", "hybrid", "--no-reranker"], config=BASE)
+
+    config = pipeline["calls"][0]["config"]
+    assert config.retrieval.mode.value == "hybrid"
+    assert config.reranker.enabled is False
+    assert config.retrieval.top_k == 5  # untouched
+    assert BASE.retrieval.mode.value == "vector" and BASE.reranker.enabled is True
+
+
+def test_reranker_can_be_forced_on(pipeline):
+    off = BASE.model_validate({"reranker": {"enabled": False}})
+
+    rag_query.main(["--question", "q", "--reranker"], config=off)
+
+    assert pipeline["calls"][0]["config"].reranker.enabled is True
+
+
+def test_k_and_doc_type_are_passed_through(pipeline):
+    rag_query.main(["--question", "q", "--k", "3", "--doc-type", "meta"], config=BASE)
+
+    call = pipeline["calls"][0]
+    assert (call["k"], call["doc_type"]) == (3, "meta")
+
+
+def test_the_adapter_is_connected_before_asking(pipeline):
+    rag_query.main(["--question", "q"], config=BASE)
+
+    assert pipeline["connected_at_call"] is True
+    assert pipeline["built_with"] == ["chroma"]
+
+
+def test_the_answer_is_printed_with_collapsed_sources(pipeline, capsys):
+    rag_query.main(["--question", "q"], config=BASE)
+
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "The answer."
+    assert out[1] == "Sources: a.md (x2), b.md"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [[], ["--question", "q", "--mode", "fuzzy"], ["--question", "q", "--doc-type", "other"]],
+)
+def test_bad_arguments_exit_before_any_service_is_built(pipeline, argv):
+    with pytest.raises(SystemExit) as excinfo:
+        rag_query.main(argv, config=BASE)
+
+    assert excinfo.value.code == 2
+    assert pipeline["built_with"] == [] and pipeline["calls"] == []
