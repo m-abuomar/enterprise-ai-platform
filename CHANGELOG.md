@@ -125,6 +125,11 @@ All notable changes to this project will be documented in this file.
   `MODE=` and `RERANK=` options, for comparing retrieval modes and reranking without editing
   `config.yml` (1.5.6)
 - `rank_bm25` and `langchain_experimental` added to the CI smoke test's dependency import check (1.5.6)
+- `notes/rag-evaluation-overview.md` and `notebooks/06_rag_evaluation.ipynb` — RAG evaluation study, the RAGAS/local-judge lab and its qualification gate (not met, so no LLM judge is adopted), and the harness write-up with baseline and comparison results (1.6.1, 1.6.2, 1.6.6)
+- `answer_question()` now also returns the retrieved chunk texts (`contexts`) alongside `answer` and `sources`, so retrieval can be scored (1.6.3)
+- `eai/evaluation/` — judge-free RAG evaluation: golden-set loading and validation, keyphrase/abstention/Hit@k/Recall@k/MRR metrics, a runner with pass/fail/xfail/xpass/error statuses, config binding (`evaluate`, `with_overrides`) and result files; `eval/golden_set.yaml` (9 cases) and `config.yml`'s `evaluation:` section (1.6.3)
+- `eai.scripts.rag_eval` CLI and `make rag-eval ARGS="..."` — mode/reranker overrides, `--compare`, `--repeats`, `--k`, `--strict`, result JSON under `eval/results/` (git-ignored); committed baseline `eval/baselines/baseline.json`; `llm.keep_alive` setting so a run keeps the model loaded between questions (1.6.4)
+- `tests/conftest.py` + `tests/production_guard.py` — a session-wide guard that fails the test run if the production `capstone_docs` collection changes (proved with a probe that added one chunk: 483/98 -> 484/99); `tests/test_import_smoke.py` (every script and every third-party import in `src/` imports); fake-based tests for `reset_vector_db`, `check_env_sync`, `check_chroma`, `check_qdrant`, `check_pgvector`, `check_ollama` and the `rag_query` CLI; metrics edge-case tests; `tests/test_evaluation_live.py` — the golden set end to end against a dedicated collection, skipped without Chroma or Ollama (1.6.5)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -149,6 +154,7 @@ All notable changes to this project will be documented in this file.
 - The `oci-compute-shape-generation-primacy-bias` `xfail` pinned to its exact original failing
   configuration so it remains a true regression marker (1.5.5)
 - `tests/test_retrieval_quality.py` and `tests/test_generation_quality.py` now assert a non-empty document load right after `load_documents("notes")`, so a wrong working directory fails with a clear message instead of indexing nothing (1.5.7)
+- `rag_query.py` resolves its overrides through `with_overrides()` (validated like config values) and `main(argv, *, config=None)`; `reset_vector_db.py`, `check_env_sync.py` (anchored on the repo root, returns an exit code) and `check_ollama.py` (returns an exit code instead of calling `sys.exit()`, reads `OLLAMA_HOST` at call time) now have testable entry points (1.6.5)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -216,8 +222,13 @@ All notable changes to this project will be documented in this file.
 - `tests/test_vector_db_comparison_quality.py` was missing an `eai.loaders` import (same class
   as a 1.4.5 finding). This was the real cause of an earlier unexpected xpass, which earlier
   notes had wrongly attributed to the 1.1.5 Chroma-vs-Qdrant `xfail` (1.5.5)
+- `tests/test_vector_db_comparison_quality.py` reset and rebuilt the production collection (from chunks without `doc_type` metadata), so `make test` left `capstone_docs` with no `primary` chunks and every later answer became "the context does not contain it"; it now uses dedicated collections and tables, and the 1.6.5 guard fails any test run that changes production data (found 1.6.2, fixed 1.6.2/1.6.5)
+- `tests/test_generation_quality.py` had been replaced by a near-copy of the retrieval tests (commit `aea6071`) and was restored; `tests/test_ingestion_e2e.py` failed when run alone because it never imported `eai.loaders`; the cross-encoder reranker was reloaded on every `rerank()` call and is now cached (found in 1.6.2)
+- The `python-version-local-dev` golden case's `known_failing` reason said the `doc_type=primary` filter "probably excludes" its only source; confirmed instead: `infer_doc_type()` tags `capstone-progress-log.md` as `meta`, so it is excluded by design (1.6.6)
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
   The strategy is kept (implemented and tested) but not used and not enabled by default; its
   `DeprecationWarning` is suppressed only at its single import site
+- `ragas` is still pinned in `requirements.txt` although RAGAS is not adopted and `import ragas` fails as pinned (`ragas 0.4.3` needs `langchain-community<0.4.2`, `langchain-experimental 0.4.2` needs `>=0.4.2`); removal is pending
+- The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes

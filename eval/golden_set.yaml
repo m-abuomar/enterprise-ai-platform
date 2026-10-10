@@ -70,4 +70,4 @@ cases:
     chunk_markers: ["3.12.13"]
     expected_keyphrases: ["3.12.13"]
     tags: [meta-doc]
-    known_failing: "The only mention is in capstone-progress-log.md, an archived log that the doc_type=primary filter probably excludes; confirm how doc_type is assigned before changing this case."
+    known_failing: "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document."

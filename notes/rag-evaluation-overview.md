@@ -1,8 +1,9 @@
 # RAG Evaluation Frameworks (RAGAS, DeepEval, custom metrics) — Story 1.6
 
 > Written during 1.6.1 (Study) on 2026-10-03 and updated during 1.6.2 (Lab) with the
-> environment findings and the judge-qualification results (2026-10-04). Implementation
-> is completed in 1.6.3 and 1.6.4, and the final write-up in 1.6.6.
+> environment findings and the judge-qualification results (2026-10-04). The harness
+> was built in 1.6.3 to 1.6.5; implementation, results and limitations were written up
+> in 1.6.6 (2026-10-11).
 
 ## Summary
 
@@ -85,7 +86,8 @@ RAGAS v0.4 notes:
 
 ## Setup
 
-Lab in progress (1.6.2).
+Lab complete (1.6.2). The judge-free harness needs no extra setup beyond an indexed
+collection (`make rag-demo`).
 
 **Baseline before the lab (2026-10-03):** `ragas==0.4.3`, `openai==1.109.1`,
 `instructor==1.3.2`, `langchain-community==0.4.2` (as pinned in `requirements.txt`),
@@ -145,20 +147,22 @@ metric (`NativeOllamaLLM`, in `notebooks/06_rag_evaluation.ipynb`).
   does not contain it". `make rag-demo` restores it. Before the restore, the known-answer
   run passed 2 of 8 (only the two weak keyphrases); after it, 7 of 8. Run `make rag-demo`
   after any `make test` and before any evaluation. The test is skipped when Qdrant and
-  pgvector are down, which hides the problem. A fix on its own branch would give the
-  test dedicated collections and tables (all three adapters accept a name override).
+  pgvector are down, which hides the problem. Fixed since (merged): the test now uses
+  dedicated collections and tables (all three adapters accept a name override), and a
+  session-wide guard added in 1.6.5 fails any test run that changes `capstone_docs`.
+  `make rag-demo` is still how to restore the index, for example after `make down -v`.
 - **`tests/test_generation_quality.py` had been replaced** by a near-copy of the retrieval
-  tests in commit `aea6071` (1.5.5); restored on `fix/1.6.2-restore-generation-quality-tests`.
+  tests in commit `aea6071` (1.5.5); restored by `fix/1.6.2-restore-generation-quality-tests` (merged).
 - **`tests/test_ingestion_e2e.py` failed in isolation** (5 failed, nothing loaded from the
   fixtures) but passed inside the full suite. Confirmed cause: the file never imports
   `eai.loaders`, which registers the loader plugins, so it only worked through other test
   modules' import side effects. With `import eai.loaders  # noqa: F401` added, all 5 pass
   alone (80s) and the full suite passes (165 passed, 2 xfailed on the lab branch). The fix
-  is on its own branch, `fix/test-isolation`.
+  was merged from `fix/test-isolation`.
 - **The reranker model is reloaded on every `rerank()` call** (16 "Loading weights"
   progress bars for 8 questions in the first notebook version, which ran the reranker
   twice per question). The notebook now captures the pipeline's own reranked chunks, and
-  with the cross-encoder cached in `eai/reranking.py` (separate branch,
+  with the cross-encoder cached in `eai/reranking.py` (merged from
   `perf/cache-cross-encoder`) Step 4 loaded it once for all 8 questions: one progress
   bar, against 16 before.
 - **Memory:** WSL2 sat at 1.2 to 2.0GiB of swap during runs; 20 tiny judge calls took
@@ -166,7 +170,39 @@ metric (`NativeOllamaLLM`, in `notebooks/06_rag_evaluation.ipynb`).
 
 ## Implementation
 
-Not started (1.6.3 and 1.6.4).
+Built in 1.6.3 to 1.6.5. Layout:
+
+- `src/eai/evaluation/`: `golden_set.py` (load and validate the dataset), `metrics.py`,
+  `runner.py`, `from_config.py` (bind the harness to `AppConfig`), `results.py`
+  (combinations, summaries, result JSON).
+- `src/eai/scripts/rag_eval.py` and `make rag-eval ARGS="..."` (usage and flags are in the README).
+- `eval/golden_set.yaml` (9 cases), `eval/baselines/baseline.json` (committed),
+  `eval/results/` (git-ignored); `config.yml`'s `evaluation:` section (`dataset`, `repeats`, `k`).
+
+**Pipeline contract.** `answer_question()` returns `{"answer", "sources", "contexts"}`.
+The harness scores the chunks the pipeline actually used, not a separate retrieval call.
+
+**Metrics.** Keyphrase pass (every expected keyphrase appears in the answer; case and
+whitespace-insensitive), an abstention flag (a phrase heuristic), Hit@k, Recall@k and MRR.
+A chunk is relevant when it comes from `expected_source` and contains a `chunk_marker`;
+Recall@k is the fraction of markers found in top-k chunks from that source. Chunk IDs are
+content hashes, so they cannot key a reference.
+
+**Statuses.** `pass` / `fail` on the keyphrase check; a `known_failing` case is `xfail`
+(still failing) or `xpass` (a stale marker, which makes the report not ok). A pipeline
+exception is `error` and is never scored. An empty retrieval aborts the run with an
+`EvaluationError` that says to run `make rag-demo`, so an empty index cannot produce a
+0.00 that looks like a result. With repeats, a case's status is the majority status and
+inconsistent cases are reported as flaky.
+
+**Configuration.** Everything is resolved at call time from the `AppConfig` passed in,
+never from default arguments (the 1.5.4 lesson). `with_overrides()` rebuilds the nested
+models through validation, so a CLI override is checked like a `config.yml` value. The
+CLI keeps the model loaded between questions (`--keep-alive`, default `2m`).
+
+**Guarding the data.** `tests/conftest.py` fails the test session if `capstone_docs`
+changes (1.6.5). The live test `tests/test_evaluation_live.py` runs the golden set end to
+end against its own `evaluation_live_test` collection.
 
 ## Decisions
 
@@ -238,7 +274,7 @@ All runs: llama3.2 as judge, production config (vector mode, reranker on, `top_k
 
 **Known-answer run through the real pipeline:** keyphrase pass 7 of 8. The failing case
 is "What Python version is used for local development?" (answer: the context does not
-mention it); whether `3.12.13` is still in `notes/` has not been checked. Answers and
+mention it); checked in 1.6.6: the only `notes/` mention is in `capstone-progress-log.md`, which `infer_doc_type()` tags `meta`, so the production `doc_type=primary` filter excludes it by design. Answers and
 sources for the other seven read correctly, including OCI (`VM.Standard.E2.1.Micro`
 from five `oci-compute.md` chunks).
 
@@ -273,6 +309,54 @@ window was already 4096 was not checked.
 Faithfulness mean and spread in the table above, including the spread on the
 extra_hosts and Python-version rows.
 
+### Judge-free harness results (1.6.4 to 1.6.6)
+
+All runs use the production index (`make rag-demo`), llama3.2, `top_k=5`, `doc_type=primary`,
+and the 9-case golden set (8 scored; `python-version-local-dev` is `known_failing`).
+
+**Baseline** (`eval/baselines/baseline.json`; production config = vector mode, reranker on;
+3 runs, k=5): 8 pass, 1 xfail, 0 fail, 0 error; keyphrase 1.00, Hit@5 1.00, Recall@5 1.00,
+MRR 0.83; no flaky cases.
+
+**Mode and reranker comparison** (`make rag-eval ARGS="--compare"`, 1 run, k=5;
+`all/no-rerank` is skipped because `all` needs the reranker):
+
+| Combination | pass | fail | keyphrase | Hit@5 | Recall@5 | MRR |
+|---|---|---|---|---|---|---|
+| vector / no rerank | 2 | 6 | 0.25 | 0.88 | 0.88 | 0.78 |
+| vector / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
+| keyword / no rerank | 6 | 2 | 0.75 | 1.00 | 1.00 | 0.82 |
+| keyword / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
+| hybrid / no rerank | 6 | 2 | 0.75 | 1.00 | 1.00 | 0.88 |
+| hybrid / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
+| all / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
+
+Reading it: the reranker is what decides the outcome. With it every mode passes 8 of 8
+and the modes are indistinguishable on these metrics. Without it plain vector search
+passes 2 of 8 even though Hit@5 is 0.88 (a relevant chunk is in the top 5 for 7 of 8
+cases): the problem is the order and the surrounding chunks, which feed the model's
+primacy bias, not recall. Keyword and hybrid pass 6 of 8.
+Caveat: the pipeline fetches `candidate_depth` candidates for keyword, hybrid and
+reranked runs but only `k` for plain vector without the reranker, so the no-rerank rows
+differ in candidate depth as well as in method. A depth sweep is a 1.6.7 candidate.
+
+**Cutoff sensitivity** (vector / rerank, 1 run; generation always uses `top_k=5`, `--k`
+changes only the scoring cutoff):
+
+| k | Hit@k | Recall@k | MRR |
+|---|---|---|---|
+| 5 | 1.00 | 1.00 | 0.83 |
+| 3 | 1.00 | 1.00 | 0.83 |
+| 1 | 0.75 | 0.75 | 0.75 |
+
+Hit and Recall are already saturated at k=3, so at the production setting they cannot
+detect a retrieval regression; MRR (0.83) and k=1 (two of eight scored cases have no
+relevant chunk at rank 1) are the sensitive numbers.
+
+**Test suite (1.6.5).** Full `make test`: 315 passed, 2 xfailed in about 20 minutes. The
+production-data guard was proved with a probe that added one chunk to `capstone_docs`; the
+session failed at teardown with `483 total / 98 primary -> 484 total / 99 primary`.
+
 ## Known Limitations / Open Questions
 
 - The lab's golden set is 8 queries: the 7 cases in `tests/test_retrieval_quality.py`
@@ -286,15 +370,27 @@ extra_hosts and Python-version rows.
   `instructor` only because of the `openai<2` bound; newer releases (1.104.0 observed)
   require `openai` 2.x. It must be pinned and verified in a fresh venv if kept.
 - Adopting ragas hits the repo-level `langchain-community` conflict described under
-  Setup (Finding 2) and Decisions.
+  Setup (Finding 2) and Decisions. `ragas` is still pinned in `requirements.txt`; removal is
+  pending.
+- The harness golden set is 9 cases (8 scored) and Hit@k/Recall@k saturate at 1.00 for
+  k=3 and k=5, so it separates "reranker on" from "off" but not finer retrieval changes.
+  Growing the set by hand is the next step if finer comparisons are needed.
+- The keyphrase check is surface-level: it is sensitive to wording and cannot tell a
+  correct answer from a faithful-but-wrong one that happens to contain the phrase.
+  The abstention flag is a phrase heuristic.
+- Results are for llama3.2 only; repeats measure answer stability for that model.
+- `python-version-local-dev` stays `known_failing`: its only source is a `meta` document,
+  excluded by the production `doc_type=primary` filter by design.
+- Evaluation needs Chroma (`doc_type` filtering and keyword/hybrid retrieval are
+  Chroma-only) and an indexed `capstone_docs`; the full test suite takes about 20 minutes.
 
 ## Status
 
-1.6.1 Study complete. 1.6.2 Lab: results in and the gate decision recorded (local
-llama3.2 judge not adopted). Remaining: the `requirements.txt` cleanup, and the
-repo fixes found along the way, each on its own branch (generation tests restored, e2e
-loader import, comparison-test isolation, cross-encoder cache). Next: 1.6.3 Build
-(judge-free harness).
+1.6.1 Study, 1.6.2 Lab (gate decision: local llama3.2 judge not adopted), 1.6.3 to 1.6.5
+(harness, CLI and baseline, tests and production-data guard) are done and merged, and the
+repo fixes found along the way are merged too. 1.6.6 Review: this write-up, README and
+CHANGELOG. Still open for 1.6.7: removing `ragas` from `requirements.txt`, a depth-sweep
+experiment, and faster test collection.
 
 ## Sources (docs as read 2026-10-03)
 
