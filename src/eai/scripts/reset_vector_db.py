@@ -26,6 +26,8 @@ import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
 from eai.embeddings import get_embedding_provider_from_config
 from eai.vector_db_adapters import get_adapter, get_all_adapters
 
+DB_CHOICES = ["chroma", "qdrant", "pgvector", "all"]
+
 
 def reset(db_name: str) -> None:
     """Reset one adapter by name, or every registered adapter if
@@ -44,13 +46,21 @@ def reset(db_name: str) -> None:
         print(f"  {adapter.name} reset complete.")
 
 
-if __name__ == "__main__":
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Reset one or all vector DB adapters.")
     parser.add_argument(
         "--db",
         required=True,
-        choices=["chroma", "qdrant", "pgvector", "all"],
+        choices=DB_CHOICES,
         help="Which vector DB to reset, or 'all' for every registered adapter.",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
     reset(args.db)
+
+
+if __name__ == "__main__":
+    main()
