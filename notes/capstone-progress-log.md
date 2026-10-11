@@ -469,6 +469,37 @@ cannot detect finer retrieval changes. Removed in 1.6.7: `ragas` and the package
 `make test-fast`, and a clearer guard message when `capstone_docs` is absent. Full write-up in
 `notes/rag-evaluation-overview.md`.
 
+**Carried forward to Story 1.7 (containerize)** — still open at the end of Story 1.6, none of it
+blocking. Grouped by where it fits:
+
+Containerization (the natural home for these):
+- **Chroma data is lost when the container is recreated.** `docker-compose.yml` mounts the named
+  volume `chroma-data` at `/chroma/chroma`, but the `chromadb/chroma:latest` image starts with
+  `run /config.yaml` and declares no volumes, so it may persist somewhere else (likely `/data`).
+  Unverified: read `persist_path` from `/config.yaml` in the image and compare with the mount.
+  Workaround until fixed: `docker compose up -d --build app` (rebuilds only the app) and
+  `make rag-demo` to restore the index. Found in Story 1.6.5.
+- **Pin the Chroma image tag** — `chromadb/chroma:latest` (image created 2026-05-05) can change under
+  the project; pin a version once the persist path is confirmed.
+- **Slow, fragile image build** — a full `pip install` took about 10 minutes (torch alone is
+  ~500MB) and one build failed on a corrupted download (hash mismatch, no code change). Options:
+  CPU-only torch, pip `--retries`/`--timeout`, and a layer order that keeps the install cached.
+- **Runtime vs. lab dependencies** — `requirements.txt` is a full `pip freeze`. The ragas stack now
+  lives in `requirements-lab.txt` (1.6.7); consider the same split for dev/test-only packages.
+
+Evaluation and testing:
+- **`--top-k` override and candidate-depth sweep** — `with_overrides` cannot change retrieval
+  depth, so `--k` only changes scoring; generation always uses top_k=5.
+- **`live` pytest marker and `make test-fast`** — the live end-to-end evaluation test takes ~12 min
+  and the full suite ~20 min.
+- **Clearer guard message when `capstone_docs` is absent** — print "absent — run `make rag-demo`"
+  instead of the bare `absent`.
+- **Retrieval-only evaluation check in CI** — Hit@k/Recall@k/MRR need no LLM, so they could run in
+  CI against a small fixture index.
+- **Friendlier connection errors in `rag_eval` `connect()`** when Chroma is not reachable.
+- **Path-constant audit (optional)** — one test per relocated module that its file-path constants
+  resolve to real files (lesson from 1.5.6).
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
