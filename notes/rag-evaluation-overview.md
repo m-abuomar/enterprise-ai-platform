@@ -258,6 +258,12 @@ remove `ragas` from `requirements.txt`, since it is pinned today but cannot be
 imported. Whichever path is chosen, any pinned package the project keeps should have an
 import smoke test so pin drift fails loudly.
 
+**Done (1.6.7, `chore/remove-ragas`).** `ragas` and the 18 packages only it needed were removed
+from `requirements.txt`. To re-run `notebooks/04` (the RAGAS cells) or `notebooks/06`, create a
+separate venv, `pip install -r requirements.txt`, then `pip install -r requirements-lab.txt`.
+Transitive dependencies resolve to current versions; the original lab results used the earlier
+pins (`git log -p -- requirements.txt`).
+
 ## Test Results
 
 All runs: llama3.2 as judge, production config (vector mode, reranker on, `top_k=5`,
@@ -370,8 +376,8 @@ session failed at teardown with `483 total / 98 primary -> 484 total / 99 primar
   `instructor` only because of the `openai<2` bound; newer releases (1.104.0 observed)
   require `openai` 2.x. It must be pinned and verified in a fresh venv if kept.
 - Adopting ragas hits the repo-level `langchain-community` conflict described under
-  Setup (Finding 2) and Decisions. `ragas` is still pinned in `requirements.txt`; removal is
-  pending.
+  Setup (Finding 2) and Decisions. Resolved in 1.6.7 by removing `ragas` from `requirements.txt`
+  (`chore/remove-ragas`); `requirements-lab.txt` records how to recreate the lab environment.
 - The harness golden set is 9 cases (8 scored) and Hit@k/Recall@k saturate at 1.00 for
   k=3 and k=5, so it separates "reranker on" from "off" but not finer retrieval changes.
   Growing the set by hand is the next step if finer comparisons are needed.
@@ -389,8 +395,9 @@ session failed at teardown with `483 total / 98 primary -> 484 total / 99 primar
 1.6.1 Study, 1.6.2 Lab (gate decision: local llama3.2 judge not adopted), 1.6.3 to 1.6.5
 (harness, CLI and baseline, tests and production-data guard) are done and merged, and the
 repo fixes found along the way are merged too. 1.6.6 Review: this write-up, README and
-CHANGELOG. Still open for 1.6.7: removing `ragas` from `requirements.txt`, a depth-sweep
-experiment, and faster test collection.
+CHANGELOG. 1.6.7: `ragas` and the packages only it needed were removed from `requirements.txt`
+(`chore/remove-ragas`). Left for later: a `--top-k` override and depth-sweep experiment, a `live`
+test marker with `make test-fast`, and faster test collection.
 
 ## Sources (docs as read 2026-10-03)
 

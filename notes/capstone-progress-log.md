@@ -426,7 +426,7 @@ until restored on `fix/1.6.2-restore-generation-quality-tests`. The 163/165 pass
 figures above included the duplicated retrieval cases; the corrected suite is
 161 passed, 2 xfailed, 0 xpassed.
 
-## Story 1.6 (RAG evaluation) — COMPLETE (1.6.7 buffer still open)
+## Story 1.6 (RAG evaluation) — COMPLETE
 
 - **1.6.1 (Study)**: RAGAS v0.4 (moved off the LangChain wrapper route), DeepEval, a metric
   catalogue and which metrics need no judge model. Notes in `notes/rag-evaluation-overview.md`.
@@ -455,13 +455,17 @@ figures above included the duplicated retrieval cases; the corrected suite is
   `known_failing` reason ("probably excludes") was checked and replaced: `infer_doc_type()` tags
   `capstone-progress-log.md` as `meta`, so the production `doc_type=primary` filter excludes it by
   design.
+- **1.6.7 (Rest/buffer)**: removed `ragas` and the 18 packages only it needed from
+  `requirements.txt` (`chore/remove-ragas`), added `requirements-lab.txt` and a note in
+  `notebooks/04` and `notebooks/06` for re-running them in a separate venv. Other candidates
+  moved to the backlog.
 
 **Story 1.6 summary**: the evaluation is judge-free and deterministic. Baseline (production
 config, 3 runs, k=5): 8 pass, 1 xfail, keyphrase 1.00, Hit@5 1.00, Recall@5 1.00, MRR 0.83. The
 reranker decides the outcome: with it every mode passes 8 of 8; without it vector passes 2 of 8
 and keyword/hybrid 6 of 8. Hit and Recall are already 1.00 at k=3, so on this 9-case set they
-cannot detect finer retrieval changes. Open for 1.6.7: remove `ragas` from `requirements.txt`
-(`chore/remove-ragas`), a `--top-k` override and candidate-depth sweep, a `live` test marker with
+cannot detect finer retrieval changes. Removed in 1.6.7: `ragas` and the packages only it needed
+(`chore/remove-ragas`). Backlog: a `--top-k` override and candidate-depth sweep, a `live` test marker with
 `make test-fast`, and a clearer guard message when `capstone_docs` is absent. Full write-up in
 `notes/rag-evaluation-overview.md`.
 
