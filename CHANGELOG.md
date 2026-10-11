@@ -155,6 +155,7 @@ All notable changes to this project will be documented in this file.
   configuration so it remains a true regression marker (1.5.5)
 - `tests/test_retrieval_quality.py` and `tests/test_generation_quality.py` now assert a non-empty document load right after `load_documents("notes")`, so a wrong working directory fails with a clear message instead of indexing nothing (1.5.7)
 - `rag_query.py` resolves its overrides through `with_overrides()` (validated like config values) and `main(argv, *, config=None)`; `reset_vector_db.py`, `check_env_sync.py` (anchored on the repo root, returns an exit code) and `check_ollama.py` (returns an exit code instead of calling `sys.exit()`, reads `OLLAMA_HOST` at call time) now have testable entry points (1.6.5)
+- `requirements.txt`: removed `ragas` and the 18 packages only it needed (`langchain`, `langgraph*`, `instructor`, `openai`, `datasets`, `pyarrow` and others), since Story 1.6 decided against RAGAS LLM metrics; this also removes the `langchain-community` pin conflict between `ragas` (needs `<0.4.2`) and `langchain-experimental` (needs `>=0.4.2`). `requirements-lab.txt` records the extra packages needed to re-run `notebooks/04` and `notebooks/06` in a separate venv, and both notebooks carry a note saying so (1.6.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -230,5 +231,4 @@ All notable changes to this project will be documented in this file.
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
   The strategy is kept (implemented and tested) but not used and not enabled by default; its
   `DeprecationWarning` is suppressed only at its single import site
-- `ragas` is still pinned in `requirements.txt` although RAGAS is not adopted and `import ragas` fails as pinned (`ragas 0.4.3` needs `langchain-community<0.4.2`, `langchain-experimental 0.4.2` needs `>=0.4.2`); removal is pending
 - The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes
