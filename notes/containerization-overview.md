@@ -1,0 +1,320 @@
+# Containerization overview (Story 1.7)
+
+Status: 1.7.1 (Study) complete, 2026-10-13. Sections marked TBD are filled in by
+1.7.2 to 1.7.6.
+
+## Summary
+
+Story 1.7 turns the dev-oriented Docker setup into a reliable, reproducible
+runtime for the RAG app. 1.7.1 produced the reading, a read-only inspection of the
+current setup (Dockerfile, compose, Makefile, `.dockerignore`, `requirements.txt`,
+`docker` command output), provisional answers to each design question, and a map
+from every open item to a sub-task. No code changed.
+
+Headline findings:
+
+- **Chroma persistence:** the volume is mounted at `/chroma/chroma`, but Chroma's
+  Docker guide persists data at `/data` and the image declares no volumes. The
+  symptom matches: `make down` (`docker compose down`) removes containers, and the
+  index disappears afterwards. Still a hypothesis until 1.7.2 reads `/config.yaml`.
+- **Image size:** `requirements.txt` pins the CUDA build of torch (15 `nvidia-*`
+  packages plus `cuda-*` and `triton`), and compose passes no GPU to the container.
+  This is the likely bulk of the 6.82GB pip layer. To be measured in 1.7.2.
+- **Dev vs runtime:** the `app` service is a dev container (`target: deps`,
+  `sleep infinity`, repo bind-mounted). `requirements.txt` is one full `pip freeze`
+  (Jupyter, pytest, ruff, pre-commit, spaCy and more all go into the image). The
+  `production` stage has no entrypoint and compose never builds it.
+- **Unused dependencies:** nothing in the repo (outside `notes/`) uses spaCy except
+  the `python -m spacy download en_core_web_sm` lines in the `Dockerfile` and
+  `scripts/setup-venv.sh`. The spaCy *package* is still needed: `pip show spacy`
+  reports `Required-by: unstructured`. `llama-index-core` has nothing requiring it
+  yet is still pinned, although 1.2.7 recorded the llama-index dependencies as
+  removed (usage grep pending).
+- **Image contents risk:** `infra/oci/` holds `terraform.tfstate`,
+  `terraform.tfstate.backup` and `.terraform/`, and `.dockerignore` doesn't exclude
+  `infra/`, so `COPY . .` in the `production` stage would copy them into the image.
+  (No state file is tracked in git; verified. `infra/azure/` has the same local files.)
+- **Startup and health:** `chroma` and `qdrant` have no healthchecks and the app
+  waits for them to *start* only; the app's own healthcheck always passes.
+- **Drift and exposure:** Chroma and Qdrant images are unpinned (`latest`), and all
+  ports are published on all interfaces.
+
+## Concepts
+
+- **Layer caching:** each Dockerfile instruction is a layer. When a layer
+  changes, every later layer rebuilds. The install layer must come before the
+  source copy, so source edits never invalidate it.
+- **Multi-stage builds:** multiple `FROM` stages; copy only what's needed into
+  the final stage. `--target` stops at a named stage. BuildKit skips stages the
+  target doesn't depend on.
+- **Named volume vs bind mount:** only data written to a mounted path survives
+  container recreation. Data written elsewhere lives in the container's writable
+  layer and is lost when the container is removed (`docker compose down`,
+  `--force-recreate`), but survives `stop`/`start`.
+- **`docker compose down`:** removes containers and networks; named volumes are
+  kept unless `-v` is passed (general Docker behavior; confirm in 1.7.2).
+- **Startup order:** Compose waits until a container is *running*, not *ready*.
+  `depends_on` with `condition: service_healthy` plus a `healthcheck` waits for
+  readiness.
+- **Compose profiles:** services can be gated behind a profile so they only start
+  when requested (https://docs.docker.com/compose/how-tos/profiles/).
+- **`host.docker.internal`:** how containers reach the host (used for Ollama).
+- **pip options:** `--retries` (default 5), `--timeout` (default 15s),
+  `--no-cache-dir`, `--resume-retries` (default 5, for interrupted downloads).
+- **CPU-only torch:** installed from PyTorch's CPU index via `--index-url`.
+  Exact command to be taken from the pytorch.org selector (Linux / Pip / Python /
+  CPU) in 1.7.2.
+
+## Setup: current state (read-only inspection, 2026-10-12/13)
+
+### Dockerfile (three stages)
+
+| Stage | What it does |
+|---|---|
+| `base` | `python:3.12.13-slim`, `WORKDIR /app`, `PYTHONPATH=/app/src`, apt installs `curl` and `git` (117MB layer) |
+| `deps` | copies `requirements.txt` only, then one `RUN` doing `pip install --no-cache-dir -r requirements.txt && python -m spacy download en_core_web_sm`; `CMD sleep infinity` |
+| `production` | `FROM deps`, `COPY . .`, placeholder `CMD` that prints a message (TODO in the file: no long-running service exists yet) |
+
+Observations:
+- Layer order is already cache-friendly: `requirements.txt` is copied before the
+  install and source is not copied in `deps` (compose bind-mounts it), so source
+  edits don't invalidate the pip layer.
+- Everything runs as root (no `USER`).
+- No `--retries` / `--timeout` / `--resume-retries`, no CPU-only torch, no pip cache mount.
+- `git` is installed, but `requirements.txt` has no VCS requirements and `.git`
+  is dockerignored, so it is probably unneeded in the image (verify).
+- The spaCy model download is a build-time network call for a model nothing in the
+  code uses (the same line is at `scripts/setup-venv.sh:11`).
+
+### Compose (`docker-compose.yml` and `docker compose config`)
+
+| Service | Image / build | Ports (all published on all interfaces) | Volume | Healthcheck | Notes |
+|---|---|---|---|---|---|
+| `app` | build target `deps` | 8000:8000 | repo bind-mounted at `/app` | `python -c "import sys; sys.exit(0)"` (always passes) | `sleep infinity`, `stdin_open`/`tty`, `extra_hosts` for `host.docker.internal`; nothing listens on 8000 |
+| `chroma` | `chromadb/chroma:latest` | 8001:8000 | `chroma-data` -> `/chroma/chroma` | none | `container_name: chroma` |
+| `pgvector` | `pgvector/pgvector:pg16` | 5432:5432 | `pgvector_data` -> `/var/lib/postgresql/data` | `pg_isready` | the only dependency the app waits on with `service_healthy` |
+| `qdrant` | `qdrant/qdrant:latest` | 6333:6333, 6334:6334 | `qdrant_data` -> `/qdrant/storage` | none | unpinned |
+
+- `app` depends on `chroma` and `qdrant` with `service_started` only.
+- All services use `restart: unless-stopped`. No memory limits, no GPU devices, no profiles.
+- `PGVECTOR_PASSWORD` has no default in compose: it comes from `.env`. The current
+  value looks like a placeholder (not recorded here); change it before exposing anything.
+- `OLLAMA_HOST` defaults to `http://host.docker.internal:11434`.
+- Named volumes: `enterprise-ai-platform_chroma-data`, `_pgvector_data`, `_qdrant_data`
+  (the `vscode` volume is unrelated).
+- `make up` always starts all four services, including Qdrant and Postgres, which
+  are comparison-only (Chroma is the production store) and compete for WSL2 RAM.
+
+### Makefile
+
+- `up` = `docker compose up -d --build`; `down` = `docker compose down` (containers
+  removed, volumes kept); `test`, `rag-*`, `check-*`, `reset-db` all run via
+  `docker compose exec app ...`, so the stack must be up.
+- No `logs`, `ps`, `clean` or `test-fast` targets yet.
+
+### `.dockerignore`
+
+- Excludes `.venv`, `.git`, caches, `.env`, `.vscode`, `.devcontainer`, notebook checkpoints.
+  `.env` being excluded keeps secrets out of image layers.
+- Not excluded: `infra/` and `eval/results/`. Confirmed present locally under
+  `infra/oci/`: `.terraform/`, `.terraform.lock.hcl`, `terraform.tfstate` and
+  `terraform.tfstate.backup`. Relevant to `COPY . .` in `production`: state files can
+  contain sensitive values and `.terraform/` holds large provider binaries. The same
+  files exist under `infra/azure/` (`.terraform/`, `.terraform.lock.hcl`,
+  `terraform.tfstate`, `terraform.tfstate.backup`).
+  Git side (checked 2026-10-13): `infra/oci/terraform.tfstate` is gitignored
+  (`.gitignore:227`) and `git ls-files infra` lists no tfstate, so no state is
+  committed. Not yet checked: ignore rules for the `.backup` files and the Azure state.
+  Do not exclude `notes/`: it is the indexed corpus.
+
+### `requirements.txt` (one flat `pip freeze`, ~300 pins)
+
+| Group | Examples (from names; confirm by grep and `pip show <pkg>` Required-by) |
+|---|---|
+| Runtime (likely) | chromadb, qdrant-client, psycopg2-binary, sentence-transformers, transformers, tokenizers, ollama, langchain-*, unstructured, pypdf, python-docx, docx2txt, Markdown, rank-bm25, nltk, pydantic(-settings), PyYAML, python-dotenv |
+| GPU/CUDA (not needed in the container) | torch (CUDA build), 15 `nvidia-*` packages, `cuda-bindings`, `cuda-pathfinder`, `cuda-toolkit`, `triton` |
+| Dev/test | pytest, ruff, pre_commit, fpdf2 (fixture generator), debugpy |
+| Lab | jupyter, jupyterlab, notebook, ipykernel, ipython, ipywidgets, nbconvert, matplotlib, pandas |
+| Unused candidates | `llama-index-core` and `llama-index-instrumentation` (nothing requires `llama-index-core`; usage grep pending) |
+
+- spaCy and its helper packages (spacy, thinc, blis, cymem, preshed, srsly, wasabi,
+  weasel, confection, spacy-legacy, spacy-loggers) are installed because
+  `unstructured` requires spaCy. They stay unless `unstructured` is dropped or
+  replaced; only the model download is removable.
+- Pinning torch's CPU build means the CUDA packages must not be in the file that
+  `pip install -r` reads, or pip will pull them back in.
+- `chromadb==1.5.9` is the full client plus server-side deps. Chroma's Docker guide
+  mentions a client-only Python package for a smaller install. Worth checking
+  whether the app only ever uses `HttpClient`.
+- `requirements.txt` is also read by the host venv script and CI (per Story 3), so
+  the split in 1.7.3 must update `scripts/setup-venv.sh` and the workflow too.
+
+### Chroma image
+
+- Digest: `sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6`
+  (identical to the Docker Hub `1.5.9` and `latest` tags), created 2026-05-05.
+- Declared volumes: **none** (`Volumes=null`).
+- Entrypoint `["dumb-init","--","chroma"]`, cmd `["run","/config.yaml"]`.
+- So the `chroma-data` mount at `/chroma/chroma` is an explicit choice, not an image default.
+
+### Images and sizes (`docker image ls`, `docker history`)
+
+- `enterprise-ai-platform-app`: 10.5GB disk usage / 3.43GB content size
+  (different measures: I read disk usage as unpacked on-disk size and content size
+  as compressed blobs; confirm before quoting either).
+- Layer sizes (`docker history`, uncompressed): pip install layer **6.82GB**;
+  apt layer 117MB; base python image about 134MB.
+- `enterprise-ai-platform-test-app` (1.31GB) was a throwaway from an earlier Story;
+  removed 2026-10-13 (`docker image rm enterprise-ai-platform-test-app:latest`).
+- Other images: `chromadb/chroma:latest` 826MB (176MB content), `pgvector/pgvector:pg16`
+  621MB, `qdrant/qdrant:latest` 288MB.
+
+### spaCy check (2026-10-13)
+
+- `grep -RIn spacy . --exclude-dir=.venv --exclude-dir=.git --exclude-dir=notes --exclude=requirements.txt`
+  matched only `scripts/setup-venv.sh:11` and `Dockerfile:12`, both the model download.
+  No code, test, lab or notebook uses spaCy.
+- `pip show spacy` -> `Required-by: unstructured`, so the package stays as a
+  transitive dependency.
+- `pip show llama-index-core` -> `Required-by:` (empty): nothing depends on it.
+- Conclusion: remove the model download from both files in 1.7.3, then run the
+  ingestion tests (`tests/test_loaders.py`, `tests/test_ingestion_e2e.py`) to confirm
+  nothing in `unstructured` needed it. Story 1.3.2 had already dropped the model's pin
+  as unused.
+
+## Implementation
+
+TBD (1.7.3 and 1.7.4).
+
+## Decisions (provisional, to confirm in 1.7.2 and 1.7.3)
+
+1. **Chroma image pin:** `chromadb/chroma:1.5.9`.
+   - Matches the Python client (`pip show chromadb` -> 1.5.9, and `requirements.txt`).
+   - The Docker Hub `1.5.9` tag and `latest` have the same index digest (pushed
+     2026-05-05, verified via the Docker Hub API 2026-10-12), and the local
+     `latest` image has that same digest, so pinning changes nothing about what runs today.
+   - Not a dev tag: `1.5.10.devNNN` tags are nightly builds (dev304 pushed
+     2026-09-29, dev321 pushed 2026-10-09). Stronger pin option:
+     `chromadb/chroma:1.5.9@sha256:<digest>`.
+   - Keep the Python client at 1.5.9 so client and server don't drift.
+2. **Chroma persist path (hypothesis):** Chroma's Docker guide mounts data at
+   `/data`; our compose mounts `chroma-data` at `/chroma/chroma`, and the image
+   declares no volume. If the server writes to `/data`, the index sits in the
+   container's writable layer: it survives `stop`/`start` and is lost when
+   `make down` removes the container. That matches the observed behavior (after
+   `make down`, restore with `make rag-demo`). Chroma's sample config default
+   `persist_path` is the relative `./chroma`, so the image's own `/config.yaml`
+   is the authority. Verify in 1.7.2.
+3. **Image structure (provisional):** base -> `runtime` (runtime requirements, CPU
+   torch) -> `dev` (adds dev/test/lab requirements; the compose target, replacing
+   `deps`) and `production` (from `runtime`, copies source and `notes/`, real
+   entrypoint). Layer order itself is already good; the changes are about install
+   size and speed: CPU-only torch, pip retry/timeout flags, drop the spaCy
+   download, drop `git` if unused, non-root `USER`.
+4. **Dependency split (provisional):** `requirements.txt` (runtime, no CUDA/torch
+   lines), `requirements-dev.txt` (test/lint/pre-commit), `requirements-lab.txt`
+   (exists since 1.6.7; add Jupyter stack). Torch installed in the Dockerfile from
+   the CPU index. Remove the spaCy model download (the spaCy packages stay while
+   `unstructured` needs them). Remove `llama-index-core` and the packages only it
+   needed if a usage grep comes back clean.
+   Keep exact `==` pins; verify with a fresh venv and a fresh image build.
+5. **Pin Qdrant too:** `qdrant/qdrant:latest` has the same drift risk as Chroma;
+   pick the version in 1.7.2/1.7.3 (Docker Hub tag plus digest).
+6. **What "production" means (open decision for 1.7.3/1.7.4):** the app has no
+   long-running service, so the `production` stage has no real entrypoint. Options:
+   (a) `production` becomes a runnable CLI image (entrypoint for the existing
+   `eai.scripts` tools) while compose uses `dev`, or (b) wait for an HTTP API in a
+   later Story. Leaning (a).
+7. **Compose profiles for comparison-only services (option for 1.7.3/1.7.4):**
+   gate `qdrant` and `pgvector` behind a profile so a default `make up` starts only
+   `app` and `chroma`, saving WSL2 RAM. Needs `depends_on` adjusted (`required: false`
+   for the gated services) and CI/`make compare-dbs`/`make test` to enable the
+   profile. Decide after measuring memory in 1.7.2.
+8. **Deployment topology (decided 2026-10-12):** the cloud (OCI) instance runs only
+   a proxy that forwards requests to the laptop, because the cloud instance has
+   too little RAM for the stack.
+   - Proxy, tunnel, auth/TLS and an HTTP API are a separate later Story, not 1.7.
+     The app is currently CLI-driven, so there is nothing for a proxy to forward to yet.
+   - 1.7 keeps the door open: add a health endpoint/healthcheck, publish ports on
+     `127.0.0.1` only, and replace the placeholder DB password in `.env`.
+   - Preferred shape if two micro instances are used: one public edge (proxy and
+     tunnel endpoint) and one private ops node (health checks, metrics); not two
+     load-balanced proxies, since both would forward to the same single laptop.
+   - The laptop is the single point of failure (sleep, power, WSL2 RAM of about
+     6.7GiB rather than the host's 13.85GB).
+
+## Open-item map
+
+| Open item | Source | Sub-task |
+|---|---|---|
+| Chroma data lost on container recreate (`make down`) | Story 1.6 | 1.7.2 verify, 1.7.3 fix, 1.7.5 test |
+| Pin the Chroma image tag (1.5.9) | Story 1.6 | 1.7.3 |
+| Slow, fragile image build (CPU torch, retries) | Story 1.6 | 1.7.2 measure, 1.7.3 fix |
+| Runtime vs dev/lab dependency split (incl. CUDA lines out of runtime file) | Story 1.6 | 1.7.3 |
+| Friendlier `rag_eval` connection errors; clearer `capstone_docs` guard message | Story 1.6 | 1.7.4 |
+| `live` marker and `make test-fast`; retrieval-only CI check; path-constant audit | Story 1.6 | 1.7.5 |
+| `--top-k` override and candidate-depth sweep | Story 1.6 | 1.7.7 (optional) |
+| Pin the Qdrant image tag | 1.7.1 | 1.7.2 pick version, 1.7.3 apply |
+| Remove the spaCy model download (`Dockerfile`, `scripts/setup-venv.sh`) | 1.7.1 | 1.7.3 (then run ingestion tests) |
+| Check `llama-index-core` usage; remove if unused | 1.7.1 | 1.7.2 verify, 1.7.3 remove |
+| Drop `git` from the image if unneeded; non-root `USER` | 1.7.1 | 1.7.3 |
+| Real healthchecks for `chroma`/`qdrant`; replace no-op `app` healthcheck; `service_healthy` | 1.7.1 | 1.7.4 |
+| Ports on all interfaces; placeholder DB password in `.env` | 1.7.1 | 1.7.4 |
+| `production` stage has no entrypoint | 1.7.1 | 1.7.3/1.7.4 |
+| Profiles for Qdrant/pgvector (RAM) | 1.7.1 | 1.7.2 measure, 1.7.4 decide |
+| `.dockerignore` gaps (`infra/` incl. tfstate, `eval/results/`); close any `.gitignore` gaps for tfstate backups / Azure state | 1.7.1 | 1.7.2 check, 1.7.3 fix |
+| Makefile lifecycle targets (`logs`, `ps`, `clean`, `test-fast`) | 1.7.1 | 1.7.4 / 1.7.5 |
+| Client-only Chroma package instead of full `chromadb` | 1.7.1 | 1.7.2 check, 1.7.3 decide |
+
+## Open questions for 1.7.2
+
+- Does the image's `/config.yaml` set `persist_path` to `/data`?
+  (`docker cp chroma:/config.yaml ./chroma-config.yaml`)
+- What is in the 6.82GB pip layer? (`du -sh` over site-packages inside the image;
+  confirm the nvidia/CUDA packages dominate.)
+- How much does CPU-only torch cut build time and image size? Is the CPU index
+  carrying torch 2.13.0?
+- Do `--retries`, `--timeout` and `--resume-retries` prevent the corrupted-download failure?
+- Is a pip cache mount (`RUN --mount=type=cache`) worth it?
+- Does the Chroma image contain a tool (curl or python) usable in a healthcheck?
+  The heartbeat endpoint is `/api/v2/heartbeat` per Chroma's guide.
+- Is `llama-index-core` used anywhere? (`grep -RIn llama_index` over `src tests labs notebooks scripts`)
+- Are the `.backup` files and `infra/azure/terraform.tfstate*` gitignored, or just
+  untracked? (`git status --short infra`; `git check-ignore -v
+  infra/oci/terraform.tfstate.backup infra/azure/terraform.tfstate
+  infra/azure/terraform.tfstate.backup`). Already confirmed: no tfstate file is tracked.
+- Memory use per service (`docker stats`), to decide on profiles.
+- Does the app use anything beyond `chromadb.HttpClient`?
+
+## Test results
+
+TBD (1.7.5).
+
+## Known limitations
+
+- Laptop is the single point of failure for the planned cloud-proxy topology.
+- Chroma persistence cause unconfirmed until 1.7.2.
+- Not yet inspected: `.github/workflows/dev-env.yml`, `scripts/setup-venv.sh`
+  (only line 11 seen), `.devcontainer/`, `config.yml`, `.env`.
+- Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
+  Microsoft WSL config docs, Chroma GitHub releases page (GitHub API request was blocked).
+
+## References (verified live 2026-10-12 unless noted)
+
+- Chroma Docker guide: https://docs.trychroma.com/guides/deploy/docker
+- Chroma sample config: https://github.com/chroma-core/chroma/blob/main/rust/frontend/sample_configs/single_node_full.yaml
+- Docker multi-stage: https://docs.docker.com/build/building/multi-stage/
+- Docker build cache: https://docs.docker.com/build/cache/
+- Compose startup order: https://docs.docker.com/compose/how-tos/startup-order/
+- Dockerfile reference: https://docs.docker.com/reference/dockerfile/
+- pip general options: https://pip.pypa.io/en/stable/cli/pip/
+- pip install: https://pip.pypa.io/en/stable/cli/pip_install/
+- PyTorch Start Locally (interactive selector): https://pytorch.org/get-started/locally/
+- Confirmed present in Docker's sidebar but not individually fetched: cache invalidation,
+  optimize cache usage, best practices, build context, volumes, bind mounts, resource
+  constraints, WSL best practices, networking how-tos, service profiles
+  (https://docs.docker.com/compose/how-tos/profiles/), `docker compose down`, pip caching.
+
+## Status
+
+1.7.1 complete. Next: 1.7.2 (Lab).
