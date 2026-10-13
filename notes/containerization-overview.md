@@ -335,3 +335,24 @@ TBD (1.7.5).
 - Fix for 1.7.3: mount the named volume at `/data` (replace `/chroma/chroma`). The existing
   empty `chroma-data` volume can be reused. Nothing to migrate; run `make rag-demo` once
   after the change.
+
+### Pins (2026-10-13)
+| Image | Tag to pin | Index digest | Notes |
+|---|---|---|---|
+| chromadb/chroma | 1.5.9 | sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6 | same as `latest`; matches Python client 1.5.9 |
+| qdrant/qdrant | v1.19.1 | sha256:12364fe851b9f17356fc88189fc06d1b521262e04659ec7345975b00c9246a10 | same as `latest` (pushed 2026-09-03); server 1.19.1 vs client 1.19.0 (same minor) |
+| pgvector/pgvector | pg16 | sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b | floating major-version tag; digest recorded, accepted for now |
+| python (base) | 3.12.13-slim | sha256:646fb0bca3dd3ea1bcc6feb72c17ed16eed6e10cffc732fcc1478bd3e7f02d7b | already pinned to a patch version |
+- Digests were read from local `docker image inspect` (RepoDigests); the Chroma and Qdrant
+  ones were also confirmed against the Docker Hub tag endpoints.
+- Pinning Chroma and Qdrant changes nothing about what currently runs.
+
+### Hugging Face model cache (found during the persistence test)
+- After `docker compose down`, the next `make rag-demo` re-downloaded the embedding model
+  (`model.safetensors`, about 91MB). Earlier runs on the same container used the cached copy.
+- Cause: the Hugging Face cache lives inside the `app` container, so recreating the
+  container discards it. The reranker model likely behaves the same way (not yet confirmed).
+- Impact: slow first run after every container recreate, and no offline operation (relevant
+  to the planned cloud-proxy topology).
+- Fix to plan in 1.7.3/1.7.4: a named volume for the Hugging Face cache directory
+  (confirm the exact cache path in the container first).
