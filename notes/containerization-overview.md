@@ -356,3 +356,12 @@ TBD (1.7.5).
   to the planned cloud-proxy topology).
 - Fix to plan in 1.7.3/1.7.4: a named volume for the Hugging Face cache directory
   (confirm the exact cache path in the container first).
+- Confirmed (2026-10-13): `HF_HOME` is unset and `HOME=/root`, so the cache is
+  `/root/.cache/huggingface` (88MB). It holds only
+  `models--sentence-transformers--all-MiniLM-L6-v2` (the embedding model, 384-dim).
+- No cross-encoder (reranker) model is cached right now: it has not been loaded since the
+  container was recreated (`make rag-demo` doesn't use it). It downloads on the first
+  `rag-query`/`rag-eval` and is lost again on the next recreate.
+- Plan for 1.7.3: set `HF_HOME` to an explicit path (for example `/hf-cache`) and mount a
+  named volume there, instead of relying on `/root/.cache`, so it keeps working when the
+  container runs as a non-root user.
