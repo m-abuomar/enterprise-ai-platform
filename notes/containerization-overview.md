@@ -314,3 +314,24 @@ TBD (1.7.5).
 ## Status
 
 1.7.1 complete. Next: 1.7.2 (Lab).
+## Lab results (1.7.2)
+
+### Chroma persistence (2026-10-13)
+- Image `/config.yaml` (via `docker cp chroma:/config.yaml`): `persist_path: "/data"`.
+- `docker diff chroma`: `chroma.sqlite3` and all index segment folders were added under
+  `/data` in the container layer; `/chroma` and `/chroma/chroma` exist only as empty mount points.
+- Named volume `enterprise-ai-platform_chroma-data` (mounted at `/chroma/chroma`) was empty
+  (4.0K, created Sep 11): it has never held data.
+- Cause confirmed: the index lives in the container's writable layer, so removing the
+  container (`make down`, `--force-recreate`) deletes it.
+- Baseline before the test: `capstone_docs` total=516 primary=98. After recreating chroma,
+  the collection was absent (`NotFoundError`).
+- Prototype: lab-only override (`labs/containerization/compose.persist-test.yml`) mounting a
+  named volume at `/data`. After `make rag-demo` (15 files loaded, 1 skipped, 573 chunks):
+  total=573 primary=98. After `--force-recreate chroma`: 573/98. After `docker compose down`
+  then `up -d`: 573/98.
+- Total moved from 516 to 573 because the old index predated the 1.7.1 notes file; the
+  re-ingest also indexes `notes/containerization-overview.md` (meta). Primary unchanged at 98.
+- Fix for 1.7.3: mount the named volume at `/data` (replace `/chroma/chroma`). The existing
+  empty `chroma-data` volume can be reused. Nothing to migrate; run `make rag-demo` once
+  after the change.
