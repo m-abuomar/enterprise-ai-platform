@@ -122,9 +122,9 @@ Observations:
   contain sensitive values and `.terraform/` holds large provider binaries. The same
   files exist under `infra/azure/` (`.terraform/`, `.terraform.lock.hcl`,
   `terraform.tfstate`, `terraform.tfstate.backup`).
-  Git side (checked 2026-10-13): `infra/oci/terraform.tfstate` is gitignored
-  (`.gitignore:227`) and `git ls-files infra` lists no tfstate, so no state is
-  committed. Not yet checked: ignore rules for the `.backup` files and the Azure state.
+  Git side (checked 2026-10-13): all four state files are gitignored (OCI via the
+  root `.gitignore:227-228`, Azure via `infra/azure/.gitignore:3-4`), `git ls-files infra`
+  lists no tfstate and `git status --short infra` is clean, so no state is committed.
   Do not exclude `notes/`: it is the indexed corpus.
 
 ### `requirements.txt` (one flat `pip freeze`, ~300 pins)
@@ -262,7 +262,7 @@ TBD (1.7.3 and 1.7.4).
 | Ports on all interfaces; placeholder DB password in `.env` | 1.7.1 | 1.7.4 |
 | `production` stage has no entrypoint | 1.7.1 | 1.7.3/1.7.4 |
 | Profiles for Qdrant/pgvector (RAM) | 1.7.1 | 1.7.2 measure, 1.7.4 decide |
-| `.dockerignore` gaps (`infra/` incl. tfstate, `eval/results/`); close any `.gitignore` gaps for tfstate backups / Azure state | 1.7.1 | 1.7.2 check, 1.7.3 fix |
+| `.dockerignore` gaps (`infra/` incl. tfstate, `eval/results/`) | 1.7.1 | 1.7.3 |
 | Makefile lifecycle targets (`logs`, `ps`, `clean`, `test-fast`) | 1.7.1 | 1.7.4 / 1.7.5 |
 | Client-only Chroma package instead of full `chromadb` | 1.7.1 | 1.7.2 check, 1.7.3 decide |
 
@@ -279,10 +279,6 @@ TBD (1.7.3 and 1.7.4).
 - Does the Chroma image contain a tool (curl or python) usable in a healthcheck?
   The heartbeat endpoint is `/api/v2/heartbeat` per Chroma's guide.
 - Is `llama-index-core` used anywhere? (`grep -RIn llama_index` over `src tests labs notebooks scripts`)
-- Are the `.backup` files and `infra/azure/terraform.tfstate*` gitignored, or just
-  untracked? (`git status --short infra`; `git check-ignore -v
-  infra/oci/terraform.tfstate.backup infra/azure/terraform.tfstate
-  infra/azure/terraform.tfstate.backup`). Already confirmed: no tfstate file is tracked.
 - Memory use per service (`docker stats`), to decide on profiles.
 - Does the app use anything beyond `chromadb.HttpClient`?
 
