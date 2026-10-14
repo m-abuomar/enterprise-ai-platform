@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
-# Variant 2: CPU torch + pip retry/timeout env vars + pip cache mount,
-# no spaCy model download, no git.
+# Variant 2: CPU torch + pip retry/timeout env vars + pip cache mount, no git.
+# The spaCy model stays: unstructured's Markdown partitioning needs en_core_web_sm,
+# and a non-root runtime user cannot install it later. It gets its own layer.
 FROM python:3.12.13-slim AS base
 WORKDIR /app
 ENV PYTHONPATH=/app/src \
@@ -17,4 +18,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY labs/containerization/requirements.cpu.txt requirements.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m spacy download en_core_web_sm
 CMD ["sleep", "infinity"]

@@ -24,12 +24,12 @@ Headline findings:
   `sleep infinity`, repo bind-mounted). `requirements.txt` is one full `pip freeze`
   (Jupyter, pytest, ruff, pre-commit, spaCy and more all go into the image). The
   `production` stage has no entrypoint and compose never builds it.
-- **Unused dependencies:** nothing in the repo (outside `notes/`) uses spaCy except
-  the `python -m spacy download en_core_web_sm` lines in the `Dockerfile` and
-  `scripts/setup-venv.sh`. The spaCy *package* is still needed: `pip show spacy`
-  reports `Required-by: unstructured`. `llama-index-core` has nothing requiring it
-  yet is still pinned, although 1.2.7 recorded the llama-index dependencies as
-  removed (usage grep pending).
+- **Dependencies:** the spaCy model download (`python -m spacy download en_core_web_sm`
+  in the `Dockerfile` and `scripts/setup-venv.sh`) *is* needed. No repo code imports spaCy,
+  but `unstructured`'s Markdown partitioning needs the model and tries to install it at
+  runtime if missing (found in 1.7.2; see the Correction under Lab results).
+  `llama-index-core` has nothing requiring it yet is still pinned, although 1.2.7 recorded
+  the llama-index dependencies as removed (usage grep pending).
 - **Image contents risk:** `infra/oci/` holds `terraform.tfstate`,
   `terraform.tfstate.backup` and `.terraform/`, and `.dockerignore` doesn't exclude
   `infra/`, so `COPY . .` in the `production` stage would copy them into the image.
@@ -83,8 +83,9 @@ Observations:
 - No `--retries` / `--timeout` / `--resume-retries`, no CPU-only torch, no pip cache mount.
 - `git` is installed, but `requirements.txt` has no VCS requirements and `.git`
   is dockerignored, so it is probably unneeded in the image (verify).
-- The spaCy model download is a build-time network call for a model nothing in the
-  code uses (the same line is at `scripts/setup-venv.sh:11`).
+- The spaCy model download is a build-time network call. It looks unused in the repo
+  code but `unstructured`'s Markdown partitioning needs it (see the Correction under
+  Lab results). The same line is at `scripts/setup-venv.sh:11`.
 
 ### Compose (`docker-compose.yml` and `docker compose config`)
 
@@ -177,10 +178,9 @@ Observations:
 - `pip show spacy` -> `Required-by: unstructured`, so the package stays as a
   transitive dependency.
 - `pip show llama-index-core` -> `Required-by:` (empty): nothing depends on it.
-- Conclusion: remove the model download from both files in 1.7.3, then run the
-  ingestion tests (`tests/test_loaders.py`, `tests/test_ingestion_e2e.py`) to confirm
-  nothing in `unstructured` needed it. Story 1.3.2 had already dropped the model's pin
-  as unused.
+- Conclusion (SUPERSEDED in 1.7.2, see the Correction under Lab results): the model
+  download looked removable, but `unstructured` needs the model for Markdown files.
+  The grep only shows that repo code doesn't use spaCy directly.
 
 ## Implementation
 
@@ -209,14 +209,14 @@ TBD (1.7.3 and 1.7.4).
    torch) -> `dev` (adds dev/test/lab requirements; the compose target, replacing
    `deps`) and `production` (from `runtime`, copies source and `notes/`, real
    entrypoint). Layer order itself is already good; the changes are about install
-   size and speed: CPU-only torch, pip retry/timeout flags, drop the spaCy
-   download, drop `git` if unused, non-root `USER`.
+   size and speed: CPU-only torch, pip retry/timeout flags, keep the spaCy
+   model pre-installed, drop `git` if unused, non-root `USER`.
 4. **Dependency split (provisional):** `requirements.txt` (runtime, no CUDA/torch
    lines), `requirements-dev.txt` (test/lint/pre-commit), `requirements-lab.txt`
    (exists since 1.6.7; add Jupyter stack). Torch installed in the Dockerfile from
-   the CPU index. Remove the spaCy model download (the spaCy packages stay while
-   `unstructured` needs them). Remove `llama-index-core` and the packages only it
-   needed if a usage grep comes back clean.
+   the CPU index. Keep the spaCy model download, pre-installed at build time as its
+   own layer (`unstructured` needs it for Markdown). Remove `llama-index-core` and the
+   packages only it needed if a usage grep comes back clean.
    Keep exact `==` pins; verify with a fresh venv and a fresh image build.
 5. **Pin Qdrant too:** `qdrant/qdrant:latest` has the same drift risk as Chroma;
    pick the version in 1.7.2/1.7.3 (Docker Hub tag plus digest).
@@ -255,7 +255,7 @@ TBD (1.7.3 and 1.7.4).
 | `live` marker and `make test-fast`; retrieval-only CI check; path-constant audit | Story 1.6 | 1.7.5 |
 | `--top-k` override and candidate-depth sweep | Story 1.6 | 1.7.7 (optional) |
 | Pin the Qdrant image tag | 1.7.1 | 1.7.2 pick version, 1.7.3 apply |
-| Remove the spaCy model download (`Dockerfile`, `scripts/setup-venv.sh`) | 1.7.1 | 1.7.3 (then run ingestion tests) |
+| Keep the spaCy model pre-installed (own layer, no runtime auto-install); consider pinning the model | 1.7.2 | 1.7.3 |
 | Check `llama-index-core` usage; remove if unused | 1.7.1 | 1.7.2 verify, 1.7.3 remove |
 | Drop `git` from the image if unneeded; non-root `USER` | 1.7.1 | 1.7.3 |
 | Real healthchecks for `chroma`/`qdrant`; replace no-op `app` healthcheck; `service_healthy` | 1.7.1 | 1.7.4 |
@@ -393,3 +393,25 @@ and `--no-cache`.
 - V1 rebuild after a requirements change took 17m19s: the torch layer was reused (cold-to-rebuild
   gap about 1m45s) but every other package was downloaded again, because there is no pip cache
   mount. Candidate fix: V2.
+
+### Correction (1.7.2): the spaCy model IS required
+- Variant 2 (first attempt) dropped `python -m spacy download en_core_web_sm`. Running
+  `tests/test_document_loader.py` in that image as a non-root user failed 4 tests, all
+  involving `.md` files: `unstructured`'s Markdown partitioning tried to install
+  `en_core_web_sm` at runtime and hit `Permission denied` on `site-packages`. PDF, DOCX and
+  text loading were unaffected (20 passed, 4 failed).
+- A root run of `partition_md` succeeded only because it auto-installed the model at
+  runtime (needs internet; the install is lost when the container is removed).
+- The earlier conclusion "spaCy model unused" (from `grep -R spacy src tests` and Story
+  1.3.2) was wrong: no repo code imports spaCy, but an installed dependency uses it. A grep
+  for direct use is not evidence that a dependency doesn't need something.
+- Decision: keep the model download, pre-installed at build time as its own Dockerfile
+  layer after the requirements layer, and keep the line in `scripts/setup-venv.sh`. A
+  non-root runtime user cannot install it later, and offline or cloud use cannot download it.
+- Possible later improvement (not in 1.7): pin the model wheel, or avoid `unstructured` for
+  Markdown.
+- Variant 2 first-attempt numbers (before the model was restored): cold build 18m26s,
+  3.78GB disk usage, 827MB content size, pip layer 1.88GB, apt layer 13.5MB (git removed;
+  it was 117MB with git), `no-git` confirmed, torch `2.13.0+cpu`. Largest remaining
+  packages: torch 750MB, llvmlite 173MB, spacy 129MB, transformers 109MB, scipy 109MB,
+  kubernetes 83MB.
