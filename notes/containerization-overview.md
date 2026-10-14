@@ -365,3 +365,31 @@ TBD (1.7.5).
 - Plan for 1.7.3: set `HF_HOME` to an explicit path (for example `/hf-cache`) and mount a
   named volume there, instead of relying on `/root/.cache`, so it keeps working when the
   container runs as a non-root user.
+
+  
+### Build measurements (2026-10-13/14)
+Times depend on network and disk speed, so compare ratios, not absolute times. Scratch
+Dockerfiles are in `labs/containerization/`. Cold builds used `docker builder prune -af`
+and `--no-cache`.
+
+| Variant | Cold build | Rebuild after requirements change | Disk usage | Content size | Layers |
+|---|---|---|---|---|---|
+| Baseline (current Dockerfile, CUDA torch) | 43m30s | not measured | 10.5GB | 3.43GB | pip layer 6.82GB |
+| V1: CPU-only torch (`--index-url .../whl/cpu`) | 19m01s | 17m19s | 3.97GB | 887MB | torch 920MB + other deps 1.91GB |
+| V2: optimized | pending | pending | pending | pending | pending |
+
+- The baseline build reproduces the existing app image exactly (10.5GB / 3.43GB / 6.82GB layer).
+- Baseline torch is `2.13.0+cu130`; `torch.cuda.is_available()` is False in the container
+  (no GPU is passed through). V1 torch is `2.13.0+cpu`.
+- Baseline site-packages: nvidia 2.7GB, torch 1.2GB, triton 691MB (CUDA-only parts about 3.4GB).
+  Next largest: llvmlite 173MB, spacy 129MB, transformers 109MB, scipy 109MB, kubernetes 83MB.
+- V1 vs baseline: cold build -56%, disk usage -62%, content size -74%.
+  `requirements.cpu.txt` drops 20 lines (torch, triton, 15 `nvidia-*`, 3 `cuda-*`).
+- Tests (`tests/test_loaders.py`, `tests/test_document_loader.py`): 24 passed on the baseline
+  (app container) and 24 passed on V1.
+- BuildKit step times from the build logs: baseline pip install 1184s, export/unpack 1367s
+  (unpack alone 510s). V1 export/unpack 490s (232s unpack). Exporting the image is about half
+  the build time, so reducing image size cuts cost twice (download and export).
+- V1 rebuild after a requirements change took 17m19s: the torch layer was reused (cold-to-rebuild
+  gap about 1m45s) but every other package was downloaded again, because there is no pip cache
+  mount. Candidate fix: V2.
