@@ -376,7 +376,7 @@ and `--no-cache`.
 |---|---|---|---|---|---|
 | Baseline (current Dockerfile, CUDA torch) | 43m30s | not measured | 10.5GB | 3.43GB | pip layer 6.82GB |
 | V1: CPU-only torch (`--index-url .../whl/cpu`) | 19m01s | 17m19s | 3.97GB | 887MB | torch 920MB + other deps 1.91GB |
-| V2: optimized | pending | pending | pending | pending | pending |
+| V2: CPU torch + pip env vars + pip cache mount, no git, spaCy model kept | 18m26s* | 7m18s | 3.81GB | 840MB | torch 920MB + other deps 1.88GB; apt 13.5MB |
 
 - The baseline build reproduces the existing app image exactly (10.5GB / 3.43GB / 6.82GB layer).
 - Baseline torch is `2.13.0+cu130`; `torch.cuda.is_available()` is False in the container
@@ -415,3 +415,13 @@ and `--no-cache`.
   it was 117MB with git), `no-git` confirmed, torch `2.13.0+cpu`. Largest remaining
   packages: torch 750MB, llvmlite 173MB, spacy 129MB, transformers 109MB, scipy 109MB,
   kubernetes 83MB.
+- *V2 cold time was measured before the spaCy model layer was restored; the model layer added
+  under a minute (cached rebuild total 30s). Final V2 image: 3.81GB disk, 840MB content;
+  24 tests passed as a non-root user; `import en_core_web_sm` works.
+- V2 vs baseline: cold build -58%, disk usage -64%, content size -75%. V2 vs V1:
+  requirements-change rebuild -58% (17m19s -> 7m18s), thanks to the pip cache mount.
+- Recommended combination for 1.7.3: CPU-only torch from the PyTorch CPU index (version pinned
+  to 2.13.0), pip retry/timeout/resume env vars, pip cache mount, no `git`, spaCy model
+  pre-installed as its own layer, runtime requirements without torch/CUDA/triton lines.
+  Next size reduction (1.7.3): move Jupyter, pytest, ruff, pre-commit and other dev/lab
+  packages out of the runtime requirements (the non-torch layer is still 1.88GB).
