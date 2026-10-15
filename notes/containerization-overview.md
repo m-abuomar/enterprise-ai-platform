@@ -425,3 +425,20 @@ and `--no-cache`.
   pre-installed as its own layer, runtime requirements without torch/CUDA/triton lines.
   Next size reduction (1.7.3): move Jupyter, pytest, ruff, pre-commit and other dev/lab
   packages out of the runtime requirements (the non-torch layer is still 1.88GB).
+
+  
+### Healthcheck tooling and memory (2026-10-15)
+- `chroma` image: has `sh`, but no `curl`, `python3` or `wget`. `qdrant` image: has `sh`, but no
+  `curl`, `wget` or `bash`. A compose healthcheck inside either container cannot use HTTP clients.
+- Endpoints respond from the host: Chroma `GET /api/v2/heartbeat` -> 200 (port 8001), Qdrant
+  `GET /readyz` -> 200 (port 6333).
+- Options for 1.7.4: (1) a tool-free `CMD-SHELL` check that reads `/proc/net/tcp` for the listening
+  port (tested in this lab); (2) an app-side wait script (the app image has python) that does the
+  HTTP heartbeat/readyz check, used by `make up`; (3) a sidecar. Likely (1) plus (2).
+- Idle memory (docker stats): chroma 22.7MiB, app 11.8MiB, pgvector 52.9MiB, qdrant 245.6MiB
+  (about 333MiB total). WSL2 `free -m`: total 6853, used 2435, available 4155, swap used 568.
+- With qdrant and pgvector stopped: chroma 21.9MiB, app 10.6MiB; `free -m` used 2348, available
+  4255 (about 90-100MB less system memory in use, about 300MiB less in docker stats).
+- Decision 7 (compose profiles for qdrant/pgvector) is downgraded to an optional tidy-up: it saves
+  about 300MiB of 6.7GiB. The real memory pressure is model loading in the app container and
+  Ollama on the host; these readings are idle only, not under load.
