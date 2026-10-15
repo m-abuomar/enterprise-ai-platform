@@ -488,3 +488,15 @@ and `--no-cache`.
 9. **Lesson:** a grep of repo code is not evidence that an installed dependency does not need
    something (the spaCy model). Test as a non-root user, and don't rely on runtime
    auto-install fallbacks that hide a missing dependency.
+
+
+### Stale bind mount incident (2026-10-15)
+- After the containers had run through a restart, `/app` inside the `app` container was empty
+  (`ls /app` printed nothing) although the repo files existed on the host, so
+  `docker compose exec app python labs/containerization/chroma_count.py` failed with
+  "No such file or directory".
+- Likely cause: a stale bind mount after a Docker/WSL restart (not confirmed).
+- Fix used: `docker compose up -d --force-recreate --no-deps app`. `--no-deps` matters:
+  without it Compose can recreate chroma/qdrant/pgvector too, and with today's compose
+  that would wipe the Chroma index.
+- For 1.7.4: add an "app mount is populated" check to the Makefile and dev workflow notes.
