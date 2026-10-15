@@ -1,0 +1,7 @@
+# Lab only: adds a /data mount to chroma. Used later with -f docker-compose.yml -f <this file>.
+services:
+  chroma:
+    volumes:
+      - chroma-data-test:/data
+volumes:
+  chroma-data-test:

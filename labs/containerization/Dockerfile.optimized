@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+# Variant 2: CPU torch + pip retry/timeout env vars + pip cache mount, no git.
+# The spaCy model stays: unstructured's Markdown partitioning needs en_core_web_sm,
+# and a non-root runtime user cannot install it later. It gets its own layer.
+FROM python:3.12.13-slim AS base
+WORKDIR /app
+ENV PYTHONPATH=/app/src \
+    PIP_RETRIES=10 \
+    PIP_TIMEOUT=60 \
+    PIP_RESUME_RETRIES=10 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS deps
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+COPY labs/containerization/requirements.cpu.txt requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m spacy download en_core_web_sm
+CMD ["sleep", "infinity"]

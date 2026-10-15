@@ -1,0 +1,3 @@
+FROM ubuntu:latest
+COPY . /ctx
+RUN du -sh /ctx && du -sh /ctx/* /ctx/.[!.]* 2>/dev/null | sort -h | tail -12
