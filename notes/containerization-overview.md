@@ -500,3 +500,17 @@ and `--no-cache`.
   without it Compose can recreate chroma/qdrant/pgvector too, and with today's compose
   that would wipe the Chroma index.
 - For 1.7.4: add an "app mount is populated" check to the Makefile and dev workflow notes.
+
+
+## Implementation log (1.7.3)
+- `e99c3df`: `docker-compose.yml` chroma volume is now `chroma-data:/data` (was `/chroma/chroma`);
+  images pinned to `chromadb/chroma:1.5.9` and `qdrant/qdrant:v1.19.1`. Verified on the real
+  compose: `capstone_docs` total=607 primary=98 after re-ingest, unchanged after
+  `--force-recreate chroma` and after `docker compose down` + `up -d`. The qdrant (5.6MB) and
+  pgvector (65MB) volumes already held data.
+- `42ff74d`: `.dockerignore` adds `infra` and `eval/results`. `COPY . /ctx` context 414MB -> 5.3MB,
+  checked against the real `.dockerignore` via a Dockerfile read from stdin.
+- `4fbfb62`: `HF_HOME=/hf-cache` plus named volume `hf-cache` on the app service. The first
+  `make rag-demo` downloaded the embedding model (cache 88MB); after `--force-recreate --no-deps
+  app` no download occurred.
+- The `Check .env.example sync with docker-compose.yml` hook passed on each compose change.
