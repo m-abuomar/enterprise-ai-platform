@@ -442,3 +442,16 @@ and `--no-cache`.
 - Decision 7 (compose profiles for qdrant/pgvector) is downgraded to an optional tidy-up: it saves
   about 300MiB of 6.7GiB. The real memory pressure is model loading in the app container and
   Ollama on the host; these readings are idle only, not under load.
+
+- Tool-free port check (tested in this lab): reading `/proc/net/tcp` and `/proc/net/tcp6` for a
+  listening socket (state 0A) works in both images. chroma port 8000 (hex 1F40) -> LISTENING;
+  chroma port 8001 (hex 1F41, unused) -> NOT-LISTENING (negative control); qdrant port 6333
+  (hex 18BD) -> LISTENING. It proves the port is open, not that the service is ready.
+
+### llama-index usage (2026-10-15)
+- `grep -RIn llama_index src tests labs notebooks scripts` matched only
+  `labs/rag_stack_hello.py` (Story 4 smoke-check script: `from llama_index.core import Document`).
+  Nothing in `src/`, `tests/`, `notebooks/` or `scripts/` uses it.
+- Decision: `llama-index-core` (and the packages only it needs) belongs in
+  `requirements-lab.txt`, not in the runtime requirements. This replaces the earlier idea of
+  removing it outright.
