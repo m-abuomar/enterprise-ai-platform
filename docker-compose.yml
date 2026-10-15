@@ -5,6 +5,7 @@ services:
       target: deps
     volumes:
       - .:/app
+      - hf-cache:/hf-cache
     ports:
       - "8000:8000"
     tty: true
@@ -22,6 +23,7 @@ services:
       - PGVECTOR_USER=capstone
       - PGVECTOR_DB=capstone_vectors
       - PGVECTOR_PASSWORD=${PGVECTOR_PASSWORD}
+      - HF_HOME=/hf-cache
     restart: unless-stopped
     depends_on:
       chroma:
@@ -77,3 +79,4 @@ volumes:
   chroma-data:
   qdrant_data:
   pgvector_data:
+  hf-cache:
