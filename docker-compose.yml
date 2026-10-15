@@ -38,16 +38,16 @@ services:
       start_period: 5s
 
   chroma:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     container_name: chroma
     ports:
       - "8001:8000"
     volumes:
-      - chroma-data:/chroma/chroma
+      - chroma-data:/data
     restart: unless-stopped
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.19.1
     ports:
       - "6333:6333"
       - "6334:6334"
@@ -67,7 +67,7 @@ services:
       - pgvector_data:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U capstone -d capstone_vectors"]
+      test: [ "CMD-SHELL", "pg_isready -U capstone -d capstone_vectors" ]
       interval: 5s
       timeout: 5s
       retries: 10
