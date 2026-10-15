@@ -10,3 +10,5 @@ notebooks/*.ipynb_checkpoints
 .env
 .vscode
 .devcontainer
+infra
+eval/results
