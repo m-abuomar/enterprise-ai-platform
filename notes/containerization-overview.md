@@ -197,7 +197,7 @@ TBD (1.7.3 and 1.7.4).
      2026-09-29, dev321 pushed 2026-10-09). Stronger pin option:
      `chromadb/chroma:1.5.9@sha256:<digest>`.
    - Keep the Python client at 1.5.9 so client and server don't drift.
-2. **Chroma persist path (hypothesis):** Chroma's Docker guide mounts data at
+2. **Chroma persist path (confirmed in 1.7.2):** Chroma's Docker guide mounts data at
    `/data`; our compose mounts `chroma-data` at `/chroma/chroma`, and the image
    declares no volume. If the server writes to `/data`, the index sits in the
    container's writable layer: it survives `stop`/`start` and is lost when
@@ -266,7 +266,7 @@ TBD (1.7.3 and 1.7.4).
 | Makefile lifecycle targets (`logs`, `ps`, `clean`, `test-fast`) | 1.7.1 | 1.7.4 / 1.7.5 |
 | Client-only Chroma package instead of full `chromadb` | 1.7.1 | 1.7.2 check, 1.7.3 decide |
 
-## Open questions for 1.7.2
+## Open questions for 1.7.2 (answered in 1.7.2; see Lab results)
 
 - Does the image's `/config.yaml` set `persist_path` to `/data`?
   (`docker cp chroma:/config.yaml ./chroma-config.yaml`)
@@ -289,7 +289,7 @@ TBD (1.7.5).
 ## Known limitations
 
 - Laptop is the single point of failure for the planned cloud-proxy topology.
-- Chroma persistence cause unconfirmed until 1.7.2.
+- Chroma persistence cause confirmed in 1.7.2: the volume was mounted at the wrong path.
 - Not yet inspected: `.github/workflows/dev-env.yml`, `scripts/setup-venv.sh`
   (only line 11 seen), `.devcontainer/`, `config.yml`, `.env`.
 - Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
@@ -313,7 +313,7 @@ TBD (1.7.5).
 
 ## Status
 
-1.7.1 complete. Next: 1.7.2 (Lab).
+1.7.1 and 1.7.2 complete. Next: 1.7.3 (Build).
 ## Lab results (1.7.2)
 
 ### Chroma persistence (2026-10-13)
@@ -455,3 +455,36 @@ and `--no-cache`.
 - Decision: `llama-index-core` (and the packages only it needs) belongs in
   `requirements-lab.txt`, not in the runtime requirements. This replaces the earlier idea of
   removing it outright.
+
+### .dockerignore context test (2026-10-15)
+- `COPY . /ctx` with the current `.dockerignore`: 414MB, of which `infra/` is 409MB
+  (Terraform `.terraform/` provider binaries plus state files).
+- With `infra` and `eval/results` added (lab file
+  `labs/containerization/Dockerfile.ctx.dockerignore`): 5.3MB (-98.7%). `notes/` (260KB)
+  stays because it is the indexed corpus.
+- Fix for 1.7.3: add `infra` and `eval/results` to `.dockerignore`. This also keeps
+  Terraform state out of any image built with `COPY . .`.
+
+## Lab conclusions and updated plan for 1.7.3/1.7.4 (from 1.7.2)
+
+1. **Chroma:** change the volume mount from `/chroma/chroma` to `/data` (reuse the existing empty
+   `chroma-data` volume); pin `chromadb/chroma:1.5.9`; run `make rag-demo` once afterwards.
+   Add a persistence regression test in 1.7.5 (recreate the container, count must not change).
+2. **Other pins:** `qdrant/qdrant:v1.19.1`; keep `pgvector/pgvector:pg16` (digest recorded);
+   base image already `python:3.12.13-slim`.
+3. **Dockerfile:** CPU-only torch (version pinned to 2.13.0, from the PyTorch CPU index), pip
+   retry/timeout/resume env vars, pip cache mount, no `git`, spaCy model pre-installed as its
+   own layer. A non-root `USER` needs the model pre-installed and a writable `HF_HOME`.
+4. **Requirements split:** runtime `requirements.txt` without torch/CUDA/triton lines;
+   `requirements-dev.txt` for pytest, ruff, pre-commit; `requirements-lab.txt` for Jupyter and
+   `llama-index-core` (only `labs/rag_stack_hello.py` uses it). Update `scripts/setup-venv.sh`
+   and the CI workflow to match.
+5. **Hugging Face cache:** set `HF_HOME` explicitly and mount a named volume, so the embedding
+   and reranker models survive container recreation.
+6. **`.dockerignore`:** add `infra` and `eval/results`.
+7. **Healthchecks (1.7.4):** tool-free `/proc/net/tcp` check inside chroma/qdrant plus an
+   app-side HTTP wait; replace the app's no-op healthcheck; `service_healthy` dependencies.
+8. **Compose profiles** for qdrant/pgvector: optional tidy-up only (about 300MiB of 6.7GiB).
+9. **Lesson:** a grep of repo code is not evidence that an installed dependency does not need
+   something (the spaCy model). Test as a non-root user, and don't rely on runtime
+   auto-install fallbacks that hide a missing dependency.
