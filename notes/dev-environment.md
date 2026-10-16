@@ -7,10 +7,10 @@ This project supports two isolation strategies:
 - **Docker Compose + Dev Containers (primary/recommended):** the container
   itself provides isolation. Do NOT create a venv inside the container —
   it's redundant since dependencies are installed directly into the
-  container's Python via `pip install -r requirements.txt` at build time.
+  container's Python at build time (the `dev` stage of the Dockerfile installs CPU-only torch, then `requirements.txt` and `requirements-dev.txt`).
 
 - **Plain venv (no Docker):** for contributors not using Docker, create a
-  local `.venv` at the repo root and install `requirements.txt` into it as
+  local `.venv` at the repo root with `make venv` (CPU-only torch, then `requirements-notebooks.txt`, which includes the runtime and dev files) as
   usual. This keeps the two paths independent and avoids stale interactions
   (e.g. accidentally launching an integration terminal with a
   host-.venv active while also attached to the container).
