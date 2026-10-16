@@ -1,6 +1,7 @@
 # Extra packages for re-running notebooks/04 (the RAGAS cells) and notebooks/06 (the Story 1.6 lab).
-# NOT part of the project: install into a SEPARATE venv, on top of requirements.txt:
-#     pip install -r requirements.txt
+# NOT part of the project: install into a SEPARATE venv, on top of requirements-notebooks.txt:
+#     pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+#     pip install -r requirements-notebooks.txt
 #     pip install -r requirements-lab.txt
 # ragas, datasets, instructor and openai were removed from requirements.txt in chore/remove-ragas.
 # The lab ran with langchain-community 0.4.1 because ragas 0.4.3 cannot be imported with 0.4.2;

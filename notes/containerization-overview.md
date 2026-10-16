@@ -488,3 +488,60 @@ and `--no-cache`.
 9. **Lesson:** a grep of repo code is not evidence that an installed dependency does not need
    something (the spaCy model). Test as a non-root user, and don't rely on runtime
    auto-install fallbacks that hide a missing dependency.
+
+
+### Stale bind mount incident (2026-10-15)
+- After the containers had run through a restart, `/app` inside the `app` container was empty
+  (`ls /app` printed nothing) although the repo files existed on the host, so
+  `docker compose exec app python labs/containerization/chroma_count.py` failed with
+  "No such file or directory".
+- Likely cause: a stale bind mount after a Docker/WSL restart (not confirmed).
+- Fix used: `docker compose up -d --force-recreate --no-deps app`. `--no-deps` matters:
+  without it Compose can recreate chroma/qdrant/pgvector too, and with today's compose
+  that would wipe the Chroma index.
+- For 1.7.4: add an "app mount is populated" check to the Makefile and dev workflow notes.
+
+
+## Implementation log (1.7.3)
+- `e99c3df`: `docker-compose.yml` chroma volume is now `chroma-data:/data` (was `/chroma/chroma`);
+  images pinned to `chromadb/chroma:1.5.9` and `qdrant/qdrant:v1.19.1`. Verified on the real
+  compose: `capstone_docs` total=607 primary=98 after re-ingest, unchanged after
+  `--force-recreate chroma` and after `docker compose down` + `up -d`. The qdrant (5.6MB) and
+  pgvector (65MB) volumes already held data.
+- `42ff74d`: `.dockerignore` adds `infra` and `eval/results`. `COPY . /ctx` context 414MB -> 5.3MB,
+  checked against the real `.dockerignore` via a Dockerfile read from stdin.
+- `4fbfb62`: `HF_HOME=/hf-cache` plus named volume `hf-cache` on the app service. The first
+  `make rag-demo` downloaded the embedding model (cache 88MB); after `--force-recreate --no-deps
+  app` no download occurred.
+- The `Check .env.example sync with docker-compose.yml` hook passed on each compose change.
+
+
+### Requirements split and Dockerfile rewrite (1.7.3, 2026-10-16)
+- `requirements.txt` is now runtime only (162 packages; no torch, CUDA or triton). New
+  `requirements-dev.txt` (17 packages: pytest, ruff, pre-commit, fpdf2, python-docx and their
+  dependencies; starts with `-r requirements.txt`) and `requirements-notebooks.txt` (91 packages:
+  Jupyter, pandas, matplotlib, langchain-ollama, llama-index-core and more; starts with
+  `-r requirements-dev.txt`). `requirements-lab.txt` (the ragas extras) is unchanged apart from its
+  install header. `exceptiongroup` and `tomli` (Python < 3.11 only) were dropped.
+- The split was computed from installed package metadata (transitive closure of root packages,
+  including extras such as `httpx[http2]` and `uvicorn[standard]`). The first version of the
+  script ignored extras and left 15 packages unclassified; it was fixed before use.
+- `Dockerfile` stages: `base` -> `runtime-deps` (CPU torch 2.13.0 from the PyTorch CPU index,
+  runtime requirements, spaCy model; pip cache mounts and retry/timeout/resume env vars) -> `dev`
+  (adds requirements-dev; the compose target, replacing `deps`) and `production` (runtime only,
+  `COPY . .`, placeholder CMD). `git` is no longer installed.
+- Throwaway-build checks: production image 3.17GB disk / 695MB content, dev image 3.29GB / 727MB
+  (baseline 10.5GB / 3.43GB). `pytest` is absent from the runtime image, all four document
+  formats load there as a non-root user, and the dev image passes the 24 loader tests and the CI
+  smoke import.
+- Dependency missed by the split: `tiktoken` (imported lazily by langchain's `TokenTextSplitter`)
+  had landed in the notebooks file, and `test_get_chunking_strategy_returns_token` failed with
+  `ImportError`. It now lives in the runtime file and the suite is back to 315 passed, 2 xfailed
+  (the 1.6.5 baseline). Lesson: lazily imported packages are invisible to import greps and to
+  dependency metadata, so the full test suite is the real check. 1.7.5 should add a
+  runtime-image smoke test that exercises every plugin.
+- `docker compose build app` with nothing changed: 7s; after the tiktoken requirement change: 4m10s.
+  The `dev` stage does not copy source, so source-only edits never invalidate any layer.
+- Fresh venv check (`scripts/setup-venv.sh` in an empty directory): 4m28s, `pip check` clean,
+  torch 2.13.0+cpu, spaCy model installed, imports OK.
+- Full suite: 315 passed, 2 xfailed in 9m03s. The production-data guard read 609 total / 98 primary.

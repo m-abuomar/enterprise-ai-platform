@@ -63,8 +63,12 @@ Two supported paths — pick one:
    Or use the scripted setup: `make venv` (runs `scripts/setup-venv.sh`).
 3. Install dependencies:
 ```bash
-   pip install -r requirements.txt
+   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+   pip install -r requirements-notebooks.txt
+   python -m spacy download en_core_web_sm
 ```
+   `requirements.txt` is runtime only; `requirements-dev.txt` adds pytest/ruff/pre-commit and
+   `requirements-notebooks.txt` adds Jupyter (each includes the one before). `make venv` runs all of this.
 4. `make check-ollama`, `make check-chroma`, `make check-qdrant`, and
    `make check-pgvector` target the Docker container and won't work on this
    path. With the venv activated, run the healthchecks directly instead —
@@ -591,5 +595,8 @@ enterprise-ai-platform/
 ├── .env.example                # Environment variable template (secrets/deployment)
 ├── config.yml                  # Tunable application defaults (version-controlled)
 ├── pyproject.toml              # Ruff + pytest configuration (incl. pythonpath = ["src"])
-└── requirements.txt
+├── requirements.txt            # Runtime dependencies (pinned; no torch/CUDA, see Dockerfile)
+├── requirements-dev.txt        # + pytest, ruff, pre-commit (includes requirements.txt)
+├── requirements-notebooks.txt  # + Jupyter and notebook libraries (includes requirements-dev.txt)
+└── requirements-lab.txt        # RAGAS lab extras (separate venv)
 ```
