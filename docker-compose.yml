@@ -2,7 +2,7 @@ services:
   app:
     build:
       context: .
-      target: deps
+      target: dev
     volumes:
       - .:/app
       - hf-cache:/hf-cache
