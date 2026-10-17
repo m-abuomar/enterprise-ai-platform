@@ -122,7 +122,13 @@ def connect(config: AppConfig):
     from eai.vector_db_adapters import get_adapter
 
     adapter = get_adapter(config.vector_db, get_embedding_provider_from_config(config))
-    adapter.connect()
+    try:
+        adapter.connect()
+    except Exception as exc:  # each adapter fails differently (Chroma raises ValueError)
+        raise EvaluationError(
+            f"cannot connect to the {config.vector_db!r} vector database "
+            f"({type(exc).__name__}: {exc}). Is the stack running? Start it with `make up`."
+        ) from exc
     llm_provider = get_llm_provider_from_config(config)
 
     def answer_for(run_config: AppConfig) -> Callable[[str], Any]:

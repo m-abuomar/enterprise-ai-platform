@@ -10,6 +10,7 @@ from tests.production_guard import (
     PRODUCTION_COLLECTION,
     CollectionCounts,
     chroma_endpoint,
+    describe_baseline,
     describe_change,
     reachable,
     snapshot,
@@ -40,7 +41,7 @@ def _baseline() -> CollectionCounts | None:
 def pytest_report_header(config):
     if _connect() is None:
         return "production-data guard: inactive (Chroma not reachable)"
-    return f"production-data guard: {PRODUCTION_COLLECTION} = {_baseline() or 'absent'}"
+    return f"production-data guard: {PRODUCTION_COLLECTION} = {describe_baseline(_baseline())}"
 
 
 @pytest.fixture(scope="session", autouse=True)
