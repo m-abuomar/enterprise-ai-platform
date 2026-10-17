@@ -545,3 +545,18 @@ and `--no-cache`.
 - Fresh venv check (`scripts/setup-venv.sh` in an empty directory): 4m28s, `pip check` clean,
   torch 2.13.0+cpu, spaCy model installed, imports OK.
 - Full suite: 315 passed, 2 xfailed in 9m03s. The production-data guard read 609 total / 98 primary.
+
+
+### 1.7.3 verification results (2026-10-17)
+- CI (Dev Environment workflow, cold runner): build step 2m08s (previous run 3m10s), test step
+  3m38s (previous 2m53s), total 5m46s vs 6m03s. Identical results: 311 passed, 5 skipped,
+  1 xfailed (the runner has no Ollama, so live tests skip; the production-data guard reads
+  `capstone_docs = absent` on the fresh CI database). The differences are within run-to-run
+  variation; GitHub runners download fast, so the CUDA saving shows little in CI. The saving is
+  local: image size and slow-network builds.
+- Warm rebuild after a source-only edit: `docker compose build app` 9s (the dev stage does not
+  copy source); `--target production` 5s (only the `COPY . .` layer re-runs).
+- `docker system df` after the change: images 5.19GB (was 12.4GB), build cache 5.96GB
+  (5.71GB reclaimable), volumes 2.33GB (including the new `hf-cache`).
+- Follow-ups: CI `pytest -rs --durations=15` (list skip reasons and slowest tests) in 1.7.5;
+  BuildKit layer cache for GitHub Actions (Stage 10).
