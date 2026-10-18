@@ -7,7 +7,7 @@ services:
       - .:/app
       - hf-cache:/hf-cache
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     tty: true
     stdin_open: true
     extra_hosts:
@@ -49,7 +49,7 @@ services:
     image: chromadb/chroma:1.5.9
     container_name: chroma
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     volumes:
       - chroma-data:/data
     restart: unless-stopped
@@ -64,8 +64,8 @@ services:
     image: qdrant/qdrant:v1.19.1
     profiles: [dbs]
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
@@ -84,7 +84,7 @@ services:
       POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD}
       POSTGRES_DB: capstone_vectors
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgvector_data:/var/lib/postgresql/data
     restart: unless-stopped
