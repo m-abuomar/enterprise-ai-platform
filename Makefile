@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -7,6 +7,10 @@ help:
 	@echo "  up-dbs        - Also start Qdrant + pgvector (tests, comparisons)"
 	@echo "  down          - Stop all services, including Qdrant and pgvector"
 	@echo "  shell         - Open a shell in the dev container"
+	@echo "  logs          - Follow service logs (usage: make logs [SERVICE=chroma])"
+	@echo "  ps            - Show all services and their health"
+	@echo "  clean         - Remove containers and dangling images (data volumes are kept)"
+	@echo "  check-mount   - Verify the app container can see the repo (stale bind mount check)"
 	@echo "  venv          - Set up the host Python virtualenv"
 	@echo "  test          - Run the test suite"
 	@echo "  check-ollama  - Verify Ollama connectivity"
@@ -38,6 +42,19 @@ down:
 	docker compose --profile dbs down
 shell:
 	docker compose exec app bash
+logs:
+	docker compose --profile dbs logs -f --tail=100 $(SERVICE)
+ps:
+	docker compose --profile dbs ps
+clean:
+	docker compose --profile dbs down --remove-orphans
+	docker image prune -f
+	@echo "Containers removed. Data volumes kept (use make reset-db DB=... to empty a database)."
+check-mount:
+	@docker compose exec -T app test -f /app/config.yml -a -f /app/src/eai/settings.py \
+		&& echo "OK: the app container sees the repo at /app" \
+		|| { echo "Error: the app container cannot see the repo (not running, or the bind mount is empty/stale)."; \
+			echo "Fix: make up, or docker compose up -d --force-recreate --no-deps app"; exit 1; }
 venv:
 	./scripts/setup-venv.sh
 test: up-dbs
