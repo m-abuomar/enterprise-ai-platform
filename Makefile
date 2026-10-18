@@ -1,10 +1,11 @@
-.PHONY: help build up down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up up-dbs down shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
 	@echo "  build         - Build the dev container"
-	@echo "  up            - Start the dev container"
-	@echo "  down          - Stop the dev container"
+	@echo "  up            - Start app + Chroma (the production stack)"
+	@echo "  up-dbs        - Also start Qdrant + pgvector (tests, comparisons)"
+	@echo "  down          - Stop all services, including Qdrant and pgvector"
 	@echo "  shell         - Open a shell in the dev container"
 	@echo "  venv          - Set up the host Python virtualenv"
 	@echo "  test          - Run the test suite"
@@ -31,21 +32,23 @@ build:
 	docker compose build
 up:
 	docker compose up -d --build
+up-dbs:
+	docker compose --profile dbs up -d --wait
 down:
-	docker compose down
+	docker compose --profile dbs down
 shell:
 	docker compose exec app bash
 venv:
 	./scripts/setup-venv.sh
-test:
+test: up-dbs
 	docker compose exec app pytest
 check-ollama:
 	docker compose exec app python -m eai.scripts.check_ollama
 check-chroma:
 	docker compose exec app python -m eai.scripts.check_chroma
-check-qdrant:
+check-qdrant: up-dbs
 	docker compose exec app python -m eai.scripts.check_qdrant
-check-pgvector:
+check-pgvector: up-dbs
 	docker compose exec app python -m eai.scripts.check_pgvector
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
@@ -64,7 +67,7 @@ rag-query:
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.rag_eval $(ARGS)
-compare-dbs:
+compare-dbs: up-dbs
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
 	@if [ -z "$(DB)" ]; then \

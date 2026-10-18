@@ -18,7 +18,7 @@ jobs:
         run: docker compose build app
 
       - name: Start container
-        run: docker compose up -d app
+        run: docker compose --profile dbs up -d app
 
       - name: Smoke test — Python version
         run: docker compose exec -T app python --version
