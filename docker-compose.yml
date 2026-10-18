@@ -27,17 +27,21 @@ services:
     restart: unless-stopped
     depends_on:
       chroma:
-        condition: service_started
+        condition: service_healthy
       qdrant:
-        condition: service_started
+        condition: service_healthy
       pgvector:
         condition: service_healthy
     healthcheck:
-      test: [ "CMD", "python", "-c", "import sys; sys.exit(0)" ]
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://chroma:8000/api/v2/heartbeat', timeout=3); u.urlopen('http://qdrant:6333/readyz', timeout=3)"
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
-      start_period: 5s
+      start_period: 10s
 
   chroma:
     image: chromadb/chroma:1.5.9
@@ -47,6 +51,12 @@ services:
     volumes:
       - chroma-data:/data
     restart: unless-stopped
+    healthcheck:
+      test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:1F40:0A) exit 0;; esac; done < $$f; done; exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
   qdrant:
     image: qdrant/qdrant:v1.19.1
@@ -56,6 +66,12 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
+    healthcheck:
+      test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:18BD:0A) exit 0;; esac; done < $$f; done; exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
   pgvector:
     image: pgvector/pgvector:pg16
