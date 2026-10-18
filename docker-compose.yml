@@ -25,6 +25,7 @@ services:
       - PGVECTOR_PASSWORD=${PGVECTOR_PASSWORD}
       - HF_HOME=/hf-cache
     restart: unless-stopped
+    mem_limit: 2g
     depends_on:
       chroma:
         condition: service_healthy
@@ -53,6 +54,7 @@ services:
     volumes:
       - chroma-data:/data
     restart: unless-stopped
+    mem_limit: 512m
     healthcheck:
       test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:1F40:0A) exit 0;; esac; done < $$f; done; exit 1'
       interval: 10s
@@ -69,6 +71,7 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
+    mem_limit: 1g
     healthcheck:
       test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:18BD:0A) exit 0;; esac; done < $$f; done; exit 1'
       interval: 10s
@@ -88,6 +91,7 @@ services:
     volumes:
       - pgvector_data:/var/lib/postgresql/data
     restart: unless-stopped
+    mem_limit: 512m
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U capstone -d capstone_vectors" ]
       interval: 5s
