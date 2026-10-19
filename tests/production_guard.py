@@ -64,3 +64,10 @@ def describe_change(before: CollectionCounts | None, after: CollectionCounts | N
         "production data (use a dedicated test collection). Run `make rag-demo` to restore "
         "the index."
     )
+
+
+def describe_baseline(counts: CollectionCounts | None) -> str:
+    """How the pytest header describes the production collection's starting state."""
+    if counts is None:
+        return "absent - run `make rag-demo` to create it"
+    return str(counts)

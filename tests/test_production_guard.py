@@ -6,6 +6,7 @@ from tests.production_guard import (
     PRODUCTION_COLLECTION,
     CollectionCounts,
     chroma_endpoint,
+    describe_baseline,
     describe_change,
     reachable,
     snapshot,
@@ -83,6 +84,17 @@ def test_any_difference_is_a_change(before, after):
 
 def test_a_missing_collection_is_described_as_absent():
     assert "absent" in describe_change(CollectionCounts(1, 1), None)
+
+
+def test_the_header_tells_you_how_to_restore_an_absent_collection():
+    message = describe_baseline(None)
+
+    assert message.startswith("absent")
+    assert "make rag-demo" in message
+
+
+def test_the_header_shows_the_counts_when_the_collection_exists():
+    assert describe_baseline(CollectionCounts(609, 98)) == "609 total / 98 primary"
 
 
 def test_chroma_endpoint_defaults_and_env_overrides():

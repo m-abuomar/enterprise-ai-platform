@@ -284,12 +284,18 @@ TBD (1.7.3 and 1.7.4).
 
 ## Test results
 
-TBD (1.7.5).
+TBD (1.7.5). The 1.7.4 verification results are in the 1.7.4 implementation log below.
 
 ## Known limitations
 
 - Laptop is the single point of failure for the planned cloud-proxy topology.
 - Chroma persistence cause confirmed in 1.7.2: the volume was mounted at the wrong path.
+- The live golden-set test (`tests/test_evaluation_live.py`) is sensitive to the model's wording:
+  it matches literal key phrases, and the failing case varied between runs in 1.7.4 (cause open).
+- The dev container user is UID 1000; a host with a different UID cannot write into the bind
+  mount until a UID build argument is added.
+- Chroma's default ONNX model is cached in `/home/app/.cache`, outside any volume, and is
+  downloaded again when the app container is recreated.
 - Not yet inspected: `.github/workflows/dev-env.yml`, `scripts/setup-venv.sh`
   (only line 11 seen), `.devcontainer/`, `config.yml`, `.env`.
 - Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
@@ -313,7 +319,8 @@ TBD (1.7.5).
 
 ## Status
 
-1.7.1 and 1.7.2 complete. Next: 1.7.3 (Build).
+1.7.1 to 1.7.3 complete (1.7.3 merged). 1.7.4 (Build) implemented on branch
+`build/1.7.4-container-runtime-and-ux`, PR pending. Next: 1.7.5 (Test).
 ## Lab results (1.7.2)
 
 ### Chroma persistence (2026-10-13)
@@ -545,3 +552,58 @@ and `--no-cache`.
 - Fresh venv check (`scripts/setup-venv.sh` in an empty directory): 4m28s, `pip check` clean,
   torch 2.13.0+cpu, spaCy model installed, imports OK.
 - Full suite: 315 passed, 2 xfailed in 9m03s. The production-data guard read 609 total / 98 primary.
+
+
+### 1.7.3 verification results (2026-10-17)
+- CI (Dev Environment workflow, cold runner): build step 2m08s (previous run 3m10s), test step
+  3m38s (previous 2m53s), total 5m46s vs 6m03s. Identical results: 311 passed, 5 skipped,
+  1 xfailed (the runner has no Ollama, so live tests skip; the production-data guard reads
+  `capstone_docs = absent` on the fresh CI database). The differences are within run-to-run
+  variation; GitHub runners download fast, so the CUDA saving shows little in CI. The saving is
+  local: image size and slow-network builds.
+- Warm rebuild after a source-only edit: `docker compose build app` 9s (the dev stage does not
+  copy source); `--target production` 5s (only the `COPY . .` layer re-runs).
+- `docker system df` after the change: images 5.19GB (was 12.4GB), build cache 5.96GB
+  (5.71GB reclaimable), volumes 2.33GB (including the new `hf-cache`).
+- Follow-ups: CI `pytest -rs --durations=15` (list skip reasons and slowest tests) in 1.7.5;
+  BuildKit layer cache for GitHub Actions (Stage 10).
+## Implementation log (1.7.4)
+
+### Healthchecks and dependencies (2026-10-18)
+- chroma and qdrant have no curl, wget or python, so their check reads `/proc/net/tcp` and `/proc/net/tcp6` in plain `sh` for a listening socket (state 0A) on the service port (chroma 8000 = hex 1F40, qdrant 6333 = hex 18BD). Interval 10s, retries 10, start period 5s.
+- The app check is a Python HTTP call to Chroma's `/api/v2/heartbeat`. Verified it can fail: with qdrant stopped, the app went `unhealthy` within 100s (checked before the profiles change below), and recovered when qdrant came back.
+- `depends_on` uses `condition: service_healthy` for chroma, qdrant and pgvector (qdrant and pgvector are `required: false`, see profiles).
+
+### Production topology: Compose profiles (2026-10-18)
+- Production vector store is Chroma only. `keyword`, `hybrid` and `all` retrieval modes need `get_all_chunks()`, which only the Chroma adapter has. Qdrant and pgvector are comparison backends for tests and evals.
+- qdrant and pgvector are in the `dbs` profile. `make up` starts app + chroma; `make up-dbs` starts everything and waits for healthy. `make test`, `check-qdrant`, `check-pgvector` and `compare-dbs` depend on `up-dbs`; `make down` and `make clean` use `--profile dbs`; CI starts with `--profile dbs`.
+- Verified: default stack is app + chroma, both healthy; `make up-dbs` brings all four back healthy.
+
+### Ports bound to localhost (2026-10-18)
+- Every published port is bound to `127.0.0.1`. A plain `"8001:8000"` publishes on all interfaces, and Chroma and Qdrant have no authentication here. Containers still reach each other over the Compose network by service name, so nothing inside the project changed.
+- pgvector's host port is `5433`, not 5432: a Windows Postgres already listens on `0.0.0.0:5432`, and Docker failed with "ports are not available: exposing port TCP 127.0.0.1:5432". The app and tests still use `pgvector:5432` inside the network.
+
+### Memory limits (2026-10-19)
+- Measured peaks (`docker stats`, sampled every 2s): `rag-query` hybrid + reranker: app 671MiB, qdrant 515MiB, pgvector 43MiB, chroma 26MiB. `rag-eval`: app 713MiB, qdrant 387MiB, pgvector 58MiB, chroma 57MiB.
+- Limits (`mem_limit`): app 2g, qdrant 1g, chroma 512m, pgvector 512m. No out-of-memory kills during `rag-eval` or the full test run.
+- A 1GB server does not fit the stack: app + chroma peaked at about 770MiB during `rag-eval`, before counting the OS or Ollama.
+
+### Non-root app user (2026-10-19)
+- `base` creates user `app` (UID/GID 1000, matching the default WSL2 user, so files written into the bind-mounted repo belong to the host user). `USER app` is set at the end of `dev` and `production`; production copies with `COPY --chown`. `HF_HOME=/hf-cache` is set in the image.
+- One-time fix for the existing `hf-cache` volume: `docker compose run --rm --no-deps --user root app chown -R 1000:1000 /hf-cache`. Old root-owned `__pycache__` files in the repo were fixed with a `chown` run as root inside the container.
+- Verified: `id` shows `uid=1000(app)` in dev and in the production image; writes to `/app` and `/hf-cache` work; Chroma and the two CLI test files pass (30 passed).
+- If the host UID is not 1000, writes into the bind mount fail; a UID build argument is not implemented.
+- Chroma's default ONNX model downloads to `/home/app/.cache`, outside any volume, so it is fetched again when the app container is recreated (not changed in 1.7.4).
+
+### Makefile targets (2026-10-19)
+- `make logs [SERVICE=...]`, `make ps`, `make clean` (removes containers and dangling images, keeps all data volumes), `make check-mount` (the app container can see the repo; prints the recreate command when the bind mount is stale).
+- The app container's log is empty by design: its only process is `sleep infinity`, and `docker compose exec` output goes to the terminal. It gets a log once a long-running service exists.
+
+### Verification results (2026-10-19)
+- Full suite under the final setup (non-root, memory limits, localhost ports): 317 passed, 1 failed, 2 xfailed.
+- The failure is the live golden-set test (`tests/test_evaluation_live.py`). The failing case varies between runs: `git-files-owned-by-root` in three pytest runs (also as root, and on a freshly rebuilt test collection), `extra-hosts-host-gateway` in the latest pytest run and in a plain Python run of the same evaluation. For `extra-hosts-host-gateway` retrieval hit 1.0 and the answer left out the literal phrase `host-gateway`.
+- `make rag-eval` on `capstone_docs` passed 8 of 8 (1 xfail) before and after the rebuild. The test collections hold 622 chunks and `capstone_docs` holds 609.
+- Cause not established. The container changes do not alter the model's answers, and the test passed once before the image rebuild (318 passed, 1 xfailed, 1 xpassed on 2026-10-18). Follow-up for 1.7.5: investigate and make the live test tolerant of wording changes.
+- Host check (2026-10-19): Ollama server 0.32.5; `llama3.2:latest` (digest a80c4f17acd5) was last
+  modified 2026-09-22, so the model did not change between the passing and failing runs. The
+  Ollama server version at the time of the passing run is unknown.

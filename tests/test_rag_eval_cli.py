@@ -175,6 +175,27 @@ def test_an_empty_index_stops_before_any_generation(tmp_path, capsys):
     assert "make rag-demo" in capsys.readouterr().err
 
 
+def test_an_unreachable_vector_db_is_a_clear_error_not_a_traceback(tmp_path, monkeypatch, capsys):
+    class DownAdapter:
+        def connect(self):
+            raise ValueError("Could not connect to a Chroma server. Are you sure it is running?")
+
+    monkeypatch.setattr(
+        "eai.embeddings.get_embedding_provider_from_config",
+        lambda config: object(),
+    )
+    monkeypatch.setattr("eai.vector_db_adapters.get_adapter", lambda name, embedder: DownAdapter())
+    config = make_config(tmp_path)
+
+    code = main(["--no-output"], config=config)
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert config.vector_db in err
+    assert "make up" in err
+    assert "Traceback" not in err
+
+
 def test_repeats_run_each_combination_that_many_times(tmp_path):
     asked = []
 
