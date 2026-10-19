@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -12,7 +12,8 @@ help:
 	@echo "  clean         - Remove containers and dangling images (data volumes are kept)"
 	@echo "  check-mount   - Verify the app container can see the repo (stale bind mount check)"
 	@echo "  venv          - Set up the host Python virtualenv"
-	@echo "  test          - Run the test suite"
+	@echo "  test          - Run the full test suite (needs Ollama for the live tests)"
+	@echo "  test-fast     - Run the test suite without the live tests (no Ollama, no full-corpus indexing)"
 	@echo "  check-ollama  - Verify Ollama connectivity"
 	@echo "  check-chroma  - Verify Chroma connectivity"
 	@echo "  check-qdrant  - Verify Qdrant connectivity"
@@ -59,6 +60,8 @@ venv:
 	./scripts/setup-venv.sh
 test: up-dbs
 	docker compose exec app pytest
+test-fast: up-dbs
+	docker compose exec app pytest -m "not live"
 check-ollama:
 	docker compose exec app python -m eai.scripts.check_ollama
 check-chroma:

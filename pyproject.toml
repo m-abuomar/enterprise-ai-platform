@@ -9,6 +9,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "live: needs Ollama, or builds a full end-to-end index of notes/ (minutes); deselect with '-m \"not live\"' or run make test-fast",
 ]
 filterwarnings = [
     # langchain-community was sunset/archived in 2026; PyPDFLoader,
