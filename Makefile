@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -23,6 +23,7 @@ help:
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
+	@echo "  persistence-check - Prove the Chroma volume survives a container recreate"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"
 	@echo "  oci-plan      - Preview OCI infrastructure changes"
 	@echo "  oci-apply     - Apply OCI infrastructure changes"
@@ -87,6 +88,10 @@ rag-query:
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.rag_eval $(ARGS)
+persistence-check: up
+	docker compose exec app python -m eai.scripts.persistence_check seed
+	docker compose up -d --force-recreate --no-deps --wait chroma
+	docker compose exec app python -m eai.scripts.persistence_check verify
 compare-dbs: up-dbs
 	docker compose exec app python -m eai.scripts.vector_db_comparison
 reset-db:
