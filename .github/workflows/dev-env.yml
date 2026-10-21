@@ -14,6 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Match container user to runner user
+        run: |
+          echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"
+
       - name: Build deps image
         run: docker compose build app
 
@@ -25,6 +30,9 @@ jobs:
 
       - name: Smoke test — dependencies installed
         run: docker compose exec -T app python -c "import ollama, pytest, yaml, pydantic_settings, chromadb, sentence_transformers, qdrant_client, psycopg2, rank_bm25, langchain_experimental; print('deps OK')"
+
+      - name: Retrieval-only evaluation check (no LLM)
+        run: docker compose exec -T app pytest tests/test_retrieval_eval.py -v -s
 
       - name: Run test suite
         run: docker compose exec -T app pytest

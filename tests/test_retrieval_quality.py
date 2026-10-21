@@ -35,6 +35,8 @@ from eai.reranking import rerank
 from eai.settings import AppConfig, RetrievalMode
 from eai.vector_store_adapters.chroma import ChromaAdapter
 
+pytestmark = pytest.mark.live
+
 TEST_COLLECTION_NAME = "retrieval_quality_test"
 
 KNOWN_ANSWER_CASES = [

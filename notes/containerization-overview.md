@@ -284,19 +284,36 @@ TBD (1.7.3 and 1.7.4).
 
 ## Test results
 
-TBD (1.7.5). The 1.7.4 verification results are in the 1.7.4 implementation log below.
+Story 1.7.5 results are below; details, root causes and commands are in the 1.7.5
+implementation log at the end of this file. The 1.7.4 verification results are in the 1.7.4
+implementation log.
+
+| Check | Result |
+|---|---|
+| `make test` (original repo) | 334 passed, 2 xfailed, no warnings, 686.52s (11m26s) |
+| `make test-fast` | 321 passed, 15 deselected, 130.34s (about 5x faster than `make test`) |
+| Persistence check | PASS: 609 chunks, id hash identical before and after, healthy in 7.9s |
+| Clean clone: `make up` | 15.3s (warm layer cache, not a cold build) |
+| Clean clone: `make rag-demo` | 1m40s (634 chunks, includes the embedding model download) |
+| Clean clone: `make test` | 333 passed, 1 failed, 2 xfailed, 20m02s (cold cache) |
+| Retrieval-only check | 10 cases, k=5: hit_rate, mean_recall, mrr all 1.000; 4 passed |
+| `make rag-eval` (1 run) | pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81 |
+| CI | 330 passed, 5 skipped, 1 xfailed, no warnings, 145.18s |
 
 ## Known limitations
 
 - Laptop is the single point of failure for the planned cloud-proxy topology.
 - Chroma persistence cause confirmed in 1.7.2: the volume was mounted at the wrong path.
 - The live golden-set test (`tests/test_evaluation_live.py`) is sensitive to the model's wording:
-  it matches literal key phrases, and the failing case varied between runs in 1.7.4 (cause open).
-- The dev container user is UID 1000; a host with a different UID cannot write into the bind
-  mount until a UID build argument is added.
+  it matches literal key phrases. In 1.7.5 the `extra-hosts-host-gateway` failure was traced
+  to wording (the answer never writes `host-gateway`) and the case is marked `known_failing`.
+  Why `git-files-owned-by-root` failed in some 1.7.4 runs is still not explained.
+- The dev container user defaults to UID/GID 1000. As of 1.7.5 the ids come from `HOST_UID` and
+  `HOST_GID` (compose build args, documented in `.env.example`); on a host where `id -u` or
+  `id -g` differs from 1000, set them in `.env` and rebuild.
 - Chroma's default ONNX model is cached in `/home/app/.cache`, outside any volume, and is
   downloaded again when the app container is recreated.
-- Not yet inspected: `.github/workflows/dev-env.yml`, `scripts/setup-venv.sh`
+- Not yet inspected: `scripts/setup-venv.sh`
   (only line 11 seen), `.devcontainer/`, `config.yml`, `.env`.
 - Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
   Microsoft WSL config docs, Chroma GitHub releases page (GitHub API request was blocked).
@@ -319,8 +336,9 @@ TBD (1.7.5). The 1.7.4 verification results are in the 1.7.4 implementation log 
 
 ## Status
 
-1.7.1 to 1.7.3 complete (1.7.3 merged). 1.7.4 (Build) implemented on branch
-`build/1.7.4-container-runtime-and-ux`, PR pending. Next: 1.7.5 (Test).
+1.7.1 to 1.7.4 complete. 1.7.5 (Test) implemented on branch
+`test/1.7.5-reproducibility-and-fast-feedback`, PR open; results are in the 1.7.5
+implementation log at the end of this file.
 ## Lab results (1.7.2)
 
 ### Chroma persistence (2026-10-13)
@@ -607,3 +625,132 @@ and `--no-cache`.
 - Host check (2026-10-19): Ollama server 0.32.5; `llama3.2:latest` (digest a80c4f17acd5) was last
   modified 2026-09-22, so the model did not change between the passing and failing runs. The
   Ollama server version at the time of the passing run is unknown.
+
+## Implementation log (1.7.5)
+
+### Fast feedback: the `live` marker and `make test-fast`
+- Tests that need a running Ollama carry the `live` marker. `make test-fast` runs
+  `pytest -m "not live"` and `make test` runs everything; both depend on `make up-dbs`.
+- First measurement (commit 72b2c42): fast 305 passed, 15 deselected in 86.18s; full suite
+  1 failed, 317 passed, 2 xfailed in 831.77s.
+- Without Ollama (`OLLAMA_HOST` pointed at a closed port) the fast suite passed, 305 passed and
+  15 deselected in 105.74s:
+  `docker compose exec -e OLLAMA_HOST=http://127.0.0.1:9 app pytest -m "not live"`
+- Final tree (336 tests: the 320 from before this story plus 16 added here): `make test-fast`
+  321 passed, 15 deselected in 130.34s; `make test` 334 passed, 2 xfailed in 686.52s (11m26s,
+  real 11m52.509s), no warnings.
+
+### Image smoke test
+- `test_registrations_populate_all_five_swap_points` imports the package in a fresh
+  interpreter and checks that all five registries are non-empty. The smoke file: 4 passed in
+  58.97s. The "four"/"five" docstring in `registrations.py` was corrected.
+
+### Persistence check
+- `make persistence-check` (`src/eai/scripts/persistence_check.py`) seeds Chroma, recreates
+  the container with `--force-recreate --no-deps --wait`, and verifies the data again.
+- Result: PASS. `capstone_docs` held 609 chunks with ids hash `3231b985c98e` before and after;
+  Chroma was healthy again in 7.9s. (The index holds 634 chunks after the later refresh.)
+- The production-data guard was checked inside the container: a control run exits 0; a probe
+  that adds one chunk exits 1 with the guard message; counts were restored afterwards (609
+  total / 98 primary at the time).
+
+### Path-constant audit
+- `tests/test_path_constants.py`: 11 passed in 51.62s inside the container, where the repo
+  root resolves to `/app`.
+
+### Retrieval-only evaluation check and CI
+- `tests/test_retrieval_eval.py` indexes a small fixture corpus (6 documents, 10 cases, in
+  `tests/fixtures/retrieval_eval/`) into the dedicated collection
+  `retrieval_eval_fixture_test`, runs the real retrieval path (`answer_question`, production
+  config) with a stub LLM, and scores Hit@k, Recall@k and MRR with the same metrics as
+  `make rag-eval`. It needs Chroma and the embedding model but not Ollama, and it fails
+  (never skips) when Chroma is unreachable.
+- Floors in the test: `MIN_MEAN_RECALL` 1.0, `MIN_MRR` 0.8. Result: 10 cases, k=5: hit_rate,
+  mean_recall and mrr all 1.000; 4 passed (68.41s locally, 16-17s in CI).
+- CI runs it before the full suite, in the step "Retrieval-only evaluation check (no LLM)":
+  `docker compose exec -T app pytest tests/test_retrieval_eval.py -v -s`
+- It is a wiring and regression gate on a tiny corpus, not a benchmark. Quality on the real
+  corpus stays with `make rag-eval`.
+
+### Clean-clone verification
+- Clone in `~/eai-clean-clone` at b829c95, `.env` copied from `.env.example`, fresh volumes
+  and network.
+- `make up`: 15.261s real, chroma and app healthy. The Docker layer cache was warm, so this is
+  not a cold build time (a `docker compose build --no-cache app` timing was not taken).
+- `make rag-demo`: 1m40.349s including the embedding model download into the fresh
+  `hf-cache`; 15 files loaded, 1 skipped (`notes/vector_db_comparison_results.json`,
+  unsupported), 634 chunks upserted, top hit `dev-environment.md` (distance 0.4103).
+- `make test`: 1 failed, 333 passed, 2 xfailed in 1202.65s (20m02s), wall 20m58s. Slower than
+  the original repo because the model cache and volumes started empty. The count checks out:
+  320 tests before the branch plus 16 new (1 smoke, 11 path audit, 4 retrieval eval).
+- `tests/test_evaluation_live.py` alone: 1 failed in 349.45s. The per-case evaluation with
+  3 repeats took 5m57.847s real: pass 7, fail 1, xfail 1, kp 0.88, hit 1.00, recall 1.00,
+  mrr 0.83, flaky 0, identical in all 3 repeats.
+- The clone was not re-run after the fix below; the green full run is in the original repo.
+
+### Root cause of the live golden-set failure (2026-10-21)
+- Failing case: `extra-hosts-host-gateway` (expected key phrases `host.docker.internal` and
+  `host-gateway`). It is not a retrieval problem: hit 1.0, recall 1.0, and the chunk with the
+  literal entry from `dev-environment.md` ranks first. llama3.2 answers correctly but
+  paraphrases it as "an explicit extra_hosts entry" and never writes `host-gateway`.
+- Why the original repo did not show it: its `capstone_docs` index was stale (609 chunks).
+  After `make rag-demo` refreshed it to 634 chunks (which re-chunked `dev-environment.md`),
+  the case failed 3 of 3 runs there too, with the original prompt. The re-chunking is the
+  likely cause and was not isolated further.
+- Misread to avoid: pytest truncates the middle of its assertion report, and the `metrics=`
+  shown at the end belongs to the last case (`python-version-local-dev`), not the failing
+  one. This caused a wrong "retrieval missed" claim. For per-case figures use:
+  `make rag-eval ARGS="--repeats 3 --no-output"`
+- Prompt experiments (each run on the 634-chunk index with 3 repeats). None was kept;
+  `src/eai/prompts.py` is unchanged.
+  - Original prompt: pass 7, fail 1, kp 0.88 (`extra-hosts-host-gateway` fails).
+  - "Quote them exactly as written": pass 6, fail 2, kp 0.75. It fixed the case, but the
+    answers shrank to a bare command or one sentence, so `git-files-owned-by-root` lost
+    `root` and `why-rag-exists` lost `request time`.
+  - "Answer in complete sentences ... include it exactly as written": pass 4, fail 4, kp 0.58,
+    flaky 2. `git-files-owned-by-root` and `self-attention` failed in every repeat;
+    `extra-hosts-host-gateway` and `why-rag-exists` flipped between repeats.
+  - A one-run-per-case check had passed the second wording on all three cases, so one run per
+    case is too small a sample for a change to generation.
+- Decision: `extra-hosts-host-gateway` is `known_failing` in `eval/golden_set.yaml`, with the
+  reason inline (commit 6924d18). Relaxing its key phrases would also have turned the run
+  green, but it would weaken what the case checks. Known-failing cases are excluded from the
+  pooled averages, so mrr reads 0.81 instead of 0.83 and this case no longer counts toward
+  the retrieval means; the runner reports xpass if the model ever passes it.
+- Result: `make rag-eval` (1 run): pass 7, fail 0, xfail 2, xpass 0, error 0, kp 1.00,
+  hit 1.00, recall 1.00, mrr 0.81. `make test`: 334 passed, 2 xfailed in 686.52s (11m26s),
+  real 11m52.509s, no warnings.
+- Still open: the 1.7.4 failures of `git-files-owned-by-root` are unexplained; with the
+  original prompt it passed every 1.7.5 run. The 1.7.4 follow-up "make the live test tolerant
+  of wording changes" was not done: the test still matches literal key phrases.
+
+### CI: UID/GID build arguments (2026-10-21)
+- Problem: CI runs as the runner user (UID 1001) while the container user was fixed at 1000,
+  so pytest could not create `/app/.pytest_cache` in the bind-mounted checkout
+  (`PytestCacheWarning: ... Permission denied`). The 1.7.4 CI baseline already had this one
+  warning (314 passed, 5 skipped, 1 xfailed, 1 warning in 195.77s); the new CI step printed it
+  a second time.
+- Fix (commit 6b7d967): the Dockerfile already had `ARG UID=1000` and `ARG GID=1000`. Compose
+  now passes `UID: ${HOST_UID:-1000}` and `GID: ${HOST_GID:-1000}` as build args;
+  `.env.example` documents `HOST_UID` and `HOST_GID` (the env-sync hook requires every
+  `${VAR}` in compose to appear there); a new first step in the workflow writes
+  `HOST_UID=$(id -u)` and `HOST_GID=$(id -g)` into `$GITHUB_ENV`. The names avoid plain `UID`,
+  which bash treats as a read-only variable that is not exported to compose.
+- Local builds are unchanged: with nothing set the args resolve to 1000, every layer stayed
+  cached, and `docker compose exec app id` shows `uid=1000(app) gid=1000(app)`. On a host
+  where `id -u` is not 1000, set `HOST_UID` and `HOST_GID` in `.env` and rebuild.
+- CI after the fix: no warnings. Retrieval-only check 4 passed in 17.00s; full suite 330
+  passed, 5 skipped, 1 xfailed in 145.18s (before the fix on the branch: same counts, 1
+  warning, 204.56s). The 5 skips are the Ollama-dependent live tests; CI has no Ollama.
+
+### Commands added in 1.7.5
+- `make persistence-check`: seed Chroma, recreate the container, verify the data survived.
+- `make test-fast`: all tests except the `live` ones (no Ollama needed).
+- `docker compose exec app pytest tests/test_retrieval_eval.py`: the retrieval-only check,
+  also run in CI.
+- `HOST_UID` and `HOST_GID` in `.env`: match the container user to the host user.
+- Per-case evaluation figures: `make rag-eval ARGS="--repeats 3 --no-output"`. Without
+  `--no-output` the run writes `eval/results/<timestamp>.json` into the repo (it does not
+  show up in `git status`).
+- After editing the notes, run `make rag-demo` before evaluating: `capstone_docs` only changes
+  when ingestion runs, and a stale index made the evaluation look better than a fresh clone.

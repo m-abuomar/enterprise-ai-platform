@@ -1,0 +1,75 @@
+# Fixture golden set for the retrieval-only CI check (Story 1.7.5).
+# Same format as eval/golden_set.yaml. Every chunk_marker appears in exactly one corpus
+# file (checked by test_golden_set_matches_the_corpus). expected_keyphrases are required by
+# the format; this check does not generate answers, so they only mirror the markers.
+version: 1
+cases:
+  - id: restart-policy-after-daemon-restart
+    question: Which restart policy brings a container back after a Docker daemon restart?
+    expected_source: docker-restart-policies.md
+    chunk_markers: [unless-stopped]
+    expected_keyphrases: [unless-stopped]
+    tags: [fixture, docker]
+
+  - id: unhealthy-container-not-restarted
+    question: Does Docker restart a container that is running but unhealthy?
+    expected_source: docker-restart-policies.md
+    chunk_markers: [not restarted by Docker itself]
+    expected_keyphrases: [not restarted by Docker itself]
+    tags: [fixture, docker]
+
+  - id: backup-retention
+    question: How long are the nightly database backups kept?
+    expected_source: postgres-backups.md
+    chunk_markers: [kept for 14 days]
+    expected_keyphrases: [kept for 14 days]
+    tags: [fixture, postgres]
+
+  - id: backup-verification
+    question: How do I check that a database backup actually works?
+    expected_source: postgres-backups.md
+    chunk_markers: [scratch database]
+    expected_keyphrases: [scratch database]
+    tags: [fixture, postgres]
+
+  - id: chunk-overlap-purpose
+    question: Why do chunks overlap?
+    expected_source: chunking-guide.md
+    chunk_markers: [straddles a boundary]
+    expected_keyphrases: [straddles a boundary]
+    tags: [fixture, rag]
+
+  - id: small-chunk-downside
+    question: What is the downside of very small chunks?
+    expected_source: chunking-guide.md
+    chunk_markers: [lose surrounding context]
+    expected_keyphrases: [lose surrounding context]
+    tags: [fixture, rag]
+
+  - id: reranker-cannot-add-chunks
+    question: Can a reranker find a chunk that retrieval missed?
+    expected_source: reranking-guide.md
+    chunk_markers: [cannot recover a chunk]
+    expected_keyphrases: [cannot recover a chunk]
+    tags: [fixture, rag]
+
+  - id: cross-encoder-behaviour
+    question: What does a cross-encoder reranker do with each candidate?
+    expected_source: reranking-guide.md
+    chunk_markers: [reads the question and each candidate together]
+    expected_keyphrases: [reads the question and each candidate together]
+    tags: [fixture, rag]
+
+  - id: tls-renewal-window
+    question: How early before expiry are TLS certificates renewed?
+    expected_source: tls-renewal.md
+    chunk_markers: [expires within 30 days]
+    expected_keyphrases: [expires within 30 days]
+    tags: [fixture, ops]
+
+  - id: latency-paging-threshold
+    question: When should the on-call engineer be paged for slow requests?
+    expected_source: alerting-rules.md
+    chunk_markers: [above 800 ms]
+    expected_keyphrases: [above 800 ms]
+    tags: [fixture, ops]

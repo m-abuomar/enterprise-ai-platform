@@ -14,6 +14,7 @@ cases:
     chunk_markers: [host.docker.internal]
     expected_keyphrases: [host.docker.internal, host-gateway]
     tags: [docker]
+    known_failing: "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes."
 
   - id: git-files-owned-by-root
     question: Git commands leave files owned by root

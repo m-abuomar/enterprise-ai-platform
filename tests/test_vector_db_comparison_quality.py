@@ -97,9 +97,10 @@ def _adapters_reachable():
         return False
 
 
-pytestmark = pytest.mark.skipif(
-    not _adapters_reachable(), reason="Vector DB services not reachable"
-)
+pytestmark = [
+    pytest.mark.live,
+    pytest.mark.skipif(not _adapters_reachable(), reason="Vector DB services not reachable"),
+]
 
 
 @pytest.fixture(scope="module")

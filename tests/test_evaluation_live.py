@@ -21,6 +21,8 @@ from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
 from eai.vector_store_adapters.chroma import ChromaAdapter
 
+pytestmark = pytest.mark.live
+
 TEST_COLLECTION_NAME = "evaluation_live_test"
 
 
