@@ -45,6 +45,8 @@ def with_overrides(
     reranker: bool | None = None,
     keep_alive: int | str | None = None,
     k: int | None = None,
+    top_k: int | None = None,
+    candidate_depth: int | None = None,
     repeats: int | None = None,
     dataset: str | None = None,
 ) -> AppConfig:
@@ -60,7 +62,8 @@ def with_overrides(
 
     return config.model_copy(
         update={
-            "retrieval": rebuild(config.retrieval, mode=mode),
+            "retrieval": rebuild(config.retrieval, mode=mode, top_k=top_k),
+            "hybrid_search": rebuild(config.hybrid_search, candidate_depth=candidate_depth),
             "reranker": rebuild(config.reranker, enabled=reranker),
             "llm": rebuild(config.llm, keep_alive=keep_alive),
             "evaluation": rebuild(config.evaluation, k=k, repeats=repeats, dataset=dataset),

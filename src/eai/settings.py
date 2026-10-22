@@ -93,7 +93,7 @@ class RetrievalMode(str, Enum):
 
 
 class RetrievalConfig(BaseModel):
-    top_k: int = 5
+    top_k: int = Field(default=5, ge=1)
     doc_type: str | None = "primary"
     mode: RetrievalMode = RetrievalMode.VECTOR  # vector | keyword | hybrid | all
 
@@ -105,7 +105,7 @@ class RerankerConfig(BaseModel):
 
 class HybridSearchConfig(BaseModel):
     rrf_k: int = 60
-    candidate_depth: int = 50
+    candidate_depth: int = Field(default=50, ge=1)
 
 
 class EvaluationConfig(BaseModel):

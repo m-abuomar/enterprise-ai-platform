@@ -76,6 +76,32 @@ def test_parser_defaults_leave_everything_to_config():
     assert args.strict is False
 
 
+def test_depth_flags_default_to_config():
+    args = build_parser().parse_args([])
+
+    assert args.top_k is None
+    assert args.candidate_depth is None
+
+
+@pytest.mark.parametrize("flag", ["--top-k", "--candidate-depth"])
+def test_depth_flags_must_be_positive(flag):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args([flag, "0"])
+
+
+def test_depth_flags_reach_the_run_config(tmp_path):
+    seen = []
+
+    code = main(
+        ["--top-k", "3", "--candidate-depth", "12", "--no-output"],
+        connect_fn=make_connect(always(GOOD), seen=seen),
+        config=make_config(tmp_path),
+    )
+
+    assert code == 0
+    assert (seen[0].retrieval.top_k, seen[0].hybrid_search.candidate_depth) == (3, 12)
+
+
 @pytest.mark.parametrize(("raw", "expected"), [("0", 0), ("10m", "10m"), ("300", 300)])
 def test_keep_alive_is_an_int_when_numeric_else_a_string(raw, expected):
     assert build_parser().parse_args(["--keep-alive", raw]).keep_alive == expected

@@ -88,6 +88,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Cutoff for Hit@k / Recall@k / MRR (retrieval itself still returns "
         "retrieval.top_k chunks). Defaults to config.evaluation.k, else retrieval.top_k.",
     )
+    parser.add_argument(
+        "--top-k",
+        type=_positive_int,
+        default=None,
+        help="Chunks retrieval returns and the generator sees. Defaults to "
+        "config.retrieval.top_k. Unless --k is given, the metrics cutoff follows it.",
+    )
+    parser.add_argument(
+        "--candidate-depth",
+        type=_positive_int,
+        default=None,
+        help="Candidates fetched before fusion or reranking. Defaults to "
+        "config.hybrid_search.candidate_depth.",
+    )
     parser.add_argument("--dataset", default=None, help="Golden set YAML. Defaults to config.")
     parser.add_argument(
         "--keep-alive",
@@ -158,6 +172,8 @@ def main(
         config or AppConfig.load(),
         keep_alive=args.keep_alive,
         k=args.k,
+        top_k=args.top_k,
+        candidate_depth=args.candidate_depth,
         repeats=args.repeats,
         dataset=args.dataset,
     )
