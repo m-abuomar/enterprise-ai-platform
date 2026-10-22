@@ -72,6 +72,73 @@ from eai.settings import AppConfig, RerankerConfig, RetrievalMode
 from eai.vector_db_adapters import VectorDBAdapter, get_adapter, reconcile_source_chunks
 
 
+def _reconcile_documents(
+    adapter: VectorDBAdapter, strategy: ChunkingStrategy, documents: list
+) -> tuple[int, int, set[str]]:
+    """Chunk and reconcile each document; returns (upserted, deleted, sources seen)."""
+    total_upserted = 0
+    total_deleted = 0
+    seen_sources: set[str] = set()
+
+    for doc in documents:
+        source_id = doc.metadata.get("source", "unknown")
+        seen_sources.add(source_id)
+        doc_chunks: list[Chunk] = strategy.chunk(
+            doc.content, source_id=source_id, metadata=doc.metadata
+        )
+        result = reconcile_source_chunks(adapter, source_id, doc_chunks)
+        total_upserted += result["upserted"]
+        total_deleted += result["deleted"]
+        if result["deleted"]:
+            print(
+                f"  {source_id}: {result['upserted']} upserted, "
+                f"{result['deleted']} orphaned chunk(s) removed"
+            )
+
+    return total_upserted, total_deleted, seen_sources
+
+
+def _remove_deleted_sources(adapter: VectorDBAdapter, seen_sources: set[str]) -> int:
+    """Remove chunks of sources indexed earlier but no longer on disk; returns the count."""
+    known_sources = adapter.get_all_known_sources()
+    removed_sources = known_sources - seen_sources
+    total_removed_source_chunks = 0
+    for stale_source in removed_sources:
+        stale_ids = adapter.get_ids_for_source(stale_source)
+        if not stale_ids:
+            continue
+        adapter.delete(stale_ids)
+        total_removed_source_chunks += len(stale_ids)
+        print(
+            f"  {stale_source}: source no longer on disk, removed "
+            f"{len(stale_ids)} orphaned chunk(s)"
+        )
+    return total_removed_source_chunks
+
+
+def _print_ingestion_summary(
+    strategy_name: str, upserted: int, deleted: int, removed_source_chunks: int
+) -> None:
+    print(
+        f"Split via '{strategy_name}' strategy: {upserted} chunk(s) upserted"
+        + (f", {deleted} orphaned chunk(s) cleaned up" if deleted else "")
+        + (
+            f", {removed_source_chunks} chunk(s) removed for deleted sources"
+            if removed_source_chunks
+            else ""
+        )
+    )
+
+
+def _print_query_results(query: str, results: dict) -> None:
+    print(f"\nQuery: {query!r}")
+    for i, (doc, meta, dist) in enumerate(
+        zip(results["documents"][0], results["metadatas"][0], results["distances"][0])
+    ):
+        print(f"\n--- Result {i} (distance={dist:.4f}, source={meta['source']}) ---")
+        print(doc[:200])
+
+
 def run_pipeline(
     source_dir: str,
     test_query: str,
@@ -126,57 +193,14 @@ def run_pipeline(
     adapter.connect()
     print(f"Using vector DB adapter '{adapter.name}'")
 
-    total_upserted = 0
-    total_deleted = 0
-    seen_sources: set[str] = set()
-
-    for doc in documents:
-        source_id = doc.metadata.get("source", "unknown")
-        seen_sources.add(source_id)
-        doc_chunks: list[Chunk] = strategy.chunk(
-            doc.content, source_id=source_id, metadata=doc.metadata
-        )
-        result = reconcile_source_chunks(adapter, source_id, doc_chunks)
-        total_upserted += result["upserted"]
-        total_deleted += result["deleted"]
-        if result["deleted"]:
-            print(
-                f"  {source_id}: {result['upserted']} upserted, "
-                f"{result['deleted']} orphaned chunk(s) removed"
-            )
-
-    # Orphan cleanup: sources previously indexed but no longer found on disk
-    known_sources = adapter.get_all_known_sources()
-    removed_sources = known_sources - seen_sources
-    total_removed_source_chunks = 0
-    for stale_source in removed_sources:
-        stale_ids = adapter.get_ids_for_source(stale_source)
-        if not stale_ids:
-            continue
-        adapter.delete(stale_ids)
-        total_removed_source_chunks += len(stale_ids)
-        print(
-            f"  {stale_source}: source no longer on disk, removed "
-            f"{len(stale_ids)} orphaned chunk(s)"
-        )
-
-    print(
-        f"Split via '{strategy.name}' strategy: {total_upserted} chunk(s) upserted"
-        + (f", {total_deleted} orphaned chunk(s) cleaned up" if total_deleted else "")
-        + (
-            f", {total_removed_source_chunks} chunk(s) removed for deleted sources"
-            if total_removed_source_chunks
-            else ""
-        )
+    total_upserted, total_deleted, seen_sources = _reconcile_documents(adapter, strategy, documents)
+    total_removed_source_chunks = _remove_deleted_sources(adapter, seen_sources)
+    _print_ingestion_summary(
+        strategy.name, total_upserted, total_deleted, total_removed_source_chunks
     )
 
     results = adapter.query(test_query, k=k)
-    print(f"\nQuery: {test_query!r}")
-    for i, (doc, meta, dist) in enumerate(
-        zip(results["documents"][0], results["metadatas"][0], results["distances"][0])
-    ):
-        print(f"\n--- Result {i} (distance={dist:.4f}, source={meta['source']}) ---")
-        print(doc[:200])
+    _print_query_results(test_query, results)
 
     return results
 
