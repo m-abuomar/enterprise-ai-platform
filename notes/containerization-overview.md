@@ -1,9 +1,40 @@
 # Containerization overview (Story 1.7)
 
-Status: 1.7.1 (Study) complete, 2026-10-13. Sections marked TBD are filled in by
-1.7.2 to 1.7.6.
+Status: Story 1.7 complete (1.7.1 to 1.7.6), 2026-10-22. 1.7.7 (buffer) is optional.
+The Outcome section is the result; the sections after it are the working record in the
+order the work happened.
 
-## Summary
+## Outcome (Story 1.7 close-out)
+
+Result of 1.7.1 to 1.7.6, checked against files and runs on 2026-10-22. The Summary below
+is the 1.7.1 study, written before any change; this section says what happened to it.
+
+- **Chroma persistence:** fixed in 1.7.3. The image persists at `/data` and compose mounted
+  the volume at `/chroma/chroma`; the volume is now `chroma-data:/data`. The index survived
+  `--force-recreate` and `docker compose down` + `up -d` (1.7.3), and
+  `make persistence-check` proves it (1.7.5).
+- **Pins:** `chromadb/chroma:1.5.9` (matches the Python client), `qdrant/qdrant:v1.19.1`,
+  `pgvector/pgvector:pg16`, `python:3.12.13-slim`, CPU torch 2.13.0.
+- **Dependencies:** `requirements.txt` is runtime only (162 packages, no torch or CUDA);
+  `requirements-dev.txt` (17), `requirements-notebooks.txt` (91, includes `llama-index-core`)
+  and `requirements-lab.txt` (RAGAS extras). `tiktoken` is a runtime dependency. The spaCy
+  model stays installed in its own layer because `unstructured` needs it for Markdown.
+- **Image size (per image, `docker image ls`):** 10.5GB -> 3.17GB (production) / 3.29GB
+  (dev). Content size 3.43GB -> 695MB / 727MB. The `docker system df` figure in the 1.7.3
+  results (images 12.4GB -> 5.19GB) is the total for every image on the Docker host, so it
+  must not be compared with the per-image numbers.
+- **Build speed:** warm source-only rebuild 9s (dev) / 5s (production); a fresh venv with
+  `scripts/setup-venv.sh` takes 4m28s. Cold-build timings are under "Build measurements".
+- **Runtime:** non-root user `app` (UID/GID from `HOST_UID` / `HOST_GID`, default 1000);
+  healthchecks with `service_healthy`; Qdrant and pgvector behind the `dbs` profile; ports
+  on 127.0.0.1 (pgvector on 5433); memory limits app 2g, qdrant 1g, chroma 512m,
+  pgvector 512m.
+- **Tests (1.7.5, original repo):** `make test` 334 passed, 2 xfailed, no warnings, 686.52s;
+  `make test-fast` 321 passed, 15 deselected, 130.34s; CI 330 passed, 5 skipped, 1 xfailed,
+  145.18s. The 1.7.6 re-run is in the 1.7.6 log.
+- **Not done, with reasons:** see "Carried-forward items: final outcomes" below.
+
+## Summary (1.7.1 study findings, before any change)
 
 Story 1.7 turns the dev-oriented Docker setup into a reliable, reproducible
 runtime for the RAG app. 1.7.1 produced the reading, a read-only inspection of the
@@ -184,9 +215,10 @@ Observations:
 
 ## Implementation
 
-TBD (1.7.3 and 1.7.4).
+See the implementation logs at the end of this file (1.7.3, 1.7.4,
+1.7.5).
 
-## Decisions (provisional, to confirm in 1.7.2 and 1.7.3)
+## Decisions (provisional at 1.7.1; the final outcomes are in the Outcome section)
 
 1. **Chroma image pin:** `chromadb/chroma:1.5.9`.
    - Matches the Python client (`pip show chromadb` -> 1.5.9, and `requirements.txt`).
@@ -266,6 +298,43 @@ TBD (1.7.3 and 1.7.4).
 | Makefile lifecycle targets (`logs`, `ps`, `clean`, `test-fast`) | 1.7.1 | 1.7.4 / 1.7.5 |
 | Client-only Chroma package instead of full `chromadb` | 1.7.1 | 1.7.2 check, 1.7.3 decide |
 
+## Carried-forward items: final outcomes (1.7.6)
+
+Every item from the Story 1.6 list and the open-item map above, marked done, deferred
+(with a reason) or moved. Checked against the repo on 2026-10-22.
+
+| Item | Outcome | Evidence or reason |
+|---|---|---|
+| Chroma data lost on container recreate | Done (1.7.3) | volume at /data; `make persistence-check` (1.7.5) |
+| Pin the Chroma image tag | Done (1.7.3) | chromadb/chroma:1.5.9 |
+| Pin the Qdrant image tag | Done (1.7.3) | qdrant/qdrant:v1.19.1 |
+| Slow, fragile image build | Done (1.7.3) | CPU torch, pip retry/timeout variables, pip cache mounts |
+| Runtime vs dev/lab dependency split | Done (1.7.3) | four requirements files |
+| llama-index-core usage | Moved, not removed (1.7.3) | now in requirements-notebooks.txt; only labs/rag_stack_hello.py uses it |
+| spaCy model pre-installed in its own layer | Done (1.7.3) | still required by unstructured for Markdown |
+| Drop git from the image; non-root USER | Done (1.7.3, 1.7.4) | user app; ids from HOST_UID/HOST_GID since 1.7.5 |
+| .dockerignore gaps | Done (1.7.3) | infra and eval/results excluded; build context 414MB -> 5.3MB |
+| Healthchecks and service_healthy | Done (1.7.4) | /proc/net/tcp checks for chroma and qdrant, HTTP check in the app |
+| Ports on all interfaces | Done (1.7.4) | all published ports on 127.0.0.1 |
+| Compose profiles for Qdrant/pgvector | Done (1.7.4) | `dbs` profile; `make up-dbs` |
+| Makefile lifecycle targets | Done (1.7.4, 1.7.5) | logs, ps, clean, check-mount, test-fast, persistence-check |
+| Friendlier rag_eval connection errors | Done | message says to run `make up` (rag_eval.py; tested in tests/test_rag_eval_cli.py); checked in the code 2026-10-22 |
+| Clearer guard message when capstone_docs is absent | Done | tests/production_guard.py prints `absent - run make rag-demo to create it`; checked in the code 2026-10-22 |
+| `live` marker and `make test-fast` | Done (1.7.5) | 321 passed, 15 deselected, 130.34s |
+| Retrieval-only evaluation check in CI | Done (1.7.5) | tests/test_retrieval_eval.py; CI step runs it before the full suite |
+| Path-constant audit | Done (1.7.5) | tests/test_path_constants.py, 11 passed |
+| `--top-k` override and candidate-depth sweep | Deferred to 1.7.7 (optional) | no `--top-k` option in rag_eval.py (grep 2026-10-22); `--k` only sets the scoring window |
+| Placeholder DB password | Deferred | `.env.example` and `.env` still have PGVECTOR_PASSWORD=changeme; ports are localhost-only; change it in the auth/security stage |
+| `production` stage has no entrypoint | Deferred | placeholder CMD in the Dockerfile; needs a long-running service or HTTP API (later story) |
+| Client-only Chroma package instead of full `chromadb` | Deferred, not evaluated | no decision was recorded after 1.7.2; optional in 1.7.7 |
+| `git-files-owned-by-root` failures in 1.7.4 runs | Deferred | unexplained; it passed every 1.7.5 run with the original prompt |
+| Make the live test tolerant of wording changes | Deferred | the test still matches literal key phrases; `known_failing` was used instead |
+| Chroma ONNX model cache outside any volume | Deferred | downloaded again when the app container is recreated; small |
+| Clean clone re-run after the golden-case fix | Deferred (optional) | not re-run; the green full run is in the original repo |
+| Cold build timing (`build --no-cache app`) | Deferred (optional) | not taken; `make up` in the clone used a warm layer cache |
+| `postCreateCommand` in .devcontainer | Deferred | repeats the dev requirements install the image already does; not run, expected harmless |
+| Refactor review: folders, files, functions | Moved to 1.7.7 | inventory first, then the top items under the 1.7.5 baselines |
+
 ## Open questions for 1.7.2 (answered in 1.7.2; see Lab results)
 
 - Does the image's `/config.yaml` set `persist_path` to `/data`?
@@ -292,18 +361,24 @@ implementation log.
 |---|---|
 | `make test` (original repo) | 334 passed, 2 xfailed, no warnings, 686.52s (11m26s) |
 | `make test-fast` | 321 passed, 15 deselected, 130.34s (about 5x faster than `make test`) |
-| Persistence check | PASS: 609 chunks, id hash identical before and after, healthy in 7.9s |
+| Persistence check | PASS: 609 chunks (the stale index at that time), id hash identical before and after, healthy in 7.9s |
 | Clean clone: `make up` | 15.3s (warm layer cache, not a cold build) |
 | Clean clone: `make rag-demo` | 1m40s (634 chunks, includes the embedding model download) |
 | Clean clone: `make test` | 333 passed, 1 failed, 2 xfailed, 20m02s (cold cache) |
 | Retrieval-only check | 10 cases, k=5: hit_rate, mean_recall, mrr all 1.000; 4 passed |
 | `make rag-eval` (1 run) | pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81 |
 | CI | 330 passed, 5 skipped, 1 xfailed, no warnings, 145.18s |
+| `make test` (1.7.6, docs-only branch) | 334 passed, 2 xfailed, no warnings, 778.68s (12m58s), real 14m18s |
+
+The chunk counts differ between rows because `capstone_docs` was measured at different index
+states, not because the tests differ: 607 to 609 in 1.7.3 and 1.7.4, 634 after `make
+rag-demo` refreshed it in 1.7.5 (the refresh re-chunked `dev-environment.md`). Test
+collections are separate (622 chunks in 1.7.4). Pass counts differ by environment: local runs
+include the Ollama-dependent live tests; CI has no Ollama and skips 5 of them.
 
 ## Known limitations
 
 - Laptop is the single point of failure for the planned cloud-proxy topology.
-- Chroma persistence cause confirmed in 1.7.2: the volume was mounted at the wrong path.
 - The live golden-set test (`tests/test_evaluation_live.py`) is sensitive to the model's wording:
   it matches literal key phrases. In 1.7.5 the `extra-hosts-host-gateway` failure was traced
   to wording (the answer never writes `host-gateway`) and the case is marked `known_failing`.
@@ -313,10 +388,20 @@ implementation log.
   `id -g` differs from 1000, set them in `.env` and rebuild.
 - Chroma's default ONNX model is cached in `/home/app/.cache`, outside any volume, and is
   downloaded again when the app container is recreated.
-- Not yet inspected: `scripts/setup-venv.sh`
-  (only line 11 seen), `.devcontainer/`, `config.yml`, `.env`.
+- Inspected in 1.7.6: `scripts/setup-venv.sh` (CPU torch, then
+  requirements-notebooks.txt, then the spaCy model) and `.devcontainer/devcontainer.json`
+  (its `postCreateCommand` repeats the dev requirements install the image already does;
+  harmless, left as is). `config.yml` was not re-read; `.env` was only checked for the
+  password line.
 - Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
   Microsoft WSL config docs, Chroma GitHub releases page (GitHub API request was blocked).
+- The pgvector Postgres password is still the placeholder `changeme` (`.env.example` and the
+  local `.env`). All ports are bound to 127.0.0.1, so it is not reachable from outside the
+  host; change it before any network exposure (auth/security stage).
+- The `production` stage still ends in a placeholder `CMD`; there is no long-running service
+  to run yet.
+- `rag_eval` has no `--top-k` option: `--k` changes only the scoring window.
+- Whether the client-only Chroma package could replace full `chromadb` was never evaluated.
 
 ## References (verified live 2026-10-12 unless noted)
 
@@ -336,9 +421,10 @@ implementation log.
 
 ## Status
 
-1.7.1 to 1.7.4 complete. 1.7.5 (Test) implemented on branch
-`test/1.7.5-reproducibility-and-fast-feedback`, PR open; results are in the 1.7.5
-implementation log at the end of this file.
+1.7.1 to 1.7.5 complete and merged (1.7.5: PR #116, CI green). 1.7.6 (Review) is the
+documentation close-out of the Story: this file, README, CHANGELOG, portfolio highlights
+and the progress log. 1.7.7 is optional buffer: the refactor review and the deferred
+items listed above.
 ## Lab results (1.7.2)
 
 ### Chroma persistence (2026-10-13)
@@ -610,7 +696,7 @@ and `--no-cache`.
 - `base` creates user `app` (UID/GID 1000, matching the default WSL2 user, so files written into the bind-mounted repo belong to the host user). `USER app` is set at the end of `dev` and `production`; production copies with `COPY --chown`. `HF_HOME=/hf-cache` is set in the image.
 - One-time fix for the existing `hf-cache` volume: `docker compose run --rm --no-deps --user root app chown -R 1000:1000 /hf-cache`. Old root-owned `__pycache__` files in the repo were fixed with a `chown` run as root inside the container.
 - Verified: `id` shows `uid=1000(app)` in dev and in the production image; writes to `/app` and `/hf-cache` work; Chroma and the two CLI test files pass (30 passed).
-- If the host UID is not 1000, writes into the bind mount fail; a UID build argument is not implemented.
+- If the host UID is not 1000, writes into the bind mount fail; a UID build argument is not implemented. (Superseded in 1.7.5: `HOST_UID` and `HOST_GID` build arguments, see the 1.7.5 log.)
 - Chroma's default ONNX model downloads to `/home/app/.cache`, outside any volume, so it is fetched again when the app container is recreated (not changed in 1.7.4).
 
 ### Makefile targets (2026-10-19)
@@ -754,3 +840,64 @@ and `--no-cache`.
   show up in `git status`).
 - After editing the notes, run `make rag-demo` before evaluating: `capstone_docs` only changes
   when ingestion runs, and a stale index made the evaluation look better than a fresh clone.
+
+## Implementation log (1.7.6)
+
+Documentation close-out. No code changed; the only files touched are Markdown.
+
+### What changed (2026-10-22)
+- `notes/containerization-overview.md`: header and Status, a new Outcome section, the
+  carried-forward table (final outcome for every item), figure labels in Test results,
+  Known limitations cleaned up (resolved items removed, open ones added).
+- `README.md`: new "Running in containers" section with troubleshooting; Option A, Running
+  Tests and Project Structure updated.
+- `CHANGELOG.md`, `docs/portfolio-highlights.md`, `notes/capstone-progress-log.md`: Story 1.7
+  entries; the 13.85GB figure corrected in the portfolio highlights, the progress log and
+  `notes/rag-v1-retrieval-generation-overview.md` (two places).
+
+### Claims checked against files, not against earlier summaries
+- Dockerfile: stages `base`, `runtime-deps`, `dev`, `production`; the `production` stage still
+  ends in a placeholder `CMD` (so "production entrypoint" is deferred, not done).
+- Requirements: `llama-index-core` is in `requirements-notebooks.txt`, not removed;
+  `chromadb==1.5.9` is still the full package (client-only Chroma was never evaluated).
+- `scripts/setup-venv.sh` installs CPU torch, then `requirements-notebooks.txt`, then the spaCy
+  model; `.devcontainer/devcontainer.json` still runs `pip install -r requirements-dev.txt`
+  after create (redundant with the image, left as is, not run here).
+- `.env.example` and `.env` still hold `PGVECTOR_PASSWORD=changeme`.
+- The `rag_eval` connection-error message and the `capstone_docs` absent message are in the code
+  (`rag_eval.py`, `tests/production_guard.py`) with tests; `rag_eval` has no `--top-k` option.
+
+### Errors found and corrected
+- README said `make down -v` removes volumes. The `down` target takes no arguments; the command
+  is `docker compose --profile dbs down -v`.
+- README said "Dependencies install automatically" for the Dev Container. The packages are
+  built into the image.
+- The 13.85GB figure was used as the memory ceiling that ruled out 7B models. It is the host's
+  RAM; WSL2 gets about 6.7GiB.
+- The 1.7.4 log said a UID build argument was not implemented; 1.7.5 added `HOST_UID` and
+  `HOST_GID` (a pointer was added instead of rewriting the dated entry).
+- The Test results table mixed chunk counts from different index states (607, 609, 622, 634,
+  660, 676); each is now labelled by what it measured. Image sizes are per image
+  (`docker image ls`) or host-wide (`docker system df`), and the two are not comparable.
+
+### Verification results (branch review/1.7.6-story-close-out-docs)
+- `ruff check .`: all checks passed. `ruff format --check .`: 127 files already formatted.
+  `PYTHONPATH=src python -m eai.scripts.check_env_sync`: in sync.
+- `make test`: 336 collected, 334 passed, 2 xfailed, no warnings, 778.68s (12m58s), real
+  14m18.245s. The guard header read `capstone_docs = 676 total / 98 primary` (660 at the 1.7.5
+  merge; `make rag-demo` after the notes edits re-chunked `containerization-overview.md`, a meta
+  file, so the primary count is unchanged).
+- This run was about 92s slower than the 1.7.5 run (686.52s) with no code change; treated as
+  run-to-run variation and not investigated.
+
+### Not done in 1.7.6
+- No clean-clone re-run and no cold `build --no-cache` timing (both optional, see the table).
+- The Dev Container flow itself (Reopen in Container) was not exercised.
+
+### Plan for 1.7.7
+- Refactor review first, as an inventory only: folder and file layout, oversized modules, long
+  functions, duplicated and dead code, ranked by risk and effort.
+- Then only the top items, one small PR each, with the 1.7.5 baselines as the guard: 334
+  passed and 2 xfailed, `make rag-eval` pass 7, fail 0, xfail 2 with hit, recall 1.00 and mrr
+  0.81, and `capstone_docs` primary count 98.
+- Optional: `--top-k` override and candidate-depth sweep, client-only Chroma check.

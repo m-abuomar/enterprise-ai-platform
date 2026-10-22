@@ -45,11 +45,13 @@ Two supported paths — pick one:
 ```
 3. Open the folder in VS Code and accept the **Reopen in Container** prompt
    (or Command Palette → `Dev Containers: Reopen in Container`).
-   Dependencies install automatically.
+   Dependencies are already built into the dev image.
 4. Common commands (run from a host terminal, not inside the container):
    `make up`, `make down`, `make shell`, `make check-ollama`, `make check-chroma`,
    `make check-qdrant`, `make check-pgvector`, `make rag-demo`, `make rag-query`,
    `make rag-eval`, `make compare-dbs`, `make reset-db DB=chroma`, `make measure-chunking`.
+   Container lifecycle, test and troubleshooting commands are in
+   [Running in containers](#running-in-containers).
 
 ### Option B: Plain virtual environment (no Docker)
 
@@ -114,20 +116,97 @@ Two supported paths — pick one:
 For the reasoning behind supporting two isolation strategies, see
 [`notes/dev-environment.md`](notes/dev-environment.md).
 
+## Running in containers
+
+The Docker setup runs the app as a dev container next to the vector stores. Run every `make`
+and `git` command below from a host terminal, not inside the container.
+
+| Service | What it is | Starts with |
+|---|---|---|
+| `app` | dev container (`sleep infinity`, repo bind-mounted at `/app`, non-root user `app`) | `make up` |
+| `chroma` | the production vector store (`chromadb/chroma:1.5.9`) | `make up` |
+| `qdrant`, `pgvector` | comparison backends for tests and `make compare-dbs` (`dbs` profile) | `make up-dbs` |
+
+All published ports are bound to `127.0.0.1` only; pgvector's host port is `5433` (a Windows
+Postgres can already hold `5432`; inside the Compose network the app still uses
+`pgvector:5432`). Memory limits: app 2g, qdrant 1g, chroma 512m, pgvector 512m. WSL2 gets
+about 6.7GiB of the host's 13.85GB, so the whole stack fits, but a 1GB server does not
+(app plus chroma peaked near 770MiB during `make rag-eval`, before the OS or Ollama).
+
+| Command | What it does |
+|---|---|
+| `make up` / `make up-dbs` | start app + Chroma / start all four services and wait until healthy |
+| `make ps` / `make logs [SERVICE=chroma]` | show services and health / follow logs |
+| `make shell` | open a shell in the app container |
+| `make down` | stop all services (data volumes are kept) |
+| `make clean` | remove containers and dangling images (data volumes are kept) |
+| `make check-mount` | check that the app container can see the repo (stale bind mount) |
+| `make persistence-check` | seed Chroma, recreate its container, verify the data survived |
+| `make test` / `make test-fast` | full suite / suite without the Ollama-dependent `live` tests |
+
+Data lives in named volumes: `chroma-data` (mounted at `/data` in the Chroma container) and
+`hf-cache` (the Hugging Face model cache, `HF_HOME=/hf-cache`). To wipe everything, including
+the models, which download again, run `docker compose --profile dbs down -v`, then `make up`
+and `make rag-demo`. Do not run `docker volume prune`.
+
+### Troubleshooting
+
+**The index is empty or `capstone_docs` is `absent`.** The index lives in the `chroma-data`
+volume and survives `make down`, `make up` and `--force-recreate`
+(`make persistence-check` proves it). It is gone only if the volume was removed (for example
+`down -v`) or Chroma never ran `make rag-demo`. Rebuild it with `make rag-demo`. If the
+volume is mounted at a different path than the one Chroma writes to, data goes into the
+container layer and is lost on recreate; the volume belongs at `/data`.
+
+**`make test` or `make rag-demo` fails with "no such file" or the repo looks empty in the
+container.** The bind mount can go stale after a Docker or WSL restart. Run
+`make check-mount`; if it fails, recreate only the app:
+
+```bash
+docker compose up -d --force-recreate --no-deps app
+```
+
+`--no-deps` keeps Chroma from being recreated.
+
+**Ollama is not reachable.** The app reaches Ollama on the host through
+`OLLAMA_HOST=http://host.docker.internal:11434` (Compose maps `host.docker.internal` to the
+host gateway). Check that Ollama is running on the host, run `make check-ollama`, and
+confirm `OLLAMA_HOST` in `.env`. Outside Docker (plain venv) use `http://localhost:11434`;
+if `localhost` fails, for example in a Jupyter kernel, use `http://127.0.0.1:11434`.
+Without Ollama, `make test-fast` and the retrieval-only check still run.
+
+**The image build fails or is slow.** A pip download can fail with a hash mismatch (seen once
+before the build was hardened); the Dockerfile sets pip retry, timeout and resume options and
+caches downloads, so run `make build` again. The first build downloads several GB; rebuilds
+after a source-only edit take seconds (9s measured), because the dev stage does not copy
+source. Torch is installed from the CPU index, which is why the image is about 3GB.
+
+**A port is not available.** Another process holds the host port. Stop it or change the
+mapping in `docker-compose.yml`; pgvector already uses `5433` for this reason.
+
+**Permission errors writing into the repo from the container.** The container user's UID/GID
+default to 1000. If `id -u` on your host is not 1000, set `HOST_UID` and `HOST_GID` in
+`.env` and rebuild.
+
 ## Running Tests
 
-Run the full test suite with:
+Run the test suite from the host terminal:
 ```bash
-pytest
+make test        # everything; the live tests need Ollama
+make test-fast   # skips the live tests; no Ollama needed
 ```
+Both start all four services first. To run one file, use
+`docker compose exec app pytest tests/<file>.py`.
 
 Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
 files require live services and skip cleanly when unreachable:
 `tests/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
 and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
-only a local run with Ollama running does. A full local `make test` takes about
-20 minutes, mostly those live generation tests. See
+only a local run with Ollama running does. `make test` took 11m26s on the original
+repo (334 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
+`make test-fast` took 130s (321 passed, 15 deselected). The time is mostly the live
+generation tests. See
 [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
 Known Limitations for detail.
 
@@ -137,7 +216,7 @@ they change, so a test that writes to or resets production data cannot go
 unnoticed; tests use their own dedicated collections instead. The header line
 `production-data guard: capstone_docs = ...` shows the counts at the start (and
 `absent` if the collection does not exist yet). If the index is missing, for
-example after `make down -v`, restore it with `make rag-demo`. The operational
+example after `docker compose --profile dbs down -v`, restore it with `make rag-demo`. The operational
 scripts have fake-based unit tests, and `tests/test_import_smoke.py` checks
 that every script and every third-party import in `src/` still imports.
 
@@ -577,6 +656,7 @@ enterprise-ai-platform/
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
 │           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py, rag_eval.py
+│           ├── persistence_check.py  # make persistence-check
 ├── eval/                       # golden_set.yaml, baselines/ (committed), results/ (git-ignored)
 ├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
 │                                # not part of the production package
@@ -585,13 +665,19 @@ enterprise-ai-platform/
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds
 │                               # the production-data guard
-│   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures)
+│   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures),
+│                            # retrieval_eval/ (small corpus for the retrieval-only CI check)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
 │   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
 │   │   wait-for-a1-capacity.sh
 ├── notes/                      # working notes and design decisions
 ├── infra/                      # Terraform IaC (oci/, azure/)
 ├── .devcontainer/              # Dev Container configuration
+├── Dockerfile                  # stages: base, runtime-deps, dev (compose target), production
+├── docker-compose.yml          # app, chroma; qdrant + pgvector in the `dbs` profile
+├── .dockerignore               # keeps infra/, eval/results and other bulk out of the build
+├── Makefile                    # `make help` lists every target
+├── .github/workflows/dev-env.yml   # CI: build, retrieval-only check, full test suite
 ├── .env.example                # Environment variable template (secrets/deployment)
 ├── config.yml                  # Tunable application defaults (version-controlled)
 ├── pyproject.toml              # Ruff + pytest configuration (incl. pythonpath = ["src"])
