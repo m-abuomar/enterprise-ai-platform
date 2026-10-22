@@ -368,6 +368,7 @@ implementation log.
 | Retrieval-only check | 10 cases, k=5: hit_rate, mean_recall, mrr all 1.000; 4 passed |
 | `make rag-eval` (1 run) | pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81 |
 | CI | 330 passed, 5 skipped, 1 xfailed, no warnings, 145.18s |
+| `make test` (1.7.6, docs-only branch) | 334 passed, 2 xfailed, no warnings, 778.68s (12m58s), real 14m18s |
 
 The chunk counts differ between rows because `capstone_docs` was measured at different index
 states, not because the tests differ: 607 to 609 in 1.7.3 and 1.7.4, 634 after `make
@@ -839,3 +840,64 @@ and `--no-cache`.
   show up in `git status`).
 - After editing the notes, run `make rag-demo` before evaluating: `capstone_docs` only changes
   when ingestion runs, and a stale index made the evaluation look better than a fresh clone.
+
+## Implementation log (1.7.6)
+
+Documentation close-out. No code changed; the only files touched are Markdown.
+
+### What changed (2026-10-22)
+- `notes/containerization-overview.md`: header and Status, a new Outcome section, the
+  carried-forward table (final outcome for every item), figure labels in Test results,
+  Known limitations cleaned up (resolved items removed, open ones added).
+- `README.md`: new "Running in containers" section with troubleshooting; Option A, Running
+  Tests and Project Structure updated.
+- `CHANGELOG.md`, `docs/portfolio-highlights.md`, `notes/capstone-progress-log.md`: Story 1.7
+  entries; the 13.85GB figure corrected in the portfolio highlights, the progress log and
+  `notes/rag-v1-retrieval-generation-overview.md` (two places).
+
+### Claims checked against files, not against earlier summaries
+- Dockerfile: stages `base`, `runtime-deps`, `dev`, `production`; the `production` stage still
+  ends in a placeholder `CMD` (so "production entrypoint" is deferred, not done).
+- Requirements: `llama-index-core` is in `requirements-notebooks.txt`, not removed;
+  `chromadb==1.5.9` is still the full package (client-only Chroma was never evaluated).
+- `scripts/setup-venv.sh` installs CPU torch, then `requirements-notebooks.txt`, then the spaCy
+  model; `.devcontainer/devcontainer.json` still runs `pip install -r requirements-dev.txt`
+  after create (redundant with the image, left as is, not run here).
+- `.env.example` and `.env` still hold `PGVECTOR_PASSWORD=changeme`.
+- The `rag_eval` connection-error message and the `capstone_docs` absent message are in the code
+  (`rag_eval.py`, `tests/production_guard.py`) with tests; `rag_eval` has no `--top-k` option.
+
+### Errors found and corrected
+- README said `make down -v` removes volumes. The `down` target takes no arguments; the command
+  is `docker compose --profile dbs down -v`.
+- README said "Dependencies install automatically" for the Dev Container. The packages are
+  built into the image.
+- The 13.85GB figure was used as the memory ceiling that ruled out 7B models. It is the host's
+  RAM; WSL2 gets about 6.7GiB.
+- The 1.7.4 log said a UID build argument was not implemented; 1.7.5 added `HOST_UID` and
+  `HOST_GID` (a pointer was added instead of rewriting the dated entry).
+- The Test results table mixed chunk counts from different index states (607, 609, 622, 634,
+  660, 676); each is now labelled by what it measured. Image sizes are per image
+  (`docker image ls`) or host-wide (`docker system df`), and the two are not comparable.
+
+### Verification results (branch review/1.7.6-story-close-out-docs)
+- `ruff check .`: all checks passed. `ruff format --check .`: 127 files already formatted.
+  `PYTHONPATH=src python -m eai.scripts.check_env_sync`: in sync.
+- `make test`: 336 collected, 334 passed, 2 xfailed, no warnings, 778.68s (12m58s), real
+  14m18.245s. The guard header read `capstone_docs = 676 total / 98 primary` (660 at the 1.7.5
+  merge; `make rag-demo` after the notes edits re-chunked `containerization-overview.md`, a meta
+  file, so the primary count is unchanged).
+- This run was about 92s slower than the 1.7.5 run (686.52s) with no code change; treated as
+  run-to-run variation and not investigated.
+
+### Not done in 1.7.6
+- No clean-clone re-run and no cold `build --no-cache` timing (both optional, see the table).
+- The Dev Container flow itself (Reopen in Container) was not exercised.
+
+### Plan for 1.7.7
+- Refactor review first, as an inventory only: folder and file layout, oversized modules, long
+  functions, duplicated and dead code, ranked by risk and effort.
+- Then only the top items, one small PR each, with the 1.7.5 baselines as the guard: 334
+  passed and 2 xfailed, `make rag-eval` pass 7, fail 0, xfail 2 with hit, recall 1.00 and mrr
+  0.81, and `capstone_docs` primary count 98.
+- Optional: `--top-k` override and candidate-depth sweep, client-only Chroma check.
