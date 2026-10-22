@@ -112,7 +112,7 @@ see Decisions for the bug this avoided).
 
 **Model selected for generation: `llama3.2`.** `qwen2.5:7b`/`mistral` excluded —
 loading either alongside the notebook's memory usage crashed/disconnected WSL2 (total
-system RAM 13.85GB; WSL2's default allocation isn't enough headroom for a 7B-class
+host RAM 13.85GB, of which WSL2 gets about 6.7GiB; WSL2's default allocation isn't enough headroom for a 7B-class
 model plus Chroma + Jupyter kernel overhead). A `.wslconfig` memory override (16GB) was
 attempted and reverted — exceeds available system RAM. Comparable to Story 7's
 Ampere-capacity-driven compute-shape decision: a real hardware constraint.
@@ -135,7 +135,7 @@ empty JSON. **This is the real, precise root cause**: `format="json"` constrains
 *syntax* only, not schema-conformant *content* — `llama3.2` satisfies the constraint by
 giving up on the actual task once the prompt is RAGAS's real, long, complex one, rather
 than failing outright. (4) Attempted `llama3.1` (4.9GB, larger, same family) as judge —
-crashed WSL2/the kernel before producing a result, the same 13.85GB host-RAM ceiling
+crashed WSL2/the kernel before producing a result, the same memory limit (about 6.7GiB for WSL2 out of 13.85GB host RAM)
 that ruled out `qwen2.5:7b`/`mistral` for generation in 1.4.2. Not retried further.
 
 **Conclusion: RAGAS remains not viable in this environment.** A larger judge model

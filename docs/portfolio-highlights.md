@@ -343,7 +343,7 @@ into why its metrics failed. The second round found the actual mechanism:
 Ollama's JSON mode guarantees valid syntax, not schema-conformant content,
 so a small local model returns a valid but empty object when handed
 RAGAS's real, complex prompt. A larger judge model would probably work, but
-none fits the available RAM (the same 13.85GB ceiling that had already
+none fits the available RAM (the same limit, WSL2's roughly 6.7GiB share of the 13.85GB host RAM, that had already
 ruled out 7B-class generation models). A lightweight keyphrase-match
 harness was adopted instead, sized to the project rather than to the
 framework.
@@ -541,3 +541,64 @@ evidence ruled the judge out, retrieval metrics keyed to a corpus whose IDs
 change, protecting production data from the test suite and proving the
 protection works, reading comparison results critically (what a metric can and
 cannot detect), and verifying a guess before leaving it in the record.
+
+## Story 1.7 — Containerizing the RAG App: A Data-Loss Bug, an Image a Third the Size, and Tests That Stay Honest
+
+Story 1.7 turned a dev-oriented Docker setup into a reproducible, durable runtime for the
+RAG app and then proved it, including from a clean clone.
+
+**A volume that did not hold the data.** After `make down`, the index was gone. The compose file
+mounted the `chroma-data` volume at `/chroma/chroma`, but the Chroma image writes to `/data` and
+declares no volumes, so the index lived in the container's writable layer. The fix was one path,
+and the proof was a recreate test: `make persistence-check` seeds Chroma, recreates the
+container and compares a hash of every chunk ID before and after (identical, healthy again in
+7.9s).
+
+**An image a third the size.** The pinned requirements carried the CUDA build of torch (15
+`nvidia-*` packages, `triton`) while compose passes no GPU. CPU-only torch, a split of the single
+`pip freeze` into runtime, dev and notebook files, and a multi-stage Dockerfile cut the
+per-image size from 10.5GB to 3.17GB (production) and 3.29GB (dev), and the content size from
+3.43GB to 695MB / 727MB. In throwaway builds the cold build went from 43m30s to about 19m, and
+a rebuild after a requirements change from 17m to 7m with pip cache mounts; a source-only
+rebuild now takes seconds, because the dev stage does not copy source. Those timings depend on
+the network, so the notes compare ratios, not absolute times.
+
+**Hardening that was measured, not guessed.** Chroma and Qdrant images have no curl, wget or
+Python, so their healthchecks read `/proc/net/tcp` for a listening socket, and the app check was
+proven able to fail by stopping Qdrant. Memory limits come from `docker stats` peaks, ports bind
+to `127.0.0.1`, the app runs as a non-root user, and the comparison databases sit behind a
+Compose profile so the default stack is just the app and Chroma.
+
+**Fast feedback and a CI gate.** A `live` marker splits the tests that need Ollama from the
+rest: `make test-fast` takes 130s against 11m26s for `make test`. A retrieval-only check scores
+Hit@k, Recall@k and MRR on a small fixture corpus with a stub LLM, runs in CI in about 17s, and
+fails rather than skips when Chroma is unreachable. It is a regression gate, not a benchmark; the
+notes say so.
+
+**Real findings:**
+- **A grep is not proof a dependency is unused.** The spaCy model looked unused (no repo code
+  imports spaCy), but `unstructured` needs it for Markdown and silently tries to download it at
+  runtime. `tiktoken` was imported lazily and fell out of the first dependency split; the full
+  suite caught it.
+- **A stale index hid a failure.** The live golden-set test passed in the original repo and
+  failed in a clean clone. The original repo's index was out of date; after refreshing it, the
+  same case failed there too. The cause was the model paraphrasing a literal config line, not
+  retrieval (hit 1.0, the right chunk ranked first).
+- **A misread assertion report.** pytest truncates the middle of its report and the metrics shown
+  belong to the last case, not the failing one, which produced a wrong "retrieval missed" claim.
+  Per-case figures now come from `make rag-eval ARGS="--repeats 3 --no-output"`.
+- **Prompt changes that looked like fixes.** Two prompt wordings were tried and neither was kept:
+  one fixed the failing case but cost two others (6 of 8 passing), the other left 4 of 8 failing
+  with two cases flipping between repeats. A one-run-per-case check had passed the second. The
+  case is marked `known_failing` with its cause instead of weakening what it checks.
+- **A CI warning with a real cause.** The container user was fixed at UID 1000 while the runner
+  is 1001, so pytest could not write its cache; the ids now come from build arguments.
+
+**Honest limits.** The pgvector password is still a placeholder (ports are localhost-only), the
+`production` stage has no entrypoint yet, client-only Chroma was never evaluated, and the clean
+clone was not re-run after the final test fix. Each is recorded with a reason in the notes.
+
+**Skills demonstrated:** diagnosing a data-loss bug from configuration, reducing an image by
+measurement, writing healthchecks for images with no tooling, separating fast from slow tests,
+building a CI regression gate without an LLM, verifying from a clean clone, and refusing to
+weaken a test or trust a one-run result.

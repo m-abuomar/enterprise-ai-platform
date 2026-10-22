@@ -3,7 +3,7 @@
 > Archived reference log for the enterprise-ai-platform capstone. Originally
 > generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
 > compacted + extended with Story 1.3 on this update. Extended with
-> Story 1.5 on 2026-10-03 and Story 1.6 on 2026-10-11. Stories 1–8 are
+> Story 1.5 on 2026-10-03 and Story 1.6 on 2026-10-11 and Story 1.7 on 2026-10-22. Stories 1–8 are
 > summarized (not re-verified against current repo state); Stories 1.1
 > onward are kept closer to full detail since they're recent/active.
 
@@ -279,7 +279,7 @@ vector-DB-adapter/document-loader's established pattern.
   flagged as a gotcha requiring a local-judge swap.
 - **1.4.2 (Lab, `notebooks/04_retrieval_generation_eval.ipynb`)** — `llama3.2` selected
   for generation after `qwen2.5:7b`/`mistral` were ruled out by a genuine hardware
-  constraint (13.85GB total host RAM insufficient for 7B-class models alongside Chroma
+  constraint (WSL2 gets only about 6.7GiB of the 13.85GB host RAM, insufficient for 7B-class models alongside Chroma
   + Jupyter in WSL2 — both models uninstalled). Found and root-caused a corpus-self-
   reference retrieval issue on the `oci-compute-shape` known-answer query (embedding-
   space overlap between `oci-compute.md` and `notes/*-overview.md` files discussing the
@@ -500,6 +500,37 @@ Evaluation and testing:
 - **Path-constant audit (optional)** — one test per relocated module that its file-path constants
   resolve to real files (lesson from 1.5.6).
 
+## Story 1.7 (Containerize RAG app with Docker) - COMPLETE
+
+- **1.7.1 (Study)**: read-only inspection of the Dockerfile, compose, Makefile, `.dockerignore`
+  and requirements; provisional decisions; every open item mapped to a sub-task (PR #112).
+- **1.7.2 (Lab)**: confirmed the Chroma persist path (`/data`, volume was at `/chroma/chroma`);
+  found the CUDA torch bulk, that the spaCy model is required, the Hugging Face cache need, and
+  build timings (baseline 43m30s, CPU torch 19m01s, with pip cache mounts 18m26s cold / 7m18s
+  rebuild) (PR #113).
+- **1.7.3 (Build)**: volume at `/data`; pins (`chromadb/chroma:1.5.9`, `qdrant/qdrant:v1.19.1`);
+  multi-stage Dockerfile with CPU torch and `hf-cache`; requirements split (162 runtime
+  packages); `.dockerignore` (context 414MB -> 5.3MB). Image 10.5GB -> 3.17GB / 3.29GB (merged
+  to main, 6f71adf).
+- **1.7.4 (Build, continued)**: healthchecks and `service_healthy`, `dbs` profile, ports on
+  127.0.0.1, measured memory limits, non-root user, `make logs/ps/clean/check-mount` (PR #115).
+- **1.7.5 (Test)**: `live` marker and `make test-fast` (130.34s against 11m26s),
+  `make persistence-check`, image smoke test, path-constant audit, retrieval-only CI check,
+  `HOST_UID` / `HOST_GID`, clean-clone run (`make up` 15.3s warm cache, `make rag-demo` 1m40s,
+  `make test` 20m02s cold), root cause of the live golden-set failure (PR #116, CI 330 passed,
+  5 skipped, 1 xfailed, no warnings, 145.18s).
+- **1.7.6 (Review)**: documentation close-out: notes outcome section and carried-forward
+  table, README "Running in containers" and troubleshooting, CHANGELOG, portfolio highlights,
+  this log, and the 13.85GB vs 6.7GiB corrections. Final lint and full-suite figures are in the
+  1.7.6 implementation log in `notes/containerization-overview.md`.
+
+**Carried-forward outcome (Story 1.6 list):** done: Chroma persistence, image pin, build speed,
+dependency split, `live` marker and `make test-fast`, retrieval-only CI check, path audit,
+friendlier connection error, guard message. Deferred with reasons (see the notes table):
+`--top-k` override and candidate-depth sweep (1.7.7, optional), the placeholder database
+password, the `production` entrypoint, client-only Chroma, wording-tolerant live test. Full
+write-up in `notes/containerization-overview.md`.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
@@ -601,3 +632,20 @@ Evaluation and testing:
   host's RAM, but WSL2 only gets about 6.7GiB. Found in Story 1.6.6.
 - **A pinned package no test imports can break silently** — `ragas` was pinned but could not be
   imported and nobody noticed; an import smoke test turns that into a failing test. Found in Story 1.6.2.
+- **A grep of repo code is not evidence that an installed dependency is unused** - the spaCy
+  model (needed by `unstructured` for Markdown) and `tiktoken` (imported lazily) were both
+  invisible to import greps; the full test suite and a non-root run were the real check. Found in
+  Story 1.7.2 and 1.7.3.
+- **A volume only protects data if it is mounted where the service writes** - Chroma wrote to
+  `/data` while the volume sat at `/chroma/chroma`, so the index died with the container. Prove
+  persistence with a recreate test (`make persistence-check`), not by reading the compose file.
+  Found in Story 1.7.2 and 1.7.5.
+- **A stale index can make an evaluation look better than a fresh clone** - refresh with
+  `make rag-demo` before judging results, and verify from a clean clone. Found in Story 1.7.5.
+- **pytest truncates the middle of its assertion report, and the `metrics=` at the end belongs
+  to the last case** - for per-case figures use `make rag-eval ARGS="--repeats 3 --no-output"`.
+  Judge a generation change on the whole golden set with repeats; one run per case passed
+  prompt wordings that regressed other cases. Found in Story 1.7.5.
+- **Check what a figure measures before repeating it** - per-image size (`docker image ls`) and
+  host-wide `docker system df` differ, and `capstone_docs` chunk counts (607, 609, 634, 660, 676)
+  are different index states. Found in Story 1.7.6.

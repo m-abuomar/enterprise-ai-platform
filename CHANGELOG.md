@@ -130,6 +130,15 @@ All notable changes to this project will be documented in this file.
 - `eai/evaluation/` — judge-free RAG evaluation: golden-set loading and validation, keyphrase/abstention/Hit@k/Recall@k/MRR metrics, a runner with pass/fail/xfail/xpass/error statuses, config binding (`evaluate`, `with_overrides`) and result files; `eval/golden_set.yaml` (9 cases) and `config.yml`'s `evaluation:` section (1.6.3)
 - `eai.scripts.rag_eval` CLI and `make rag-eval ARGS="..."` — mode/reranker overrides, `--compare`, `--repeats`, `--k`, `--strict`, result JSON under `eval/results/` (git-ignored); committed baseline `eval/baselines/baseline.json`; `llm.keep_alive` setting so a run keeps the model loaded between questions (1.6.4)
 - `tests/conftest.py` + `tests/production_guard.py` — a session-wide guard that fails the test run if the production `capstone_docs` collection changes (proved with a probe that added one chunk: 483/98 -> 484/99); `tests/test_import_smoke.py` (every script and every third-party import in `src/` imports); fake-based tests for `reset_vector_db`, `check_env_sync`, `check_chroma`, `check_qdrant`, `check_pgvector`, `check_ollama` and the `rag_query` CLI; metrics edge-case tests; `tests/test_evaluation_live.py` — the golden set end to end against a dedicated collection, skipped without Chroma or Ollama (1.6.5)
+- `notes/containerization-overview.md` - Story 1.7 study, lab, decisions, per-sub-task implementation logs, outcome section and the carried-forward table with a final outcome for every item (1.7.1 to 1.7.6)
+- Compose profile `dbs` (Qdrant, pgvector) with `make up-dbs`; `make logs`, `make ps`, `make clean`, `make check-mount` (1.7.4)
+- Healthchecks for Chroma and Qdrant (a `/proc/net/tcp` listening-socket check, because the images have no curl, wget or python) and for the app (HTTP heartbeat against Chroma); `depends_on` uses `condition: service_healthy` (1.7.4)
+- `hf-cache` named volume with `HF_HOME=/hf-cache`, so the embedding and reranker models survive container recreation (1.7.3)
+- `requirements-dev.txt` (17 packages) and `requirements-notebooks.txt` (91 packages), split from the old single `pip freeze` (1.7.3)
+- `live` pytest marker and `make test-fast` (321 passed, 15 deselected, 130.34s against 11m26s for `make test`); `make persistence-check` (`eai.scripts.persistence_check`) seeds Chroma, recreates its container and verifies the data survived (1.7.5)
+- `tests/test_retrieval_eval.py` with a six-document fixture corpus in `tests/fixtures/retrieval_eval/` (Hit@k, Recall@k and MRR with a stub LLM; fails rather than skips when Chroma is unreachable) and a CI step that runs it before the full suite; `tests/test_path_constants.py` (11 tests); an image smoke test that all five plugin registries are populated (1.7.5)
+- `HOST_UID` and `HOST_GID` build arguments, documented in `.env.example`, set from `id -u` / `id -g` in CI (1.7.5)
+- README "Running in containers" section: services, commands, volumes and troubleshooting for Chroma persistence, a stale bind mount, Ollama reachability, build failures, ports and permissions (1.7.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -156,6 +165,14 @@ All notable changes to this project will be documented in this file.
 - `tests/test_retrieval_quality.py` and `tests/test_generation_quality.py` now assert a non-empty document load right after `load_documents("notes")`, so a wrong working directory fails with a clear message instead of indexing nothing (1.5.7)
 - `rag_query.py` resolves its overrides through `with_overrides()` (validated like config values) and `main(argv, *, config=None)`; `reset_vector_db.py`, `check_env_sync.py` (anchored on the repo root, returns an exit code) and `check_ollama.py` (returns an exit code instead of calling `sys.exit()`, reads `OLLAMA_HOST` at call time) now have testable entry points (1.6.5)
 - `requirements.txt`: removed `ragas` and the 18 packages only it needed (`langchain`, `langgraph*`, `instructor`, `openai`, `datasets`, `pyarrow` and others), since Story 1.6 decided against RAGAS LLM metrics; this also removes the `langchain-community` pin conflict between `ragas` (needs `<0.4.2`) and `langchain-experimental` (needs `>=0.4.2`). `requirements-lab.txt` records the extra packages needed to re-run `notebooks/04` and `notebooks/06` in a separate venv, and both notebooks carry a note saying so (1.6.7)
+- Chroma volume mounted at `/data` (was `/chroma/chroma`) and images pinned: `chromadb/chroma:1.5.9`, `qdrant/qdrant:v1.19.1` (1.7.3)
+- `Dockerfile` rewritten as `base` -> `runtime-deps` -> `dev` (the compose target) and `production`, with CPU-only torch 2.13.0, pip retry/timeout/resume settings and cache mounts, the spaCy model in its own layer, no `git`, and a non-root user `app`. Per-image size 10.5GB -> 3.17GB (production) / 3.29GB (dev); content size 3.43GB -> 695MB / 727MB (1.7.3, 1.7.4)
+- `requirements.txt` is runtime only (162 packages; no torch, CUDA or triton; `tiktoken` added); `llama-index-core` moved to `requirements-notebooks.txt`; `scripts/setup-venv.sh` installs CPU torch first and then `requirements-notebooks.txt` (1.7.3)
+- `.dockerignore` excludes `infra` and `eval/results` (build context 414MB -> 5.3MB) (1.7.3)
+- Published ports bound to `127.0.0.1` (pgvector on host port 5433), memory limits from measured peaks (app 2g, qdrant 1g, chroma 512m, pgvector 512m); `make down` and `make clean` use `--profile dbs`; `make test`, `check-qdrant`, `check-pgvector` and `compare-dbs` depend on `up-dbs` (1.7.4)
+- `rag_eval` prints a clear message when Chroma is unreachable, and the production-data guard reports `absent - run make rag-demo to create it` (1.7.4)
+- `eval/golden_set.yaml`: `extra-hosts-host-gateway` marked `known_failing` with its confirmed cause (the model never writes the literal `host-gateway` although retrieval ranks the right chunk first); known-failing cases are excluded from the pooled averages, so the baseline mrr reads 0.81 (1.7.5)
+- README: Option A, Running Tests (timings, `make test` / `make test-fast`) and Project Structure updated for the container setup (1.7.6)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -226,9 +243,17 @@ All notable changes to this project will be documented in this file.
 - `tests/test_vector_db_comparison_quality.py` reset and rebuilt the production collection (from chunks without `doc_type` metadata), so `make test` left `capstone_docs` with no `primary` chunks and every later answer became "the context does not contain it"; it now uses dedicated collections and tables, and the 1.6.5 guard fails any test run that changes production data (found 1.6.2, fixed 1.6.2/1.6.5)
 - `tests/test_generation_quality.py` had been replaced by a near-copy of the retrieval tests (commit `aea6071`) and was restored; `tests/test_ingestion_e2e.py` failed when run alone because it never imported `eai.loaders`; the cross-encoder reranker was reloaded on every `rerank()` call and is now cached (found in 1.6.2)
 - The `python-version-local-dev` golden case's `known_failing` reason said the `doc_type=primary` filter "probably excludes" its only source; confirmed instead: `infer_doc_type()` tags `capstone-progress-log.md` as `meta`, so it is excluded by design (1.6.6)
+- The Chroma index was lost whenever the container was removed: the image persists at `/data` but the volume was mounted at `/chroma/chroma`, so data sat in the container layer. Verified with `docker compose down` + `up -d` and `--force-recreate`, and covered by `make persistence-check` (1.7.2, 1.7.3, 1.7.5)
+- `tiktoken` (imported lazily by `TokenTextSplitter`) was missed by the requirements split and failed one chunking test with an `ImportError`; it is now a runtime requirement (1.7.3)
+- CI printed a `PytestCacheWarning` because the runner user (UID 1001) could not write into the checkout as the container user (UID 1000); the container user now comes from `HOST_UID` / `HOST_GID` (1.7.5)
+- The README told readers to use `make down -v`, which is not a valid way to remove volumes; it now gives `docker compose --profile dbs down -v` (1.7.6)
+- The 13.85GB figure was repeated as the memory ceiling that ruled out 7B models; that is the host's RAM, and WSL2 only gets about 6.7GiB. Corrected in the progress log, the portfolio highlights and the RAG v1 retrieval notes (1.7.6)
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
   The strategy is kept (implemented and tested) but not used and not enabled by default; its
   `DeprecationWarning` is suppressed only at its single import site
+- The pgvector password is still the placeholder `changeme` in `.env.example` and `.env`; ports are bound to `127.0.0.1` only. To change before any network exposure (auth/security stage)
+- The `production` Docker stage still ends in a placeholder `CMD`; there is no long-running service yet
+- `tests/test_evaluation_live.py` matches literal key phrases, so it is sensitive to the model's wording; `git-files-owned-by-root` failures seen in some 1.7.4 runs are unexplained
 - The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes
