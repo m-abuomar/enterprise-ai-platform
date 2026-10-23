@@ -31,4 +31,19 @@ vector_db/__init__.py stays empty (avoids a circular import).
 | eai.vector_store_adapters.pgvector | eai.vector_db.adapters.pgvector |
 | eai.vector_store_adapters.qdrant | eai.vector_db.adapters.qdrant |
 
-(Other domains and the flat modules are added in the next steps.)
+| eai.chunking | eai.chunking.base |
+| eai.chunking_strategies | eai.chunking.strategies |
+| eai.embeddings | eai.embeddings.base |
+| eai.embedding_providers | eai.embeddings.providers |
+| eai.document_loaders | eai.loaders.base |
+| eai.loaders (docx, markdown, pdf, text) | eai.loaders.formats (same submodules) |
+| eai.llm_providers | eai.llm.base |
+| eai.generation_providers | eai.llm.providers |
+
+## Plugin domain rules
+- Each domain: `<domain>/__init__.py` (empty), `<domain>/base.py`, and one plugin subpackage whose `__init__.py` holds the registration imports.
+- llm_providers.py and generation_providers/ are one domain (base + Ollama implementation), so 1.9.3 is four commits: loaders, chunking, embeddings, llm.
+- document_loaders.py moves whole to loaders/base.py. It mixes the loader registry with ingestion helpers (load_documents, IngestionResult, infer_doc_type); splitting them is an optional follow-up, not part of this Story.
+- Stale paths in plugin __init__ docstrings (src/chunking_strategies/..., document_loader.py) are fixed during 1.9.3.
+
+(Flat modules: hybrid_retrieval, keyword_search, reranking, prompts, rag_pipeline, settings, registrations are added in the next step.)
