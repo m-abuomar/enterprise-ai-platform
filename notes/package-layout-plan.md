@@ -46,4 +46,16 @@ vector_db/__init__.py stays empty (avoids a circular import).
 - document_loaders.py moves whole to loaders/base.py. It mixes the loader registry with ingestion helpers (load_documents, IngestionResult, infer_doc_type); splitting them is an optional follow-up, not part of this Story.
 - Stale paths in plugin __init__ docstrings (src/chunking_strategies/..., document_loader.py) are fixed during 1.9.3.
 
-(Flat modules: hybrid_retrieval, keyword_search, reranking, prompts, rag_pipeline, settings, registrations are added in the next step.)
+
+## Flat modules (1.9.4)
+Stay at top level (core, many importers): settings (32 files), registrations (17), rag_pipeline (14; `python -m eai.rag_pipeline` in Makefile).
+scripts/ and evaluation/ are already subpackages; Makefile `python -m eai.scripts.*` paths do not change.
+Grouped (each imported only by rag_pipeline in src):
+| Old | New |
+|---|---|
+| eai.hybrid_retrieval | eai.retrieval.hybrid |
+| eai.keyword_search | eai.retrieval.keyword |
+| eai.reranking | eai.retrieval.reranking |
+| eai.prompts | eai.llm.prompts |
+retrieval/__init__.py stays empty.
+registrations.py imports every plugin package, so each 1.9.3 move must update it.
