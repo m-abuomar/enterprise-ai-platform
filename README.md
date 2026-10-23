@@ -212,7 +212,7 @@ files require live services and skip cleanly when unreachable:
 and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 11m26s on the original
-repo (334 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
+repo (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
 `make test-fast` took 130s (321 passed, 15 deselected). The time is mostly the live
 generation tests. See
 [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)

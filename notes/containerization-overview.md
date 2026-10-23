@@ -330,8 +330,8 @@ Every item from the Story 1.6 list and the open-item map above, marked done, def
 | `git-files-owned-by-root` failures in 1.7.4 runs | Deferred | unexplained; it passed every 1.7.5 run with the original prompt |
 | Make the live test tolerant of wording changes | Deferred | the test still matches literal key phrases; `known_failing` was used instead |
 | Chroma ONNX model cache outside any volume | Not reproducible (1.7.7) | `/home/app/.cache` does not exist in the app container after a full `make test`; the adapter passes its own embeddings on upsert and query, so Chroma's default model is not used; the cause of the 1.7.4 observation was not identified |
-| Clean clone re-run after the golden-case fix | Deferred (optional) | not re-run; the green full run is in the original repo |
-| Cold build timing (`build --no-cache app`) | Deferred (optional) | not taken; `make up` in the clone used a warm layer cache |
+| Clean clone re-run after the golden-case fix | Done (1.7.7) | 343 passed, 2 xfailed on a clone of 687f69a; see the 1.7.7 verification results |
+| Cold build timing (`build --no-cache app`) | Done (1.7.7), with caveats | 44m07s on the retry: build steps about 6 min, layer export 36.6 min; the first attempt failed on a pip hash mismatch; pip download cache was warm |
 | `postCreateCommand` in .devcontainer | Done (1.7.7) | removed (commit 3d97552): the `dev` stage installs requirements-dev.txt at build time and the command only printed "Requirement already satisfied"; after reopening in the container, `pytest` and `ruff 0.16.0` work |
 | Refactor review: `run_pipeline` | Done (1.7.7) | split into four helpers (commit 08d99a8); `make rag-demo` output identical before and after |
 | Split the two largest test files | Declined (1.7.7) | both are sectioned with strict name prefixes and mirror `src/eai/` modules; 1.2.5 merged the adapter tests on purpose; a split would need a shared helper module (each file defines its own `FakeEmbedder`) |
@@ -367,6 +367,9 @@ implementation log.
 | Clean clone: `make up` | 15.3s (warm layer cache, not a cold build) |
 | Clean clone: `make rag-demo` | 1m40s (634 chunks, includes the embedding model download) |
 | Clean clone: `make test` | 333 passed, 1 failed, 2 xfailed, 20m02s (cold cache) |
+| Clean clone (1.7.7): `make up` / `make rag-demo` | 17.6s / 1m41s (715 chunks, top hit `dev-environment.md` at 0.4103) |
+| Clean clone (1.7.7): `make test` | 343 passed, 2 xfailed, 17m20s (wall 19m40s), empty volumes |
+| `make test` (1.7.7, main repo) | 343 passed, 2 xfailed, 867.74s (14m27s) |
 | Retrieval-only check | 10 cases, k=5: hit_rate, mean_recall, mrr all 1.000; 4 passed |
 | `make rag-eval` (1 run) | pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81 |
 | CI | 330 passed, 5 skipped, 1 xfailed, no warnings, 145.18s |
@@ -427,7 +430,7 @@ include the Ollama-dependent live tests; CI has no Ollama and skips 5 of them.
 ## Status
 
 1.7.1 to 1.7.6 complete and merged (1.7.5: PR #116, 1.7.6: PR #117, CI green). 1.7.7
-(buffer) is in progress on branch `build/1.7.7-open-items-and-refactor`: see the 1.7.7
+(buffer) is complete and verified on branch `build/1.7.7-open-items-and-refactor`: see the 1.7.7
 implementation log at the end of this file for what was done, evaluated and declined.
 ## Lab results (1.7.2)
 
@@ -977,3 +980,36 @@ said one PR per item; the one-branch-per-sub-task convention won).
   and the unexplained `git-files-owned-by-root` failures: unchanged, reasons in the table above.
   Note for the password: changing `POSTGRES_PASSWORD` alone does not change an existing volume's
   password, so the change needs `ALTER ROLE` or a volume reset.
+
+### Verification results (1.7.7, 2026-10-23)
+- `ruff check .`: all checks passed. `ruff format --check .`: 127 files already formatted.
+  `check_env_sync`: in sync.
+- `make test` (main repo): 345 collected (336 before 1.7.7, plus 9 new), 343 passed, 2
+  xfailed, 867.74s (14m27s). Guard header: `capstone_docs = 715 total / 98 primary` (697 at
+  the start of 1.7.7; `make rag-demo` after the notes edits re-chunked meta files, so the
+  primary count is unchanged). About 89s slower than the 1.7.6 run (778.68s) with 9 more
+  tests and no live ones among them; treated as run-to-run variation, not investigated.
+- `make rag-eval ARGS="--no-output"`: pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall
+  1.00, mrr 0.81, flaky 0; same as the 1.7.5 baseline.
+- Clean clone of commit 687f69a in `~/eai-clean-clone`, `.env` copied from `.env.example`,
+  fresh volumes, the main stack stopped first (the fixed `chroma` container name and the
+  localhost ports would clash).
+- Cold build, first attempt: `docker compose build --no-cache app` failed after 6m46s in
+  `pip install -r requirements.txt`: pip reported a sha256 mismatch for one download (the log
+  names it "unknown package"). `requirements.txt` has no pinned hashes and was not changed in
+  this branch; the likely cause is one corrupted download. The cause was not identified.
+- Cold build, retry: succeeded, 44m07s real, no hash error. Steps: apt 14.0s, torch 86.3s,
+  requirements 220.6s, spaCy model 13.8s, dev requirements 23.9s (about 6 min). Exporting
+  layers took 2195.7s (36.6 min) and unpacking 80.5s. The pip download cache mount was warm
+  from the first attempt, so this is cold image layers, not a fully cold build. The cause of
+  the slow export was not identified (slow disk writes under WSL are a guess, not verified).
+  The older cold figures in this file used `docker builder prune -af`, so they are not
+  comparable.
+- Clone, `make up`: 17.6s (cached image). `make rag-demo`: 1m41s including the model download;
+  15 files loaded, 1 skipped, 715 chunks upserted, top hit `dev-environment.md` at 0.4103,
+  identical to the main repo.
+- Clone, `make test`: 345 collected, 343 passed, 2 xfailed, 1040.87s (17m20s), real 19m40s.
+  Slower than the main repo because `hf-cache` and `chroma-data` started empty.
+- Afterwards the clone's stack was removed with `docker compose --profile dbs down` (no `-v`,
+  no prune) and the main stack was brought back with `make up`. The clone folder and its image
+  were left in place.
