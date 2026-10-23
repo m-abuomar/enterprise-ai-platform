@@ -301,7 +301,7 @@ See the implementation logs at the end of this file (1.7.3, 1.7.4,
 ## Carried-forward items: final outcomes (1.7.6)
 
 Every item from the Story 1.6 list and the open-item map above, marked done, deferred
-(with a reason) or moved. Checked against the repo on 2026-10-22.
+(with a reason) or moved. Checked against the repo on 2026-10-22; rows changed in 1.7.7 say so.
 
 | Item | Outcome | Evidence or reason |
 |---|---|---|
@@ -323,17 +323,19 @@ Every item from the Story 1.6 list and the open-item map above, marked done, def
 | `live` marker and `make test-fast` | Done (1.7.5) | 321 passed, 15 deselected, 130.34s |
 | Retrieval-only evaluation check in CI | Done (1.7.5) | tests/test_retrieval_eval.py; CI step runs it before the full suite |
 | Path-constant audit | Done (1.7.5) | tests/test_path_constants.py, 11 passed |
-| `--top-k` override and candidate-depth sweep | Deferred to 1.7.7 (optional) | no `--top-k` option in rag_eval.py (grep 2026-10-22); `--k` only sets the scoring window |
-| Placeholder DB password | Deferred | `.env.example` and `.env` still have PGVECTOR_PASSWORD=changeme; ports are localhost-only; change it in the auth/security stage |
+| `--top-k` override and candidate-depth sweep | Done (1.7.7), sweep not run | `--top-k` and `--candidate-depth` added to rag_eval (commit c2d4824) with `ge=1` validation and 9 tests; a sweep is a shell loop with `--tag`; each run needs Ollama and takes minutes, and Hit@k and Recall@k were already 1.00 at k=3 and k=5 |
+| Placeholder DB password | Deferred | `.env.example` and `.env` still have PGVECTOR_PASSWORD=changeme; ports are localhost-only; change it in the auth/security stage. Changing POSTGRES_PASSWORD alone will not change an existing volume's password (Postgres reads it only when the data directory is first created), so the change needs ALTER ROLE or a volume reset |
 | `production` stage has no entrypoint | Deferred | placeholder CMD in the Dockerfile; needs a long-running service or HTTP API (later story) |
-| Client-only Chroma package instead of full `chromadb` | Deferred, not evaluated | no decision was recorded after 1.7.2; optional in 1.7.7 |
+| Client-only Chroma package instead of full `chromadb` | Evaluated, not adopted (1.7.7) | the code only uses `chromadb.HttpClient`, so it is feasible; the full package pulls in onnxruntime (58MB) and kubernetes (83MB) (`du` in the image), an upper bound of about 150MB of 3.17GB; estimated, no image built; not worth a second Chroma package to keep in step with the 1.5.9 server |
 | `git-files-owned-by-root` failures in 1.7.4 runs | Deferred | unexplained; it passed every 1.7.5 run with the original prompt |
 | Make the live test tolerant of wording changes | Deferred | the test still matches literal key phrases; `known_failing` was used instead |
-| Chroma ONNX model cache outside any volume | Deferred | downloaded again when the app container is recreated; small |
-| Clean clone re-run after the golden-case fix | Deferred (optional) | not re-run; the green full run is in the original repo |
-| Cold build timing (`build --no-cache app`) | Deferred (optional) | not taken; `make up` in the clone used a warm layer cache |
-| `postCreateCommand` in .devcontainer | Deferred | repeats the dev requirements install the image already does; not run, expected harmless |
-| Refactor review: folders, files, functions | Moved to 1.7.7 | inventory first, then the top items under the 1.7.5 baselines |
+| Chroma ONNX model cache outside any volume | Not reproducible (1.7.7) | `/home/app/.cache` does not exist in the app container after a full `make test`; the adapter passes its own embeddings on upsert and query, so Chroma's default model is not used; the cause of the 1.7.4 observation was not identified |
+| Clean clone re-run after the golden-case fix | Done (1.7.7) | 343 passed, 2 xfailed on a clone of 687f69a; see the 1.7.7 verification results |
+| Cold build timing (`build --no-cache app`) | Done (1.7.7), with caveats | 44m07s on the retry: build steps about 6 min, layer export 36.6 min; the first attempt failed on a pip hash mismatch; pip download cache was warm |
+| `postCreateCommand` in .devcontainer | Done (1.7.7) | removed (commit 3d97552): the `dev` stage installs requirements-dev.txt at build time and the command only printed "Requirement already satisfied"; after reopening in the container, `pytest` and `ruff 0.16.0` work |
+| Refactor review: `run_pipeline` | Done (1.7.7) | split into four helpers (commit 08d99a8); `make rag-demo` output identical before and after |
+| Split the two largest test files | Declined (1.7.7) | both are sectioned with strict name prefixes and mirror `src/eai/` modules; 1.2.5 merged the adapter tests on purpose; a split would need a shared helper module (each file defines its own `FakeEmbedder`) |
+| Plugin packages as `<domain>/base.py` plus a plugin subpackage; group the flat top-level modules | Deferred to its own change | each current name appears in 10 to 26 files, including notes and notebooks (see the 1.7.7 log); needs one domain per commit and an old-to-new path table |
 
 ## Open questions for 1.7.2 (answered in 1.7.2; see Lab results)
 
@@ -365,6 +367,9 @@ implementation log.
 | Clean clone: `make up` | 15.3s (warm layer cache, not a cold build) |
 | Clean clone: `make rag-demo` | 1m40s (634 chunks, includes the embedding model download) |
 | Clean clone: `make test` | 333 passed, 1 failed, 2 xfailed, 20m02s (cold cache) |
+| Clean clone (1.7.7): `make up` / `make rag-demo` | 17.6s / 1m41s (715 chunks, top hit `dev-environment.md` at 0.4103) |
+| Clean clone (1.7.7): `make test` | 343 passed, 2 xfailed, 17m20s (wall 19m40s), empty volumes |
+| `make test` (1.7.7, main repo) | 343 passed, 2 xfailed, 867.74s (14m27s) |
 | Retrieval-only check | 10 cases, k=5: hit_rate, mean_recall, mrr all 1.000; 4 passed |
 | `make rag-eval` (1 run) | pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81 |
 | CI | 330 passed, 5 skipped, 1 xfailed, no warnings, 145.18s |
@@ -386,12 +391,10 @@ include the Ollama-dependent live tests; CI has no Ollama and skips 5 of them.
 - The dev container user defaults to UID/GID 1000. As of 1.7.5 the ids come from `HOST_UID` and
   `HOST_GID` (compose build args, documented in `.env.example`); on a host where `id -u` or
   `id -g` differs from 1000, set them in `.env` and rebuild.
-- Chroma's default ONNX model is cached in `/home/app/.cache`, outside any volume, and is
-  downloaded again when the app container is recreated.
 - Inspected in 1.7.6: `scripts/setup-venv.sh` (CPU torch, then
   requirements-notebooks.txt, then the spaCy model) and `.devcontainer/devcontainer.json`
-  (its `postCreateCommand` repeats the dev requirements install the image already does;
-  harmless, left as is). `config.yml` was not re-read; `.env` was only checked for the
+  (its `postCreateCommand` repeated the dev requirements install the image already does;
+  removed in 1.7.7). `config.yml` was not re-read; `.env` was only checked for the
   password line.
 - Links not fetched during 1.7.1: Docker Hub and GHCR image pages (JS-rendered),
   Microsoft WSL config docs, Chroma GitHub releases page (GitHub API request was blocked).
@@ -400,8 +403,13 @@ include the Ollama-dependent live tests; CI has no Ollama and skips 5 of them.
   host; change it before any network exposure (auth/security stage).
 - The `production` stage still ends in a placeholder `CMD`; there is no long-running service
   to run yet.
-- `rag_eval` has no `--top-k` option: `--k` changes only the scoring window.
-- Whether the client-only Chroma package could replace full `chromadb` was never evaluated.
+- Closing the Dev Container stops the app and Chroma containers (`shutdownAction: stopCompose`,
+  both exited with code 137, observed 2026-10-23); run `make up` afterwards. The data is kept in
+  the volumes.
+- `--top-k` and `--candidate-depth` exist (1.7.7) but no sweep results are recorded: Hit@k and
+  Recall@k were already 1.00 at k=3 and k=5 on the 9-case set.
+- Client-only Chroma was judged by estimate only (about 150MB of the 3.17GB image); no image
+  was built.
 
 ## References (verified live 2026-10-12 unless noted)
 
@@ -421,10 +429,9 @@ include the Ollama-dependent live tests; CI has no Ollama and skips 5 of them.
 
 ## Status
 
-1.7.1 to 1.7.5 complete and merged (1.7.5: PR #116, CI green). 1.7.6 (Review) is the
-documentation close-out of the Story: this file, README, CHANGELOG, portfolio highlights
-and the progress log. 1.7.7 is optional buffer: the refactor review and the deferred
-items listed above.
+1.7.1 to 1.7.6 complete and merged (1.7.5: PR #116, 1.7.6: PR #117, CI green). 1.7.7
+(buffer) is complete and verified on branch `build/1.7.7-open-items-and-refactor`: see the 1.7.7
+implementation log at the end of this file for what was done, evaluated and declined.
 ## Lab results (1.7.2)
 
 ### Chroma persistence (2026-10-13)
@@ -901,3 +908,108 @@ Documentation close-out. No code changed; the only files touched are Markdown.
   passed and 2 xfailed, `make rag-eval` pass 7, fail 0, xfail 2 with hit, recall 1.00 and mrr
   0.81, and `capstone_docs` primary count 98.
 - Optional: `--top-k` override and candidate-depth sweep, client-only Chroma check.
+
+## Implementation log (1.7.7)
+
+Buffer sub-task: open items from earlier sub-tasks plus a small refactor. One branch
+(`build/1.7.7-open-items-and-refactor`), one commit per verified step (the 1.7.6 plan above
+said one PR per item; the one-branch-per-sub-task convention won).
+
+### `--top-k` and `--candidate-depth` for `rag_eval` (commit c2d4824)
+- `with_overrides()` could not change retrieval depth, so `--k` only moved the scoring window
+  and generation always used `retrieval.top_k`. It now takes `top_k` and `candidate_depth`,
+  and `rag_eval` has `--top-k` and `--candidate-depth` (positive integers). Unless `--k` is
+  given, the metrics cutoff follows `--top-k`.
+- `RetrievalConfig.top_k` and `HybridSearchConfig.candidate_depth` had no validation, so a
+  direct `with_overrides(top_k=0)` was accepted and would silently retrieve nothing. Both now
+  use `Field(ge=1)`, like `evaluation.k`. Found when a test assumed the validation existed.
+- Tests: 9 added (5 cases in `tests/test_evaluation_config.py`, 4 in `tests/test_rag_eval_cli.py`).
+  Targeted run: 38 passed. `make test-fast`: 330 passed, 15 deselected, 107.38s (345 tests).
+- No sweep was run. A sweep is a shell loop:
+  `for n in 3 5 8; do make rag-eval ARGS="--top-k $n --tag topk$n"; done`. Each run needs
+  Ollama and takes minutes, and Hit@k and Recall@k were already 1.00 at k=3 and k=5 on the
+  9-case set, so it is unlikely to separate the depths.
+
+### Split of `run_pipeline` (commit 08d99a8)
+- `run_pipeline` (107 lines, 26 of them docstring) now calls four module-level helpers:
+  `_reconcile_documents`, `_remove_deleted_sources`, `_print_ingestion_summary` and
+  `_print_query_results`. The signature, docstring, printed text and return value are
+  unchanged. The helpers stay in `eai.rag_pipeline`, so tests that patch `get_adapter`,
+  `reconcile_source_chunks`, `load_documents` and the config loaders keep working.
+- Checks: `tests/test_rag_pipeline.py` 17 passed; the stdout of `python -m eai.rag_pipeline`
+  is identical before and after (empty `diff`). A stub-based comparison outside the repo, on
+  five scenarios (empty corpus, normal run, orphaned chunks, deleted sources including one
+  with no ids, explicit overrides), gave identical output, return value and adapter calls.
+
+### Dev Container check and `postCreateCommand` (commit 3d97552)
+- In the container, `pip install -r requirements-dev.txt` (what `postCreateCommand` ran)
+  printed only "Requirement already satisfied": the `dev` stage installs it at build time. The
+  command was removed; after reopening, `pytest tests/test_prompts.py` passed and
+  `ruff --version` printed 0.16.0.
+- Finding: closing the Dev Container stopped the app and Chroma containers (both
+  `Exited (137)`; `shutdownAction: stopCompose`) while Qdrant and pgvector (`dbs` profile) kept
+  running. `make up` brought them back, the app container was recreated, and `capstone_docs`
+  stayed at 697 total / 98 primary. Documented in the README troubleshooting.
+- On Windows with WSL, "Dev Containers: Reopen Folder Locally" opens a Windows (PowerShell)
+  window; "WSL: Open Folder in WSL" returns to the Ubuntu window.
+
+### Evaluated and not changed
+- Client-only Chroma: the code only uses `chromadb.HttpClient`, so a client-only package would
+  work in principle. The full package pulls in onnxruntime (58MB) and kubernetes (83MB) in the
+  image (`du`), an upper bound of about 150MB of the 3.17GB image. This is an estimate; no
+  image was built. Not adopted: a second Chroma package to keep in step with the 1.5.9 server
+  for about 5%.
+- ONNX cache: `/home/app/.cache` does not exist in the app container after a full `make test`.
+  The adapter passes its own embeddings on upsert (`embed()`) and query (`query_embeddings=`),
+  so Chroma's default model is not used. The 1.7.4 observation is not reproducible; its cause
+  was not identified. Removed from Known limitations.
+- Test files: `tests/test_vector_db_adapters.py` (666 lines) and `tests/test_rag_pipeline.py`
+  (541 lines) were not split. Both are sectioned with strict name prefixes and mirror
+  `src/eai/` modules, 1.2.5 merged the adapter tests on purpose, and a split would need a
+  shared helper module (each file defines its own `FakeEmbedder`).
+- Plugin package layout: the target is `<domain>/base.py` plus a plugin subpackage (for example
+  `vector_db/adapters/`). Not done here. Files that mention each current name (including notes
+  and notebooks): document_loaders 26, vector_db_adapters 25, chunking_strategies 21,
+  vector_store_adapters 18, llm_providers 17, embedding_providers 17, eai.loaders 13,
+  generation_providers 10. It needs its own change: one domain per commit, the full suite
+  after each, and an old-to-new path table. Grouping the 17 flat top-level modules into
+  subpackages belongs to the same change.
+
+### Still deferred
+- The placeholder pgvector password, the `production` entrypoint, a wording-tolerant live test
+  and the unexplained `git-files-owned-by-root` failures: unchanged, reasons in the table above.
+  Note for the password: changing `POSTGRES_PASSWORD` alone does not change an existing volume's
+  password, so the change needs `ALTER ROLE` or a volume reset.
+
+### Verification results (1.7.7, 2026-10-23)
+- `ruff check .`: all checks passed. `ruff format --check .`: 127 files already formatted.
+  `check_env_sync`: in sync.
+- `make test` (main repo): 345 collected (336 before 1.7.7, plus 9 new), 343 passed, 2
+  xfailed, 867.74s (14m27s). Guard header: `capstone_docs = 715 total / 98 primary` (697 at
+  the start of 1.7.7; `make rag-demo` after the notes edits re-chunked meta files, so the
+  primary count is unchanged). About 89s slower than the 1.7.6 run (778.68s) with 9 more
+  tests and no live ones among them; treated as run-to-run variation, not investigated.
+- `make rag-eval ARGS="--no-output"`: pass 7, fail 0, xfail 2, kp 1.00, hit 1.00, recall
+  1.00, mrr 0.81, flaky 0; same as the 1.7.5 baseline.
+- Clean clone of commit 687f69a in `~/eai-clean-clone`, `.env` copied from `.env.example`,
+  fresh volumes, the main stack stopped first (the fixed `chroma` container name and the
+  localhost ports would clash).
+- Cold build, first attempt: `docker compose build --no-cache app` failed after 6m46s in
+  `pip install -r requirements.txt`: pip reported a sha256 mismatch for one download (the log
+  names it "unknown package"). `requirements.txt` has no pinned hashes and was not changed in
+  this branch; the likely cause is one corrupted download. The cause was not identified.
+- Cold build, retry: succeeded, 44m07s real, no hash error. Steps: apt 14.0s, torch 86.3s,
+  requirements 220.6s, spaCy model 13.8s, dev requirements 23.9s (about 6 min). Exporting
+  layers took 2195.7s (36.6 min) and unpacking 80.5s. The pip download cache mount was warm
+  from the first attempt, so this is cold image layers, not a fully cold build. The cause of
+  the slow export was not identified (slow disk writes under WSL are a guess, not verified).
+  The older cold figures in this file used `docker builder prune -af`, so they are not
+  comparable.
+- Clone, `make up`: 17.6s (cached image). `make rag-demo`: 1m41s including the model download;
+  15 files loaded, 1 skipped, 715 chunks upserted, top hit `dev-environment.md` at 0.4103,
+  identical to the main repo.
+- Clone, `make test`: 345 collected, 343 passed, 2 xfailed, 1040.87s (17m20s), real 19m40s.
+  Slower than the main repo because `hf-cache` and `chroma-data` started empty.
+- Afterwards the clone's stack was removed with `docker compose --profile dbs down` (no `-v`,
+  no prune) and the main stack was brought back with `make up`. The clone folder and its image
+  were left in place.

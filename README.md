@@ -184,6 +184,14 @@ source. Torch is installed from the CPU index, which is why the image is about 3
 **A port is not available.** Another process holds the host port. Stop it or change the
 mapping in `docker-compose.yml`; pgvector already uses `5433` for this reason.
 
+**The app and Chroma are stopped after closing the Dev Container.** Closing it stopped the
+`app` and `chroma` containers (both exited with code 137; `devcontainer.json` sets
+`shutdownAction: stopCompose`), while Qdrant and pgvector, which belong to the `dbs` profile,
+kept running. Nothing is lost, because the data is in named volumes, but `make test` and
+`make rag-demo` fail until you run `make up` from a host terminal. On Windows with WSL, leave
+the container with **WSL: Open Folder in WSL**; **Dev Containers: Reopen Folder Locally**
+opens a Windows (PowerShell) window instead.
+
 **Permission errors writing into the repo from the container.** The container user's UID/GID
 default to 1000. If `id -u` on your host is not 1000, set `HOST_UID` and `HOST_GID` in
 `.env` and rebuild.
@@ -204,7 +212,7 @@ files require live services and skip cleanly when unreachable:
 and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 11m26s on the original
-repo (334 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
+repo (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
 `make test-fast` took 130s (321 passed, 15 deselected). The time is mostly the live
 generation tests. See
 [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
@@ -458,6 +466,8 @@ an indexed collection and stops with a clear message if the index is empty.
 make rag-eval                                  # production config, one run
 make rag-eval ARGS="--compare"                 # every valid mode x reranker combination
 make rag-eval ARGS="--k 3 --no-output"         # score at a different cutoff, write no file
+make rag-eval ARGS="--top-k 3 --no-output"     # retrieve and answer with 3 chunks; the cutoff follows
+for n in 3 5 8; do make rag-eval ARGS="--top-k $n --tag topk$n"; done   # one result file per depth (slow)
 make rag-eval ARGS="--repeats 3 --strict --output eval/baselines/baseline.json"
 ```
 
@@ -466,7 +476,9 @@ make rag-eval ARGS="--repeats 3 --strict --output eval/baselines/baseline.json"
 | `--mode`, `--rerank on\|off\|both` | Override `retrieval.mode` / `reranker.enabled` (`--mode` can repeat) |
 | `--compare` | Every valid mode x reranker combination (`all` needs the reranker) |
 | `--repeats N` | Runs per combination, to measure answer stability (default `evaluation.repeats`) |
-| `--k N` | Cutoff for Hit@k / Recall@k / MRR; retrieval still returns `retrieval.top_k` chunks |
+| `--k N` | Cutoff for Hit@k / Recall@k / MRR; retrieval still returns `retrieval.top_k` chunks (change that with `--top-k`) |
+| `--top-k N` | Chunks retrieval returns and the generator sees (default `retrieval.top_k`); the metrics cutoff follows it unless `--k` is given |
+| `--candidate-depth N` | Candidates fetched before fusion or reranking (default `hybrid_search.candidate_depth`) |
 | `--dataset PATH` | Another golden set (default `evaluation.dataset`) |
 | `--keep-alive V` | Ollama `keep_alive` for the run (default `2m`; `0` unloads after each call) |
 | `--output PATH`, `--no-output`, `--tag T` | Result file control (default `eval/results/<timestamp>[-tag].json`, git-ignored) |

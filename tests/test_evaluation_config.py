@@ -1,7 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
-from eai.evaluation.from_config import evaluate, resolve_dataset_path, resolve_k
+from eai.evaluation.from_config import (
+    evaluate,
+    resolve_dataset_path,
+    resolve_k,
+    with_overrides,
+)
 from eai.evaluation.golden_set import DEFAULT_GOLDEN_SET, REPO_ROOT, GoldenCase
 from eai.settings import DEFAULT_CONFIG_PATH, AppConfig, EvaluationConfig
 
@@ -132,3 +137,35 @@ def test_explicit_cases_bypass_the_dataset_file():
     report = evaluate(config, lambda question: RANKED, cases=[case])
 
     assert report.results[0].case.id == "c"
+
+
+def test_with_overrides_replaces_top_k_and_candidate_depth_on_a_copy():
+    base = AppConfig()
+
+    changed = with_overrides(base, top_k=3, candidate_depth=12)
+
+    assert (changed.retrieval.top_k, changed.hybrid_search.candidate_depth) == (3, 12)
+    assert (base.retrieval.top_k, base.hybrid_search.candidate_depth) == (5, 50)
+
+
+def test_with_overrides_without_depth_values_keeps_the_config_values():
+    base = AppConfig.model_validate(
+        {"retrieval": {"top_k": 7}, "hybrid_search": {"candidate_depth": 30}}
+    )
+
+    same = with_overrides(base, mode="hybrid")
+
+    assert (same.retrieval.top_k, same.hybrid_search.candidate_depth) == (7, 30)
+
+
+def test_top_k_override_moves_the_metrics_cutoff_unless_k_is_given():
+    base = AppConfig.model_validate({"retrieval": {"top_k": 7}})
+
+    assert resolve_k(with_overrides(base, top_k=3)) == 3
+    assert resolve_k(with_overrides(base, top_k=3, k=2)) == 2
+
+
+@pytest.mark.parametrize("field", ["top_k", "candidate_depth"])
+def test_non_positive_depth_overrides_are_rejected(field):
+    with pytest.raises(ValidationError):
+        with_overrides(AppConfig(), **{field: 0})
