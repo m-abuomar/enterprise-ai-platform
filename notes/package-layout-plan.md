@@ -59,3 +59,10 @@ Grouped (each imported only by rag_pipeline in src):
 | eai.prompts | eai.llm.prompts |
 retrieval/__init__.py stays empty.
 registrations.py imports every plugin package, so each 1.9.3 move must update it.
+
+## Risks and findings
+- No references to old module names in config.yml, Makefile, Dockerfile, compose files, CI, pyproject.toml or .env.example.
+- No importlib/import_module/__import__ in src: plugin registration is by plain imports, so import updates catch every reference.
+- Notebooks needing import updates: 03_multi_format_ingestion_exploration, 04_retrieval_generation_eval, 05_advanced_chunking_hybrid_search, 06_rag_evaluation.
+- Circular-import risk: domain `__init__.py` files stay empty; only plugin subpackage `__init__.py` files import implementations.
+- Docs and notes mention old names in many files (counts above); the 1.9.5 grep covers them.
