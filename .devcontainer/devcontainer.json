@@ -3,7 +3,6 @@
     "dockerComposeFile": "../docker-compose.yml",
     "service": "app",
     "workspaceFolder": "/app",
-    "postCreateCommand": "pip install -r requirements-dev.txt",
     "customizations": {
         "vscode": {
             "extensions": [
