@@ -139,6 +139,7 @@ All notable changes to this project will be documented in this file.
 - `tests/test_retrieval_eval.py` with a six-document fixture corpus in `tests/fixtures/retrieval_eval/` (Hit@k, Recall@k and MRR with a stub LLM; fails rather than skips when Chroma is unreachable) and a CI step that runs it before the full suite; `tests/test_path_constants.py` (11 tests); an image smoke test that all five plugin registries are populated (1.7.5)
 - `HOST_UID` and `HOST_GID` build arguments, documented in `.env.example`, set from `id -u` / `id -g` in CI (1.7.5)
 - README "Running in containers" section: services, commands, volumes and troubleshooting for Chroma persistence, a stale bind mount, Ollama reachability, build failures, ports and permissions (1.7.6)
+- `make rag-eval` options `--top-k` (chunks retrieved and passed to the generator) and `--candidate-depth` (candidates before fusion or reranking), with matching `top_k` and `candidate_depth` parameters on `with_overrides`; nine tests (1.7.7)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -173,6 +174,10 @@ All notable changes to this project will be documented in this file.
 - `rag_eval` prints a clear message when Chroma is unreachable, and the production-data guard reports `absent - run make rag-demo to create it` (1.7.4)
 - `eval/golden_set.yaml`: `extra-hosts-host-gateway` marked `known_failing` with its confirmed cause (the model never writes the literal `host-gateway` although retrieval ranks the right chunk first); known-failing cases are excluded from the pooled averages, so the baseline mrr reads 0.81 (1.7.5)
 - README: Option A, Running Tests (timings, `make test` / `make test-fast`) and Project Structure updated for the container setup (1.7.6)
+- `run_pipeline` in `eai.rag_pipeline` split into `_reconcile_documents`, `_remove_deleted_sources`, `_print_ingestion_summary` and `_print_query_results`; behaviour and printed output unchanged (checked by diffing `make rag-demo` output before and after) (1.7.7)
+- `retrieval.top_k` and `hybrid_search.candidate_depth` now reject values below 1, like `evaluation.k` and `evaluation.repeats` (1.7.7)
+- `.devcontainer/devcontainer.json`: removed `postCreateCommand`, which repeated the dev requirements install the image already does at build time (1.7.7)
+- README: `--top-k` and `--candidate-depth` in the evaluation flags, and a troubleshooting entry for the Dev Container stopping the app and Chroma (1.7.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
