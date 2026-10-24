@@ -55,7 +55,7 @@ Environment setup (Ollama pull, chunking libraries, kernel/localhost gotcha) —
 - **Live integration test, new**: `test_reconciliation_live.py` — the one item explicitly carried from 1.2.4. Edits a real document (changes one paragraph, leaves another untouched), re-ingests via `reconcile_source_chunks`, confirms via `get_ids_for_source()` against a real Chroma instance that the collection ends up with exactly the new chunk set. **Passed** when run inside the Dev Container.
 - **Fixed a test-authoring bug found during a live run**: `test_reconcile_source_chunks_deletes_orphans_and_upserts` had an unconfigured `MagicMock` returned from `fake_adapter.delete()` instead of an explicit `return_value=2` — the production code (`reconcile_source_chunks`) was correct throughout; only the test's mock setup was wrong.
 - **Fixed an unrelated deprecation warning** surfaced during a test run: `sentence_transformers`'s `get_sentence_embedding_dimension()` → renamed `get_embedding_dimension()`.
-- **Filename typo caught and fixed**: `test_chuncking.py` → `test_chunking.py` (matching `src/chunking/base.py`'s spelling).
+- **Filename typo caught and fixed**: `test_chuncking.py` → `test_chunking.py` (matching `src/eai/chunking/base.py`'s spelling).
 
 **Verification results:**
 - Host venv (mocked/no live services): 88 passed, 10 skipped (all expected — live-service tests skip gracefully).

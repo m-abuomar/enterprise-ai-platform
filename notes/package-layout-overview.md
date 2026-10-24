@@ -120,3 +120,17 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 - make test-fast 330 passed (15 deselected, 345 collected); make rag-eval pass 7 / fail 0 / xfail 2, hit and recall 1.00, mrr 0.81; notebook imports run in the container.
 - No string patch targets or `from eai import` forms referred to the four modules. tests/test_reranking.py and tests/test_prompts.py keep their names (they describe what they test).
 - History note in containerization-overview.md (Story 1.7 prompt experiments) reworded to name build_grounded_prompt instead of the old path.
+
+## 1.9.5 Results (layout verification) -- DONE
+- ruff check and format: clean on the whole repo.
+- make test: 343 passed, 2 xfailed (345 collected), 15m33s in the main repo (stale evaluation_live_test collection deleted first) and 15m38s in a clean clone built from branch test/1.9.5-layout-verification (own compose project, fresh volumes, .env copied from .env.example).
+- make rag-eval: pass 7 / fail 0 / xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81, in the main repo and in the clean clone.
+- capstone_docs guard: 98 primary in both (751 total in both: the main index read 738 before a make rag-demo re-index and 751 after, the same as the freshly built clean-clone index; the total grows with notes, so only primary is compared).
+- make rag-demo retrieves in the container and in the clean clone.
+- Final grep for all old module names (notebooks included): clean apart from the named exceptions (CHANGELOG.md, the path table above, notes/containerization-overview.md lines 972-974, langchain_community.document_loaders).
+
+### Found and fixed in 1.9.5
+- Five stale `src/chunking/base.py` paths in comments, docstrings and one note: my chunking rule had turned `chunking.py` into `chunking/base.py` without the `eai/` segment, and the old-name grep could not see it because it matches old names, not half-updated paths. Fixed to `src/eai/chunking/base.py`.
+
+### Lesson
+- Verify the new layout as well as the absence of old names: grep for bare `src/<new package>/` paths (without `eai/`) and `from eai import <package>` forms, not just for the old names.
