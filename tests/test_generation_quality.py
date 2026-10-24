@@ -11,10 +11,10 @@ isn't reachable.
 
 import pytest
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
+import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 import eai.generation_providers  # noqa: F401 — registers LLM providers
-from eai.chunking import Chunk, get_chunking_strategy
+from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings import get_embedding_provider_from_config
 from eai.llm_providers import get_llm_provider_from_config
 from eai.loaders.base import load_documents

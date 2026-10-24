@@ -2,7 +2,7 @@
 @register_llm_provider.
 
 Adding a new provider = new file in this directory + one import line here —
-the same pattern used by eai/chunking_strategies/__init__.py and
+the same pattern used by eai/chunking/strategies/__init__.py and
 eai/embedding_providers/__init__.py. Never edit llm_providers.py itself
 to add a provider.
 """

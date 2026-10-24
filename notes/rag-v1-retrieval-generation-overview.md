@@ -201,15 +201,15 @@ call-site translation, not a wrapper function — `vector_db/base.py` has no
 **Config-resolution pattern across plugin swap points — investigated in 1.4.7,
 concluded NOT an inconsistency needing a fix.** Originally flagged in 1.4.3 as four
 different, seemingly inconsistent conventions:
-`chunking.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
+`chunking/base.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
 module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
 `vector_db/base.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
 inline); `loaders/base.py` (no `AppConfig` involvement — genuinely config-free by
 design, loader selection is per-file/extension-based).
 
-On closer inspection in 1.4.7: `chunking.py` and `embeddings.py`'s wrappers exist
-because they do real work worth centralizing — `chunking.py` resolves
+On closer inspection in 1.4.7: `chunking/base.py` and `embeddings.py`'s wrappers exist
+because they do real work worth centralizing — `chunking/base.py` resolves
 `strategy`/`chunk_size`/`chunk_overlap`; `embeddings.py` resolves the provider *and*
 applies per-provider default model names when `model_name` is unset. `embeddings.py`'s
 `config=None` optional-default behavior is also a deliberately tested contract
@@ -219,7 +219,7 @@ applies per-provider default model names when `model_name` is unset. `embeddings
 embedder)` is already exactly as simple as any wrapper could make it; adding one would
 be pure indirection with no behavior to centralize. **Conclusion: each module's shape
 is appropriate to its own resolution complexity, not inconsistent drift.** No code
-change made. `llm_providers.py`'s `chunking.py`-style wrapper (required param,
+change made. `llm_providers.py`'s `chunking/base.py`-style wrapper (required param,
 real defaulting logic) remains the right choice for its own situation, independent of
 this finding.
 

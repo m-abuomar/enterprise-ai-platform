@@ -111,7 +111,7 @@ is confirmed sunset/unmaintained. **Decision: keep it, but do not use it or enab
 it by default.** It is already implemented and tested, costs nothing to retain, and
 may suit a future corpus. The
 `DeprecationWarning` is suppressed only at its single import site in
-`eai/chunking_strategies/semantic.py`, not globally, with a comment recording the
+`eai/chunking/strategies/semantic.py`, not globally, with a comment recording the
 decision.
 
 ## Sources

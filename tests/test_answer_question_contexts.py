@@ -3,7 +3,7 @@
 pipeline used."""
 
 from eai import rag_pipeline
-from eai.chunking import Chunk
+from eai.chunking.base import Chunk
 from eai.settings import RetrievalMode
 
 

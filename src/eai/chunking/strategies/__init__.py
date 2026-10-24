@@ -1,13 +1,13 @@
 """
 Importing this package registers every chunking strategy with
-eai.chunking's registry (via each module's @register_strategy
+eai.chunking.base's registry (via each module's @register_strategy
 decorator, triggered on import).
 
 Adding a new strategy:
-  1. Create src/chunking_strategies/<new_strategy>.py, subclassing
+  1. Create src/eai/chunking/strategies/<new_strategy>.py, subclassing
      ChunkingStrategy and decorating with @register_strategy("<name>")
   2. Add one import line below
-No existing strategy file or src/chunking.py needs to change.
+No existing strategy file or src/chunking/base.py needs to change.
 """
 
 from . import recursive, semantic, token  # noqa: F401 — imported for registration side effect

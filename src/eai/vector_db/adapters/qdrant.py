@@ -21,7 +21,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.http.models import PointStruct
 from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, VectorParams
 
-from eai.chunking import Chunk
+from eai.chunking.base import Chunk
 from eai.embeddings import EmbeddingProvider
 from eai.settings import DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter

@@ -1,16 +1,16 @@
-"""Tests for src/chunking.py and src/chunking_strategies/."""
+"""Tests for src/eai/chunking/base.py and src/eai/chunking/strategies/."""
 
 import pytest
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
-from eai.chunking import (
+import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
+from eai.chunking.base import (
     Chunk,
     get_chunking_strategy,
     make_chunk_id,
     validate_chunk_size_overlap,
 )
-from eai.chunking_strategies.recursive import RecursiveChunking
-from eai.chunking_strategies.token import TokenChunking
+from eai.chunking.strategies.recursive import RecursiveChunking
+from eai.chunking.strategies.token import TokenChunking
 
 # --- make_chunk_id ---
 # Replaces the old src.vector_store._chunk_id(source, index) tests —

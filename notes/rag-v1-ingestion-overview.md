@@ -97,7 +97,7 @@ Gotchas: this was a real, found-and-fixed bug).
 5. Runs the test query and returns results.
 
 `eai.registrations` (`src/eai/registrations.py`) is a single module
-that imports `eai.chunking_strategies`, `eai.embedding_providers`,
+that imports `eai.chunking.strategies`, `eai.embedding_providers`,
 `eai.loaders.formats`, and `eai.vector_db.adapters` for their registration
 side effects — every script/entry point imports this one module now,
 instead of remembering all four individually.

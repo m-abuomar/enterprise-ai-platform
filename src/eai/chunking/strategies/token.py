@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from langchain_text_splitters import TokenTextSplitter
 
-from eai.chunking import ChunkingStrategy, register_strategy
+from eai.chunking.base import ChunkingStrategy, register_strategy
 
 
 @register_strategy("token")

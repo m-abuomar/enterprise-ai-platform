@@ -259,7 +259,7 @@ than calling `os.environ.get()` directly.
 ## Why `eai`, not `src.eai`
 
 The production code lives on disk under `src/eai/`, but it's imported
-directly as `eai.*` (e.g. `from eai.chunking import Chunk`), not
+directly as `eai.*` (e.g. `from eai.chunking.base import Chunk`), not
 `src.eai.*`. This is done via `PYTHONPATH=src` rather than a real packaging
 setup (`pip install -e .`), since this project is a single containerized
 app, never actually distributed as an installable library — that's what a
@@ -277,7 +277,7 @@ manually — see Option B above.
 The document-processing layer behind the RAG pipeline is built from two
 independently swappable pieces, both selected via `config.yml`:
 
-- **Chunking strategies** (`eai/chunking.py` + `eai/chunking_strategies/`):
+- **Chunking strategies** (`eai/chunking/base.py` + `eai/chunking/strategies/`):
   `recursive` (structure-aware, the default) and `token` (splits by token
   count via `tiktoken`, useful for LLM context-window budgeting). A third,
   `semantic` (splits where embedding similarity drops), is implemented and
@@ -311,7 +311,7 @@ that resolves it by name.
 
 To add a new one of any kind:
 
-1. Create a new file in the relevant package (`eai/chunking_strategies/`,
+1. Create a new file in the relevant package (`eai/chunking/strategies/`,
    `eai/embedding_providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
    or `eai/generation_providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
@@ -644,8 +644,8 @@ enterprise-ai-platform/
 │   └── eai/                    # production package — import as `eai.*`, see
 │       │                       # "Why eai, not src.eai" above
 │       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
-│       ├── chunking.py         # Chunk dataclass, ChunkingStrategy ABC, registry
-│       ├── chunking_strategies/    # recursive.py, token.py, semantic.py (dormant)
+│       ├── chunking/base.py         # Chunk dataclass, ChunkingStrategy ABC, registry
+│       ├── chunking/strategies/    # recursive.py, token.py, semantic.py (dormant)
 │       ├── embeddings.py       # EmbeddingProvider ABC, registry
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks

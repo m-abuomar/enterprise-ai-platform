@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import psycopg2
 
-from eai.chunking import Chunk
+from eai.chunking.base import Chunk
 from eai.embeddings import EmbeddingProvider
 from eai.settings import DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter

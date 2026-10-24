@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy_from_config
+from eai.chunking.base import Chunk, get_chunking_strategy_from_config
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.base import load_documents
 from eai.settings import AppConfig

@@ -1,6 +1,6 @@
 """
 Embeddings core: the EmbeddingProvider interface and a self-registering
-provider registry — same pattern as src/chunking.py, for consistency.
+provider registry — same pattern as src/chunking/base.py, for consistency.
 
 Two providers exist (see src/embedding_providers/):
   - sentence_transformers: production default, all-MiniLM-L6-v2, 384-dim.

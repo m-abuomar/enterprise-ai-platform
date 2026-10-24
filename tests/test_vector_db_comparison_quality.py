@@ -4,7 +4,7 @@ vector DBs, extending the approach from tests/test_retrieval_quality.py
 (0.4.5). Skips gracefully if any DB is unreachable, so this doesn't break
 CI or a machine without Docker running.
 
-As of 1.2.5: uses eai.chunking/eai.embeddings instead of the removed
+As of 1.2.5: uses eai.chunking.base/eai.embeddings instead of the removed
 document_loader.chunk_documents(), and get_all_adapters() now requires
 an explicit embedder (dimension varies by provider).
 
@@ -39,11 +39,11 @@ full `make test` run.
 
 import pytest
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
+import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 import eai.loaders.formats  # noqa: F401 — registers document loader plugins via @register_loader
 import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy
+from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings import get_embedding_provider_from_config
 from eai.loaders.base import load_documents
 from eai.vector_db.adapters.chroma import ChromaAdapter
