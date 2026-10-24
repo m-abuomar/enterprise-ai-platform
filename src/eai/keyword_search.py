@@ -1,6 +1,6 @@
 """
 BM25 keyword search — the sparse half of hybrid retrieval (Story 1.5).
-Sized to sit alongside vector_db_adapters.py rather than inside it,
+Sized to sit alongside vector_db/base.py rather than inside it,
 since it's a separate retrieval mechanism, not a DB adapter.
 """
 

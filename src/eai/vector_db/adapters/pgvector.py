@@ -1,7 +1,7 @@
 """
 Pgvector adapter — implements VectorDBAdapter directly against a
 Postgres connection, rather than wrapping a separate
-vector_store_pgvector.py module. See vector_store_adapters/chroma.py's
+vector_store_pgvector.py module. See vector_db/adapters/chroma.py's
 docstring for why this consolidation happened in 1.2.4 rather than
 being deferred to 1.2.6.
 
@@ -19,7 +19,7 @@ import psycopg2
 from eai.chunking import Chunk
 from eai.embeddings import EmbeddingProvider
 from eai.settings import DeploymentSettings
-from eai.vector_db_adapters import VectorDBAdapter, register_adapter
+from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_TABLE = "capstone_docs"
 

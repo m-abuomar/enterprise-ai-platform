@@ -19,7 +19,7 @@ from eai.evaluation.golden_set import GoldenCase
 from eai.evaluation.metrics import CaseMetrics, score_case, summarize
 
 if TYPE_CHECKING:
-    from eai.vector_db_adapters import VectorDBAdapter
+    from eai.vector_db.base import VectorDBAdapter
 
 AnswerFn = Callable[[str], Mapping[str, Any]]
 

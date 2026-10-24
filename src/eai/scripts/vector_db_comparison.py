@@ -1,6 +1,6 @@
 """
 Sub 1.1.4 — Comparison runner, refactored to use the shared
-VectorDBAdapter interface (src/vector_db_adapters.py) instead of
+VectorDBAdapter interface (src/eai/vector_db/base.py) instead of
 per-DB wrapper functions. Also adds structured JSON output and basic
 per-DB error handling (a single DB failing doesn't stop the others).
 
@@ -22,7 +22,7 @@ from eai.chunking import Chunk, get_chunking_strategy_from_config
 from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.settings import AppConfig
-from eai.vector_db_adapters import get_all_adapters
+from eai.vector_db.base import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
 TOP_K = 3
