@@ -195,7 +195,7 @@ comparison/measurement behavior.
 **`k` (adapter/query layer) vs. `top_k` (`AppConfig`): kept intentionally different.**
 `k` matches existing adapter/IR convention across 4 already-tested files (predates this
 Story); `top_k` is more self-documenting in `config.yml`. Connected via explicit
-call-site translation, not a wrapper function — `vector_db_adapters.py` has no
+call-site translation, not a wrapper function — `vector_db/base.py` has no
 `_from_config` wrapper (a genuine, pre-existing inconsistency — see below).
 
 **Config-resolution pattern across plugin swap points — investigated in 1.4.7,
@@ -204,7 +204,7 @@ different, seemingly inconsistent conventions:
 `chunking.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
 module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
-`vector_db_adapters.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
+`vector_db/base.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
 inline); `document_loaders.py` (no `AppConfig` involvement — genuinely config-free by
 design, loader selection is per-file/extension-based).
 
@@ -214,7 +214,7 @@ because they do real work worth centralizing — `chunking.py` resolves
 applies per-provider default model names when `model_name` is unset. `embeddings.py`'s
 `config=None` optional-default behavior is also a deliberately tested contract
 (`tests/test_embeddings.py`'s `fake_load.assert_called_once()` explicitly verifies it)
-— not an oversight to remove. `vector_db_adapters.py` has no such wrapper because
+— not an oversight to remove. `vector_db/base.py` has no such wrapper because
 `config.vector_db` needs no transformation or defaulting at all — `get_adapter(config.vector_db,
 embedder)` is already exactly as simple as any wrapper could make it; adding one would
 be pure indirection with no behavior to centralize. **Conclusion: each module's shape

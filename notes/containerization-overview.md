@@ -963,7 +963,7 @@ said one PR per item; the one-branch-per-sub-task convention won).
   The adapter passes its own embeddings on upsert (`embed()`) and query (`query_embeddings=`),
   so Chroma's default model is not used. The 1.7.4 observation is not reproducible; its cause
   was not identified. Removed from Known limitations.
-- Test files: `tests/test_vector_db_adapters.py` (666 lines) and `tests/test_rag_pipeline.py`
+- Test files: `tests/test_vector_db.py` (666 lines) and `tests/test_rag_pipeline.py`
   (541 lines) were not split. Both are sectioned with strict name prefixes and mirror
   `src/eai/` modules, 1.2.5 merged the adapter tests on purpose, and a split would need a
   shared helper module (each file defines its own `FakeEmbedder`).
