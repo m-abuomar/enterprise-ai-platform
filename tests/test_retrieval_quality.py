@@ -28,8 +28,8 @@ import pytest
 import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 from eai.chunking import Chunk, get_chunking_strategy
-from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
+from eai.loaders.base import load_documents
 from eai.rag_pipeline import _resolve_candidates
 from eai.reranking import rerank
 from eai.settings import AppConfig, RetrievalMode

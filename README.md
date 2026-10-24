@@ -338,7 +338,7 @@ the core package rather than being plugins — they're the things that
 
 Full end-to-end pipeline: load → chunk → embed → store → retrieve →
 generate. Documents are ingested via a self-registering loader plugin
-architecture (`eai/document_loaders.py` + `eai/loaders/`), supporting
+architecture (`eai/loaders/base.py` + `eai/loaders/`), supporting
 four formats:
 
 | Format | Loader |
@@ -355,7 +355,7 @@ Source files deleted from disk have their previously-indexed chunks
 automatically cleaned up on the next run (`VectorDBAdapter.get_all_known_sources()`).
 
 Every ingested document is also tagged `doc_type` at load time
-(`eai/document_loaders.py::infer_doc_type()`) — process/meta documentation
+(`eai/loaders/base.py::infer_doc_type()`) — process/meta documentation
 (`notes/*-overview.md`, `capstone-progress-log.md`) is tagged `"meta"`,
 everything else `"primary"`. This exists to keep the platform's own
 working notes from polluting retrieval for real questions (see "RAG
@@ -650,7 +650,7 @@ enterprise-ai-platform/
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
-│       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
+│       ├── loaders/base.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
 │       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
 │       ├── generation_providers/    # ollama.py

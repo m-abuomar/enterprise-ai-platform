@@ -174,7 +174,7 @@ point, matching chunking/embedding/vector-DB-adapter's pattern.
   locally (confirmed unused, removed).
 - **1.3.3 (Build)** — `DocumentLoader` ABC + `@register_loader` +
   `get_loader_for_path()` registry (`document_loader.py`, renamed to
-  `document_loaders.py` mid-Story to resolve a naming collision);
+  `loaders/base.py` mid-Story to resolve a naming collision);
   `eai/loaders/` package (`pdf.py`, `docx.py`, `markdown.py`, `text.py`).
   The rewrite silently dropped the old `load_documents()` directory
   walker `rag_pipeline_v0.py` depended on, breaking the pipeline —
@@ -386,7 +386,7 @@ the actual fix turned out to be simpler (see summary).
   `mode: vector`. Both `oci-compute-shape` xfails resolved: the original was pinned
   to its exact failing configuration so it stays a true regression marker, and
   fix-confirmation tests were added. Found and fixed an unrelated bug in
-  `test_vector_db_comparison_quality.py` (missing `eai.loaders` import, same class as
+  `test_vector_db_comparison_quality.py` (missing `eai.loaders.formats` import, same class as
   a 1.4.5 finding) — this was the real cause of the earlier mysterious xpass, not the
   1.1.5 Chroma-vs-Qdrant xfail as 1.5.3/1.5.4's Jira comments had wrongly guessed.
   Final: 163 passed, 2 xfailed, 0 xpassed.

@@ -78,13 +78,13 @@ keyword arg is `k`, not `top_k`; its return shape is Chroma's native
 **`eai/llm_providers.py`** (interface/registry module) pairs with
 **`eai/generation_providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
 would collide with the module name (same issue class as 1.3.3's
-`document_loader.py`→`document_loaders.py` rename). `OllamaProvider`
+`document_loader.py`→`loaders/base.py` rename). `OllamaProvider`
 (`eai/generation_providers/ollama.py`) wraps `ollama.Client`.
 
 **`eai/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
 execution-verified there first, not a rewrite.
 
-**`eai/document_loaders.py::infer_doc_type()`** — path-based classifier: any
+**`eai/loaders/base.py::infer_doc_type()`** — path-based classifier: any
 `notes/*-overview.md` file, plus `capstone-progress-log.md`, is tagged `"meta"`;
 everything else `"primary"`. Set on `doc.metadata` at load time.
 
@@ -205,7 +205,7 @@ different, seemingly inconsistent conventions:
 module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
 `vector_db/base.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
-inline); `document_loaders.py` (no `AppConfig` involvement — genuinely config-free by
+inline); `loaders/base.py` (no `AppConfig` involvement — genuinely config-free by
 design, loader selection is per-file/extension-based).
 
 On closer inspection in 1.4.7: `chunking.py` and `embeddings.py`'s wrappers exist
@@ -270,7 +270,7 @@ added in 1.4.5 deliberately avoids this helper for that reason. Worth tightening
 project-wide; not fixed in this Story.
 
 **`eai/generation_providers/__init__.py`'s docstring** is copy-paste residue from
-`eai/loaders/__init__.py` — describes registering "loader" plugins via
+`eai/loaders/formats/__init__.py` — describes registering "loader" plugins via
 `@register_loader` instead of LLM providers via `@register_llm_provider`. Cosmetic,
 not fixed in this Story.
 

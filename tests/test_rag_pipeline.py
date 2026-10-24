@@ -37,8 +37,8 @@ import pytest
 
 import eai.rag_pipeline as pipeline_module
 from eai.chunking import Chunk
-from eai.document_loaders import LoadedDocument
 from eai.embeddings import EmbeddingProvider
+from eai.loaders.base import LoadedDocument
 from eai.settings import AppConfig
 
 

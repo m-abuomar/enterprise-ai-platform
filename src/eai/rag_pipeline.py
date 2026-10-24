@@ -21,7 +21,7 @@ not something baked into this file.
 
 As of 1.3.4: load_documents() dispatches every file through its
 registered format loader (PDF/DOCX/Markdown/TXT via
-eai.document_loaders.get_loader_for_path) rather than a .md-only raw
+eai.loaders.base.get_loader_for_path) rather than a .md-only raw
 text shim, and returns an IngestionResult alongside the loaded
 documents so per-file errors/skips are visible, not silent. This run
 also detects and cleans up chunks for source files that were deleted
@@ -61,11 +61,11 @@ from pathlib import Path
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
-from eai.document_loaders import load_documents
 from eai.embeddings import EmbeddingProvider, get_embedding_provider_from_config
 from eai.hybrid_retrieval import reciprocal_rank_fusion
 from eai.keyword_search import KeywordSearchIndex
 from eai.llm_providers import LLMProvider
+from eai.loaders.base import load_documents
 from eai.prompts import build_grounded_prompt
 from eai.reranking import rerank
 from eai.settings import AppConfig, RerankerConfig, RetrievalMode
