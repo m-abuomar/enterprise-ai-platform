@@ -1,9 +1,9 @@
-# tests/test_llm_providers.py
+# tests/test_llm.py
 from unittest.mock import MagicMock
 
 import pytest
 
-from eai.llm_providers import get_llm_provider, get_llm_provider_from_config
+from eai.llm.base import get_llm_provider, get_llm_provider_from_config
 from eai.settings import AppConfig, LLMConfig
 
 
@@ -13,7 +13,7 @@ def test_get_llm_provider_unknown_raises():
 
 
 def test_ollama_provider_generate(monkeypatch):
-    import eai.generation_providers.ollama as ollama_provider_module
+    import eai.llm.providers.ollama as ollama_provider_module
 
     fake_chat_response = {"message": {"content": "mocked answer"}}
     fake_client = MagicMock()
@@ -28,7 +28,7 @@ def test_ollama_provider_generate(monkeypatch):
 
 
 def _patch_ollama_client(monkeypatch):
-    import eai.generation_providers.ollama as ollama_provider_module
+    import eai.llm.providers.ollama as ollama_provider_module
 
     fake_client = MagicMock()
     fake_client.chat.return_value = {"message": {"content": "ok"}}

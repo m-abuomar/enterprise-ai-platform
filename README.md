@@ -313,7 +313,7 @@ To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking/strategies/`,
    `eai/embeddings/providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
-   or `eai/generation_providers/`).
+   or `eai/llm/providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
 3. Decorate the class with the matching registration decorator
@@ -404,7 +404,7 @@ limitations.
 
 Full retrieve → generate loop, built on the ingestion pipeline above.
 Generation runs through a fifth self-registering plugin kind — LLM
-providers (`eai/llm_providers.py` + `eai/generation_providers/`) — with
+providers (`eai/llm/base.py` + `eai/llm/providers/`) — with
 Ollama as the only provider implemented for v1.
 
 **Usage:**
@@ -652,8 +652,8 @@ enterprise-ai-platform/
 │       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
 │       ├── loaders/base.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
-│       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
-│       ├── generation_providers/    # ollama.py
+│       ├── llm/base.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
+│       ├── llm/providers/    # ollama.py
 │       ├── keyword_search.py        # BM25 keyword retrieval
 │       ├── hybrid_retrieval.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
 │       ├── reranking.py             # cross-encoder reranker

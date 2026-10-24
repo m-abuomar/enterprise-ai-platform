@@ -25,7 +25,7 @@ from eai.embeddings.base import get_embedding_provider_from_config
 from eai.evaluation.from_config import evaluate, resolve_k
 from eai.evaluation.golden_set import load_golden_set
 from eai.evaluation.metrics import normalize_text
-from eai.llm_providers import LLMProvider
+from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig

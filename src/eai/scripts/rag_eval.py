@@ -131,7 +131,7 @@ def connect(config: AppConfig):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
     import eai.registrations  # noqa: F401 — registers loaders, embedders, adapters
     from eai.embeddings.base import get_embedding_provider_from_config
-    from eai.llm_providers import get_llm_provider_from_config
+    from eai.llm.base import get_llm_provider_from_config
     from eai.rag_pipeline import answer_question
     from eai.vector_db.base import get_adapter
 

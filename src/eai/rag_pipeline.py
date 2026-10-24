@@ -64,7 +64,7 @@ from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_fro
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.hybrid_retrieval import reciprocal_rank_fusion
 from eai.keyword_search import KeywordSearchIndex
-from eai.llm_providers import LLMProvider
+from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
 from eai.prompts import build_grounded_prompt
 from eai.reranking import rerank

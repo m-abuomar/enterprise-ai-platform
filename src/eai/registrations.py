@@ -12,6 +12,6 @@ vector_db_comparison.py during Story 1.3)."""
 
 import eai.chunking.strategies  # noqa: F401
 import eai.embeddings.providers  # noqa: F401
-import eai.generation_providers  # noqa: F401
+import eai.llm.providers  # noqa: F401
 import eai.loaders.formats  # noqa: F401
 import eai.vector_db.adapters  # noqa: F401

@@ -9,7 +9,7 @@ retry + config-resolution-pattern standardization) are the remaining sub-tasks.
 Extends the ingestion pipeline with actual question-answering: retrieve relevant
 chunks, build a grounded prompt, generate an answer via a local LLM (Ollama), and
 evaluate the result. Adds the fifth self-registering plugin swap point
-(`eai/llm_providers.py` + `eai/generation_providers/`), matching the pattern used for
+(`eai/llm/base.py` + `eai/llm/providers/`), matching the pattern used for
 chunking, embeddings, vector-DB adapters, and document loaders.
 
 Two significant findings came out of this Story, neither fully resolved and both
@@ -75,11 +75,11 @@ keyword arg is `k`, not `top_k`; its return shape is Chroma's native
 
 ## Implementation
 
-**`eai/llm_providers.py`** (interface/registry module) pairs with
-**`eai/generation_providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
+**`eai/llm/base.py`** (interface/registry module) pairs with
+**`eai/llm/providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
 would collide with the module name (same issue class as 1.3.3's
 `document_loader.py`→`loaders/base.py` rename). `OllamaProvider`
-(`eai/generation_providers/ollama.py`) wraps `ollama.Client`.
+(`eai/llm/providers/ollama.py`) wraps `ollama.Client`.
 
 **`eai/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
 execution-verified there first, not a rewrite.
@@ -219,11 +219,11 @@ applies per-provider default model names when `model_name` is unset. `embeddings
 embedder)` is already exactly as simple as any wrapper could make it; adding one would
 be pure indirection with no behavior to centralize. **Conclusion: each module's shape
 is appropriate to its own resolution complexity, not inconsistent drift.** No code
-change made. `llm_providers.py`'s `chunking/base.py`-style wrapper (required param,
+change made. `llm/base.py`'s `chunking/base.py`-style wrapper (required param,
 real defaulting logic) remains the right choice for its own situation, independent of
 this finding.
 
-**`eai/llm_providers.py` naming: paired subpackage is `eai/generation_providers/`.**
+**`eai/llm/base.py` naming: paired subpackage is `eai/llm/providers/`.**
 Not `eai/llm_providers/` (collision with the module name). "generation_providers" over
 a literal "llm_provider_providers" for the same reason `chunking_strategies` works — a
 domain name, not a redundant restatement of "provider."
@@ -269,7 +269,7 @@ helper could have caught the chunk-metadata bug even in principle. The regressio
 added in 1.4.5 deliberately avoids this helper for that reason. Worth tightening
 project-wide; not fixed in this Story.
 
-**`eai/generation_providers/__init__.py`'s docstring** is copy-paste residue from
+**`eai/llm/providers/__init__.py`'s docstring** is copy-paste residue from
 `eai/loaders/formats/__init__.py` — describes registering "loader" plugins via
 `@register_loader` instead of LLM providers via `@register_llm_provider`. Cosmetic,
 not fixed in this Story.
@@ -308,7 +308,7 @@ Bugs found and fixed via test-writing, independent of the main pollution/generat
 work: `tests/test_document_loader.py` had no `eai.registrations` (or scoped
 equivalent) import — passed only via full-suite execution-order side effects, failed
 4/13 tests standalone. Swept all other test files; this was the only real gap (9
-already have scoped registration imports; `test_rag_pipeline.py`/`test_llm_providers.py`/
+already have scoped registration imports; `test_rag_pipeline.py`/`test_llm.py`/
 `test_loaders.py`/`test_prompts.py` confirmed fine standalone). `tests/test_retrieval_quality.py`'s
 `indexed_adapter` fixture had the *same* `metadata=doc.metadata` omission independently
 present — a second, separate occurrence of the exact 1.4.4 bug pattern, found and fixed

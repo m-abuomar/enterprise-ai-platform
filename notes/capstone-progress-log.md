@@ -271,7 +271,7 @@ led to an adopted practice change.
 
 Phase 1/Sprint 5, following directly from Story 1.3. Extends ingestion into a full
 retrieve→generate loop, adding the fifth self-registering plugin swap point
-(`eai/llm_providers.py` + `eai/generation_providers/`), matching chunking/embeddings/
+(`eai/llm/base.py` + `eai/llm/providers/`), matching chunking/embeddings/
 vector-DB-adapter/document-loader's established pattern.
 
 - **1.4.1 (Study)** — retrieval strategy (plain top-k for v1, MMR/hybrid/reranking
@@ -290,8 +290,8 @@ vector-DB-adapter/document-loader's established pattern.
   output JSON parsing errors even on a clean, correct answer. Decision: hand-rolled
   keyphrase-match harness adopted as primary eval mechanism; RAGAS documented as
   attempted-not-adopted.
-- **1.4.3 (Build)** — `eai/llm_providers.py` (interface/registry) paired with
-  `eai/generation_providers/` (plugin subpackage — not `eai/llm_providers/`, which
+- **1.4.3 (Build)** — `eai/llm/base.py` (interface/registry) paired with
+  `eai/llm/providers/` (plugin subpackage — not `eai/llm_providers/`, which
   would collide with the module name, same issue class as 1.3.3's
   `document_loader.py` rename). `OllamaProvider`, prompt builder (lifted from the
   notebook), initial `AppConfig` tunables (later restructured in 1.4.4).
