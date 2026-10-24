@@ -66,3 +66,15 @@ registrations.py imports every plugin package, so each 1.9.3 move must update it
 - Notebooks needing import updates: 03_multi_format_ingestion_exploration, 04_retrieval_generation_eval, 05_advanced_chunking_hybrid_search, 06_rag_evaluation.
 - Circular-import risk: domain `__init__.py` files stay empty; only plugin subpackage `__init__.py` files import implementations.
 - Docs and notes mention old names in many files (counts above); the 1.9.5 grep covers them.
+
+## Baselines (recorded 2026-10-24, before any move)
+- make test-fast: 330 passed, 15 deselected (345 collected), 1m29s
+- make rag-eval: pass 7 / fail 0 / xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81, flaky 0
+- Live golden-set test (tests/test_evaluation_live.py): passes on a fresh index (9m31s). Expected full `make test`: 343 passed, 2 xfailed (345 collected); re-verified in 1.9.5.
+- capstone_docs guard: 724 total / 98 primary
+
+## Finding: new notes can break the live golden-set test
+A new primary-tagged note in notes/ (this file, before it was renamed) was retrieved into the context for why-rag-exists and changed llama3.2's wording, so the keyphrase check failed (4 of 4 runs). Naming the file *-overview.md makes infer_doc_type tag it meta, which fixed it. Rule for Story 1.9: every new note under notes/ ends in -overview.md.
+
+## Deferred (outside Story 1.9)
+- tests/test_evaluation_live.py, test_generation_quality.py and test_retrieval_quality.py never reset their collection before indexing, so stale chunks accumulate (evaluation_live_test held 781 vs 735 expected; the other two 783). Fix: call adapter.reset() before upsert in each fixture. Not the cause of the live failure (a rebuilt index still failed until the file was renamed).
