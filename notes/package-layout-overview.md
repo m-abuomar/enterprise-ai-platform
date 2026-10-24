@@ -125,7 +125,7 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 - ruff check and format: clean on the whole repo.
 - make test: 343 passed, 2 xfailed (345 collected), 15m33s in the main repo (stale evaluation_live_test collection deleted first) and 15m38s in a clean clone built from branch test/1.9.5-layout-verification (own compose project, fresh volumes, .env copied from .env.example).
 - make rag-eval: pass 7 / fail 0 / xfail 2, kp 1.00, hit 1.00, recall 1.00, mrr 0.81, in the main repo and in the clean clone.
-- capstone_docs guard: 98 primary in both (738 total in the main index, 751 in the freshly built clean-clone index; the total grows with notes, only primary is compared).
+- capstone_docs guard: 98 primary in both (751 total in both: the main index read 738 before a make rag-demo re-index and 751 after, the same as the freshly built clean-clone index; the total grows with notes, so only primary is compared).
 - make rag-demo retrieves in the container and in the clean clone.
 - Final grep for all old module names (notebooks included): clean apart from the named exceptions (CHANGELOG.md, the path table above, notes/containerization-overview.md lines 972-974, langchain_community.document_loaders).
 
