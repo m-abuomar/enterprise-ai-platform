@@ -202,16 +202,16 @@ call-site translation, not a wrapper function — `vector_db/base.py` has no
 concluded NOT an inconsistency needing a fix.** Originally flagged in 1.4.3 as four
 different, seemingly inconsistent conventions:
 `chunking/base.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
-module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
+module-level import); `embeddings/base.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
 `vector_db/base.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
 inline); `loaders/base.py` (no `AppConfig` involvement — genuinely config-free by
 design, loader selection is per-file/extension-based).
 
-On closer inspection in 1.4.7: `chunking/base.py` and `embeddings.py`'s wrappers exist
+On closer inspection in 1.4.7: `chunking/base.py` and `embeddings/base.py`'s wrappers exist
 because they do real work worth centralizing — `chunking/base.py` resolves
-`strategy`/`chunk_size`/`chunk_overlap`; `embeddings.py` resolves the provider *and*
-applies per-provider default model names when `model_name` is unset. `embeddings.py`'s
+`strategy`/`chunk_size`/`chunk_overlap`; `embeddings/base.py` resolves the provider *and*
+applies per-provider default model names when `model_name` is unset. `embeddings/base.py`'s
 `config=None` optional-default behavior is also a deliberately tested contract
 (`tests/test_embeddings.py`'s `fake_load.assert_called_once()` explicitly verifies it)
 — not an oversight to remove. `vector_db/base.py` has no such wrapper because

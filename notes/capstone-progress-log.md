@@ -114,7 +114,7 @@ below).
 
 Second Story, Phase 1/Sprint 4. Self-registering plugin pattern
 established across three swap points — `chunking/base.py`/`chunking/strategies/`
-(recursive, token), `embeddings.py`/`embedding_providers/`
+(recursive, token), `embeddings/base.py`/`embeddings/providers/`
 (sentence_transformers 384-dim default, ollama 768-dim comparison) —
 mirrored later for vector DB adapters. Content-hash chunk IDs
 (`make_chunk_id`) replace 1.1.4's fragile index-based scheme;

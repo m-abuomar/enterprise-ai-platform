@@ -287,7 +287,7 @@ independently swappable pieces, both selected via `config.yml`:
   are content-hash-derived (`make_chunk_id`), not index-based — re-indexing
   unchanged content produces the same ID (safe, idempotent upsert), while
   editing a document produces new IDs for the changed chunks only.
-- **Embedding providers** (`eai/embeddings.py` + `eai/embedding_providers/`):
+- **Embedding providers** (`eai/embeddings/base.py` + `eai/embeddings/providers/`):
   `sentence_transformers` (`all-MiniLM-L6-v2`, 384-dim — the production
   default, matching existing Chroma/Qdrant/pgvector collections) and
   `ollama` (`nomic-embed-text`, 768-dim — comparison/experimentation only;
@@ -312,7 +312,7 @@ that resolves it by name.
 To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking/strategies/`,
-   `eai/embedding_providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
+   `eai/embeddings/providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
    or `eai/generation_providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
@@ -646,8 +646,8 @@ enterprise-ai-platform/
 │       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
 │       ├── chunking/base.py         # Chunk dataclass, ChunkingStrategy ABC, registry
 │       ├── chunking/strategies/    # recursive.py, token.py, semantic.py (dormant)
-│       ├── embeddings.py       # EmbeddingProvider ABC, registry
-│       ├── embedding_providers/    # sentence_transformers.py, ollama.py
+│       ├── embeddings/base.py       # EmbeddingProvider ABC, registry
+│       ├── embeddings/providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
 │       ├── loaders/base.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()

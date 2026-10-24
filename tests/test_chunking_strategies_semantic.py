@@ -3,7 +3,7 @@ tests/test_chunking.py, which predates this strategy (1.5.1/1.5.2)."""
 
 import eai.registrations  # noqa: F401 — see test_document_loader.py's 1.4.5 gap: standalone runs need this
 from eai.chunking.base import get_chunking_strategy
-from eai.embeddings import EmbeddingProvider
+from eai.embeddings.base import EmbeddingProvider
 
 
 class FakeSentenceEmbedder(EmbeddingProvider):

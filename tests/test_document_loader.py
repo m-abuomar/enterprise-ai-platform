@@ -1,7 +1,7 @@
 """Tests for eai/loaders/base.py.
 
 As of 1.2.3, this module only loads raw documents from disk — chunking
-and embedding moved to src/chunking/base.py and src/embeddings.py
+and embedding moved to src/chunking/base.py and src/eai/embeddings/base.py
 respectively. Tests for those live in test_chunking.py and
 test_embeddings.py, not here; this file's scope shrank to match
 document_loader.py's actual current scope.

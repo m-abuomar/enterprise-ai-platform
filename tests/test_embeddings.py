@@ -1,4 +1,4 @@
-"""Tests for src/embeddings.py and src/embedding_providers/.
+"""Tests for src/eai/embeddings/base.py and src/eai/embeddings/providers/.
 
 Providers are mocked at the underlying library boundary
 (SentenceTransformer, ollama.Client) — these are meant to stay fast
@@ -11,14 +11,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import eai.embedding_providers  # noqa: F401 — registers embedding providers
-from eai import embeddings as embeddings_module
-from eai.embedding_providers import ollama as ollama_module
-from eai.embedding_providers import sentence_transformers as st_module
-from eai.embeddings import (
+import eai.embeddings.providers  # noqa: F401 — registers embedding providers
+from eai.embeddings import base as embeddings_module
+from eai.embeddings.base import (
     EmbeddingProvider,
     get_embedding_provider,
 )
+from eai.embeddings.providers import ollama as ollama_module
+from eai.embeddings.providers import sentence_transformers as st_module
 from eai.settings import AppConfig, EmbeddingConfig
 
 # --- EmbeddingProvider base class ---

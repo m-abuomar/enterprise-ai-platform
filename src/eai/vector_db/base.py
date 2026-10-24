@@ -5,7 +5,7 @@ src/vector_store_pgvector.py) behind a common connect/upsert/query
 shape, so the comparison runner treats all three uniformly.
 
 As of 1.2.3: same self-registering registry pattern as src/chunking/base.py
-and src/embeddings.py, for consistency. Concrete adapters live in
+and src/eai/embeddings/base.py, for consistency. Concrete adapters live in
 src/eai/vector_db/adapters/ and register themselves via @register_adapter
 on import — adding a new vector DB never requires editing this file.
 
@@ -18,7 +18,7 @@ for that embedder's dimension.
 from __future__ import annotations
 
 from eai.chunking.base import Chunk
-from eai.embeddings import EmbeddingProvider
+from eai.embeddings.base import EmbeddingProvider
 
 
 class VectorDBAdapter:

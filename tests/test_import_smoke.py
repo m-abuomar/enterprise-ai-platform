@@ -90,7 +90,7 @@ def test_every_third_party_package_src_imports_is_importable():
 # that importing eai.registrations is enough to populate them.
 SWAP_POINTS = {
     "chunking strategies": ("eai.chunking.base", "_STRATEGIES"),
-    "embedding providers": ("eai.embeddings", "_PROVIDERS"),
+    "embedding providers": ("eai.embeddings.base", "_PROVIDERS"),
     "document loaders": ("eai.loaders.base", "_LOADER_REGISTRY"),
     "LLM providers": ("eai.llm_providers", "_REGISTRY"),
     "vector DB adapters": ("eai.vector_db.base", "_ADAPTERS"),

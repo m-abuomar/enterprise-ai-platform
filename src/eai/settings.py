@@ -71,7 +71,7 @@ class ChunkingConfig(BaseModel):
 class EmbeddingConfig(BaseModel):
     provider: str = "sentence_transformers"
     # None -> let get_embedding_provider_from_config()'s per-provider
-    # default table decide (see src/embeddings.py) — an explicit value
+    # default table decide (see src/eai/embeddings/base.py) — an explicit value
     # here always overrides that default, same precedence rule
     # documented in .env.example for EMBEDDING_MODEL_NAME.
     model_name: str | None = None
