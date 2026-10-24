@@ -62,12 +62,12 @@ from pathlib import Path
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
-from eai.hybrid_retrieval import reciprocal_rank_fusion
-from eai.keyword_search import KeywordSearchIndex
 from eai.llm.base import LLMProvider
+from eai.llm.prompts import build_grounded_prompt
 from eai.loaders.base import load_documents
-from eai.prompts import build_grounded_prompt
-from eai.reranking import rerank
+from eai.retrieval.hybrid import reciprocal_rank_fusion
+from eai.retrieval.keyword import KeywordSearchIndex
+from eai.retrieval.reranking import rerank
 from eai.settings import AppConfig, RerankerConfig, RetrievalMode
 from eai.vector_db.base import VectorDBAdapter, get_adapter, reconcile_source_chunks
 

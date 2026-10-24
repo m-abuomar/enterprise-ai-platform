@@ -113,3 +113,10 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 - Bare `eai.loaders` used to be the registration import; it must become `eai.loaders.formats` or loaders silently stop registering. test_import_smoke and a get_supported_extensions() check catch it.
 - Parse notebook imports with ast (multi-line forms break line-based extraction) and make the check print success only if the run succeeded.
 - History notes that described the old names were reworded, not rewritten to the new names, when the new name would make the sentence wrong.
+
+## 1.9.4 Results (module grouping) -- DONE
+- Moved: hybrid_retrieval.py -> eai/retrieval/hybrid.py, keyword_search.py -> eai/retrieval/keyword.py, reranking.py -> eai/retrieval/reranking.py, prompts.py -> eai/llm/prompts.py. retrieval/__init__.py is empty. settings, registrations and rag_pipeline stay at top level.
+- No re-export shims were needed: no notebook or documented command used the old paths. config.yml, the Makefile and the Docker files are unchanged; `python -m eai.rag_pipeline` and the `python -m eai.scripts.*` targets work as before.
+- make test-fast 330 passed (15 deselected, 345 collected); make rag-eval pass 7 / fail 0 / xfail 2, hit and recall 1.00, mrr 0.81; notebook imports run in the container.
+- No string patch targets or `from eai import` forms referred to the four modules. tests/test_reranking.py and tests/test_prompts.py keep their names (they describe what they test).
+- History note in containerization-overview.md (Story 1.7 prompt experiments) reworded to name build_grounded_prompt instead of the old path.

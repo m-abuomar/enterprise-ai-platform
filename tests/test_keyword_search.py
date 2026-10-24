@@ -1,9 +1,9 @@
-"""Tests for eai/keyword_search.py."""
+"""Tests for eai/retrieval/keyword.py."""
 
 import pytest
 
 from eai.chunking.base import Chunk
-from eai.keyword_search import KeywordSearchIndex, tokenize
+from eai.retrieval.keyword import KeywordSearchIndex, tokenize
 
 
 def make_chunk(text, cid="c1"):

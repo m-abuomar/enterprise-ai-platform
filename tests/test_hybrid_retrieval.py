@@ -1,8 +1,8 @@
-"""Tests for eai/hybrid_retrieval.py — fusion logic tested in
+"""Tests for eai/retrieval/hybrid.py — fusion logic tested in
 isolation, independent of any live DB (per the Jira acceptance
 criteria: 'verify merge logic directly')."""
 
-from eai.hybrid_retrieval import reciprocal_rank_fusion
+from eai.retrieval.hybrid import reciprocal_rank_fusion
 
 
 def test_rrf_prefers_item_ranked_well_in_both_lists():

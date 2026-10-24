@@ -1,4 +1,4 @@
-# eai/prompts.py
+# eai/llm/prompts.py
 def build_grounded_prompt(question: str, documents: list[str], metadatas: list[dict]) -> str:
     context = "\n\n".join(
         f"[Source: {meta['source']}]\n{doc}" for doc, meta in zip(documents, metadatas)

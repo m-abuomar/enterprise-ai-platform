@@ -1,4 +1,4 @@
-"""Tests for eai/reranking.py. Uses a real small cross-encoder model
+"""Tests for eai/retrieval/reranking.py. Uses a real small cross-encoder model
 (CPU-viable per 1.5.2's feasibility finding) rather than mocking
 CrossEncoder — mocking would only test that rerank() calls .predict(),
 not that the lazy-import/scoring/sort logic actually works end-to-end.
@@ -7,7 +7,7 @@ Marked slow since it downloads/runs a real model."""
 import pytest
 
 from eai.chunking.base import Chunk
-from eai.reranking import _load_cross_encoder, rerank
+from eai.retrieval.reranking import _load_cross_encoder, rerank
 
 pytestmark = pytest.mark.slow
 

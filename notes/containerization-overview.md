@@ -795,7 +795,7 @@ and `--no-cache`.
   one. This caused a wrong "retrieval missed" claim. For per-case figures use:
   `make rag-eval ARGS="--repeats 3 --no-output"`
 - Prompt experiments (each run on the 634-chunk index with 3 repeats). None was kept;
-  `src/eai/prompts.py` is unchanged.
+  the prompt template (`build_grounded_prompt`) is unchanged.
   - Original prompt: pass 7, fail 1, kp 0.88 (`extra-hosts-host-gateway` fails).
   - "Quote them exactly as written": pass 6, fail 2, kp 0.75. It fixed the case, but the
     answers shrank to a bare command or one sentence, so `git-files-owned-by-root` lost

@@ -162,7 +162,7 @@ metric (`NativeOllamaLLM`, in `notebooks/06_rag_evaluation.ipynb`).
 - **The reranker model is reloaded on every `rerank()` call** (16 "Loading weights"
   progress bars for 8 questions in the first notebook version, which ran the reranker
   twice per question). The notebook now captures the pipeline's own reranked chunks, and
-  with the cross-encoder cached in `eai/reranking.py` (merged from
+  with the cross-encoder cached in `eai/retrieval/reranking.py` (merged from
   `perf/cache-cross-encoder`) Step 4 loaded it once for all 8 questions: one progress
   bar, against 16 before.
 - **Memory:** WSL2 sat at 1.2 to 2.0GiB of swap during runs; 20 tiny judge calls took
