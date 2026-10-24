@@ -19,8 +19,8 @@ import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
 from eai.chunking import get_chunking_strategy
 from eai.embeddings import get_embedding_provider_from_config
-from eai.vector_db_adapters import reconcile_source_chunks
-from eai.vector_store_adapters.chroma import ChromaAdapter
+from eai.vector_db.adapters.chroma import ChromaAdapter
+from eai.vector_db.base import reconcile_source_chunks
 
 TEST_COLLECTION_NAME = "reconciliation_live_test"
 SOURCE_ID = "reconciliation_test_doc.md"

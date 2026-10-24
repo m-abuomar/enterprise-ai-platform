@@ -1,4 +1,4 @@
-"""Tests for src/vector_db_adapters.py and src/vector_store_adapters/.
+"""Tests for src/eai/vector_db/base.py and src/eai/vector_db/adapters/.
 
 As of 1.2.4, each adapter (ChromaAdapter/QdrantAdapter/PgvectorAdapter)
 implements its DB logic directly — there's no more separate
@@ -18,13 +18,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import eai.vector_store_adapters  # noqa: F401 — registers all three adapters
+import eai.vector_db.adapters  # noqa: F401 — registers all three adapters
 from eai.chunking import Chunk
 from eai.embeddings import EmbeddingProvider
-from eai.vector_db_adapters import get_adapter, get_all_adapters, reconcile_source_chunks
-from eai.vector_store_adapters import chroma as chroma_module
-from eai.vector_store_adapters import pgvector as pgvector_module
-from eai.vector_store_adapters import qdrant as qdrant_module
+from eai.vector_db.adapters import chroma as chroma_module
+from eai.vector_db.adapters import pgvector as pgvector_module
+from eai.vector_db.adapters import qdrant as qdrant_module
+from eai.vector_db.base import get_adapter, get_all_adapters, reconcile_source_chunks
 
 
 class FakeEmbedder(EmbeddingProvider):
