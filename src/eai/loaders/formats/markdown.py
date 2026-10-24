@@ -2,7 +2,7 @@ from pathlib import Path
 
 from langchain_community.document_loaders import UnstructuredMarkdownLoader
 
-from eai.document_loaders import DocumentLoader, LoadedDocument, register_loader
+from eai.loaders.base import DocumentLoader, LoadedDocument, register_loader
 
 
 @register_loader

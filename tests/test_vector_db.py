@@ -19,8 +19,8 @@ from unittest.mock import MagicMock
 import pytest
 
 import eai.vector_db.adapters  # noqa: F401 — registers all three adapters
-from eai.chunking import Chunk
-from eai.embeddings import EmbeddingProvider
+from eai.chunking.base import Chunk
+from eai.embeddings.base import EmbeddingProvider
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.adapters import pgvector as pgvector_module
 from eai.vector_db.adapters import qdrant as qdrant_module

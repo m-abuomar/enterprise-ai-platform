@@ -3,7 +3,7 @@ Chunking core: the Chunk data model, content-hash chunk IDs, the
 ChunkingStrategy interface, and a self-registering strategy registry.
 
 Adding a new strategy is additive only — never requires editing this
-file. See src/chunking_strategies/ for the actual strategy
+file. See src/eai/chunking/strategies/ for the actual strategy
 implementations and how they register themselves via @register_strategy.
 
 Chunk IDs are content-hash-derived (source_id + chunk text), not
@@ -126,7 +126,7 @@ def register_strategy(name: str):
     """Decorator — any ChunkingStrategy subclass using this registers
     itself under `name`. New strategies never require editing this
     file; they just need their module imported once
-    (see chunking_strategies/__init__.py)."""
+    (see chunking/strategies/__init__.py)."""
 
     def decorator(cls: type[ChunkingStrategy]) -> type[ChunkingStrategy]:
         if name in _STRATEGIES:
@@ -146,7 +146,7 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
     back to a default — a config typo should fail loudly at startup,
     not produce quietly-wrong chunking.
 
-    Requires eai.chunking_strategies to have been imported first (so
+    Requires eai.chunking.strategies to have been imported first (so
     registration has happened) — callers should import that package,
     not just this module, when they need the factory to actually find
     anything.

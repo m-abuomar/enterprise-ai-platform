@@ -1,7 +1,7 @@
-"""Tests for src/document_loader.py.
+"""Tests for eai/loaders/base.py.
 
 As of 1.2.3, this module only loads raw documents from disk — chunking
-and embedding moved to src/chunking.py and src/embeddings.py
+and embedding moved to src/chunking/base.py and src/eai/embeddings/base.py
 respectively. Tests for those live in test_chunking.py and
 test_embeddings.py, not here; this file's scope shrank to match
 document_loader.py's actual current scope.
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
-from eai.document_loaders import infer_doc_type, load_documents
+from eai.loaders.base import infer_doc_type, load_documents
 
 
 @pytest.fixture

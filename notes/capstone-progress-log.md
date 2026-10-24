@@ -113,8 +113,8 @@ below).
 ## Story 1.2 (Embeddings & chunking strategies) — COMPLETE
 
 Second Story, Phase 1/Sprint 4. Self-registering plugin pattern
-established across three swap points — `chunking.py`/`chunking_strategies/`
-(recursive, token), `embeddings.py`/`embedding_providers/`
+established across three swap points — `chunking/base.py`/`chunking/strategies/`
+(recursive, token), `embeddings/base.py`/`embeddings/providers/`
 (sentence_transformers 384-dim default, ollama 768-dim comparison) —
 mirrored later for vector DB adapters. Content-hash chunk IDs
 (`make_chunk_id`) replace 1.1.4's fragile index-based scheme;
@@ -174,7 +174,7 @@ point, matching chunking/embedding/vector-DB-adapter's pattern.
   locally (confirmed unused, removed).
 - **1.3.3 (Build)** — `DocumentLoader` ABC + `@register_loader` +
   `get_loader_for_path()` registry (`document_loader.py`, renamed to
-  `document_loaders.py` mid-Story to resolve a naming collision);
+  `loaders/base.py` mid-Story to resolve a naming collision);
   `eai/loaders/` package (`pdf.py`, `docx.py`, `markdown.py`, `text.py`).
   The rewrite silently dropped the old `load_documents()` directory
   walker `rag_pipeline_v0.py` depended on, breaking the pipeline —
@@ -271,7 +271,7 @@ led to an adopted practice change.
 
 Phase 1/Sprint 5, following directly from Story 1.3. Extends ingestion into a full
 retrieve→generate loop, adding the fifth self-registering plugin swap point
-(`eai/llm_providers.py` + `eai/generation_providers/`), matching chunking/embeddings/
+(`eai/llm/base.py` + `eai/llm/providers/`), matching chunking/embeddings/
 vector-DB-adapter/document-loader's established pattern.
 
 - **1.4.1 (Study)** — retrieval strategy (plain top-k for v1, MMR/hybrid/reranking
@@ -290,12 +290,12 @@ vector-DB-adapter/document-loader's established pattern.
   output JSON parsing errors even on a clean, correct answer. Decision: hand-rolled
   keyphrase-match harness adopted as primary eval mechanism; RAGAS documented as
   attempted-not-adopted.
-- **1.4.3 (Build)** — `eai/llm_providers.py` (interface/registry) paired with
-  `eai/generation_providers/` (plugin subpackage — not `eai/llm_providers/`, which
-  would collide with the module name, same issue class as 1.3.3's
-  `document_loader.py` rename). `OllamaProvider`, prompt builder (lifted from the
+- **1.4.3 (Build)** — `eai/llm/base.py` (interface/registry) paired with
+  `eai/llm/providers/` (plugin subpackage; in 1.4.3 it was named to avoid a
+  collision with the module name, same issue class as 1.3.3's
+  `document_loader.py` rename, and regrouped under `eai/llm/` in Story 1.9). `OllamaProvider`, prompt builder (lifted from the
   notebook), initial `AppConfig` tunables (later restructured in 1.4.4).
-  Config-resolution pattern chosen (`chunking.py`'s style) after confirming the
+  Config-resolution pattern chosen (`chunking/base.py`'s style) after confirming the
   project's four existing plugin swap points use four genuinely different
   conventions — flagged for 1.4.7, not fixed here.
 - **1.4.4 (Build, continued)** — Resolved the corpus-pollution question left open
@@ -386,7 +386,7 @@ the actual fix turned out to be simpler (see summary).
   `mode: vector`. Both `oci-compute-shape` xfails resolved: the original was pinned
   to its exact failing configuration so it stays a true regression marker, and
   fix-confirmation tests were added. Found and fixed an unrelated bug in
-  `test_vector_db_comparison_quality.py` (missing `eai.loaders` import, same class as
+  `test_vector_db_comparison_quality.py` (missing `eai.loaders.formats` import, same class as
   a 1.4.5 finding) — this was the real cause of the earlier mysterious xpass, not the
   1.1.5 Chroma-vs-Qdrant xfail as 1.5.3/1.5.4's Jira comments had wrongly guessed.
   Final: 163 passed, 2 xfailed, 0 xpassed.

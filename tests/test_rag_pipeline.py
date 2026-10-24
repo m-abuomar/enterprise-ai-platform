@@ -24,7 +24,7 @@ that shape via make_fake_ingestion_result(), since run_pipeline() now
 calls ingestion_result.summary() unconditionally. Also,
 get_chunking_strategy (name + **kwargs factory) was replaced at this
 module's call site by get_chunking_strategy_from_config(config) — a
-single-argument config-first wrapper (see eai/chunking.py) — so every
+single-argument config-first wrapper (see eai/chunking/base.py) — so every
 monkeypatch below targets that name instead. Every fake_adapter also
 sets get_all_known_sources.return_value explicitly, since run_pipeline()
 now calls it unconditionally for orphan-cleanup detection, and a plain
@@ -36,9 +36,9 @@ from unittest.mock import MagicMock
 import pytest
 
 import eai.rag_pipeline as pipeline_module
-from eai.chunking import Chunk
-from eai.document_loaders import LoadedDocument
-from eai.embeddings import EmbeddingProvider
+from eai.chunking.base import Chunk
+from eai.embeddings.base import EmbeddingProvider
+from eai.loaders.base import LoadedDocument
 from eai.settings import AppConfig
 
 

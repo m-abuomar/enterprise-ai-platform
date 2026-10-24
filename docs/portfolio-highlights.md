@@ -439,7 +439,7 @@ feature that turned out not to be the answer.
   matched its default; the reranker, the one value that differed, exposed it during final live
   verification of the Story's own fix. Fixed, with regression tests that assert the path resolves
   to a real file and the production default is actually loaded.
-- **A missing `eai.loaders` import** in the vector-DB comparison quality
+- **A missing `eai.loaders.formats` import** in the vector-DB comparison quality
   test, the same bug class as an earlier Story 1.4 finding. It was the
   real cause of a mysterious unexpected pass, which earlier notes had
   wrongly attributed to a different known failure; the attribution was

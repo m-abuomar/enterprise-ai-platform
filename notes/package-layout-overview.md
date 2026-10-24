@@ -100,3 +100,16 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 ### Risks for 1.9.3 (different from the pilot)
 - Name clashes: `eai.loaders`, `eai.chunking` and `eai.embeddings` already exist as a plugin package or a module and become the domain package. Move the plugin package into its `formats/`, `strategies/` or `providers/` subfolder first, then move the base module in.
 - A bare sed of `eai.chunking` -> `eai.chunking.base` would also rewrite `eai.chunking_strategies` and the new paths. Use a word boundary and run the most specific rules first.
+
+## 1.9.3 Results (plugin domains) -- DONE
+- Four domain commits, one each: loaders, chunking, embeddings, llm. Layout now: eai/loaders/{base.py,formats/}, eai/chunking/{base.py,strategies/}, eai/embeddings/{base.py,providers/}, eai/llm/{base.py,providers/}, eai/vector_db/{base.py,adapters/}.
+- make test-fast 330 passed (15 deselected, 345 collected) after each domain; make rag-eval pass 7 / fail 0 / xfail 2, hit and recall 1.00, mrr 0.81; notebook imports (03-06) run in the container.
+- Test files renamed: test_vector_db_adapters.py -> test_vector_db.py, test_llm_providers.py -> test_llm.py. test_document_loader.py kept (it tests load_documents in loaders/base.py).
+- Final-grep exceptions: CHANGELOG.md, the path table in this file, notes/containerization-overview.md lines 972-974 (Story 1.9 record of old counts), and `langchain_community.document_loaders` (third-party library, unrelated).
+
+### Lessons
+- A move needs the base module out of the way first when the new package reuses its name (loaders, chunking, embeddings): make the package folder, git mv the base in, git mv the plugin package in.
+- `from eai import embeddings as embeddings_module` is invisible to dotted-path greps and broke 4 tests (they patched the empty package, not the base module). Grep for `from eai import` and `import eai.<pkg> as` forms, and read module aliases used with monkeypatch.
+- Bare `eai.loaders` used to be the registration import; it must become `eai.loaders.formats` or loaders silently stop registering. test_import_smoke and a get_supported_extensions() check catch it.
+- Parse notebook imports with ast (multi-line forms break line-based extraction) and make the check print success only if the run succeeded.
+- History notes that described the old names were reworded, not rewritten to the new names, when the new name would make the sentence wrong.

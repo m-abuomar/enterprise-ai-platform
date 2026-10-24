@@ -11,7 +11,7 @@ chunking:
 
 embedding:
   provider: sentence_transformers  # sentence_transformers | ollama
-  model_name: null  # null -> per-provider default (see src/embeddings.py)
+  model_name: null  # null -> per-provider default (see src/eai/embeddings/base.py)
 
 llm:
   provider: ollama  # ollama (only option for v1)

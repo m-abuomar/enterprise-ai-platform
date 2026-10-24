@@ -2,7 +2,7 @@
 
 import pytest
 
-from eai.chunking import Chunk
+from eai.chunking.base import Chunk
 from eai.keyword_search import KeywordSearchIndex, tokenize
 
 

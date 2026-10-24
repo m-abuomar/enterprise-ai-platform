@@ -155,8 +155,8 @@ metric (`NativeOllamaLLM`, in `notebooks/06_rag_evaluation.ipynb`).
   tests in commit `aea6071` (1.5.5); restored by `fix/1.6.2-restore-generation-quality-tests` (merged).
 - **`tests/test_ingestion_e2e.py` failed in isolation** (5 failed, nothing loaded from the
   fixtures) but passed inside the full suite. Confirmed cause: the file never imports
-  `eai.loaders`, which registers the loader plugins, so it only worked through other test
-  modules' import side effects. With `import eai.loaders  # noqa: F401` added, all 5 pass
+  `eai.loaders.formats`, which registers the loader plugins, so it only worked through other test
+  modules' import side effects. With `import eai.loaders.formats  # noqa: F401` added, all 5 pass
   alone (80s) and the full suite passes (165 passed, 2 xfailed on the lab branch). The fix
   was merged from `fix/test-isolation`.
 - **The reranker model is reloaded on every `rerank()` call** (16 "Loading weights"

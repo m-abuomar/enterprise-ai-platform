@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sentence_transformers import SentenceTransformer
 
-from eai.embeddings import EmbeddingProvider, register_provider
+from eai.embeddings.base import EmbeddingProvider, register_provider
 
 
 @register_provider("sentence_transformers")

@@ -92,7 +92,7 @@ production by `reranker.enabled: true` with `retrieval.mode: vector`.
 - **Bugs found and fixed:** BM25's tokenizer collapsing dotted compound strings such
   as `VM.Standard.E2.1.Micro` into one token (1.5.2); `mode`'s parameter default
   shadowing `config.retrieval.mode` and a stale test mock (both CI-caught, 1.5.4); a
-  missing `eai.loaders` import in `test_vector_db_comparison_quality.py`, the real
+  missing `eai.loaders.formats` import in `test_vector_db_comparison_quality.py`, the real
   cause of the earlier unexpected xpass (1.5.5); and, found late in 1.5.6 via live
   `make rag-query` checks, `DEFAULT_CONFIG_PATH` in `eai/settings.py` pointing one directory too
   shallow since the 1.2.7 reorg, so `config.yml` had never been read (fixed, with regression
@@ -111,7 +111,7 @@ is confirmed sunset/unmaintained. **Decision: keep it, but do not use it or enab
 it by default.** It is already implemented and tested, costs nothing to retain, and
 may suit a future corpus. The
 `DeprecationWarning` is suppressed only at its single import site in
-`eai/chunking_strategies/semantic.py`, not globally, with a comment recording the
+`eai/chunking/strategies/semantic.py`, not globally, with a comment recording the
 decision.
 
 ## Sources

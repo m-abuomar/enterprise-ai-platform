@@ -1,8 +1,8 @@
 """
 Embeddings core: the EmbeddingProvider interface and a self-registering
-provider registry — same pattern as src/chunking.py, for consistency.
+provider registry — same pattern as src/chunking/base.py, for consistency.
 
-Two providers exist (see src/embedding_providers/):
+Two providers exist (see src/eai/embeddings/providers/):
   - sentence_transformers: production default, all-MiniLM-L6-v2, 384-dim.
     Matches existing Chroma/Qdrant/pgvector collections from Story 1.1.
   - ollama: nomic-embed-text, 768-dim. Comparison/experimentation only —
@@ -54,7 +54,7 @@ _PROVIDERS: dict[str, type[EmbeddingProvider]] = {}
 def register_provider(name: str):
     """Decorator — any EmbeddingProvider subclass using this registers
     itself under `name`. Adding a new provider never requires editing
-    this file — see src/embedding_providers/__init__.py."""
+    this file — see src/eai/embeddings/providers/__init__.py."""
 
     def decorator(cls: type[EmbeddingProvider]) -> type[EmbeddingProvider]:
         if name in _PROVIDERS:
@@ -72,7 +72,7 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
     silently falling back — a config typo should fail loudly at
     startup, not produce embeddings from the wrong model.
 
-    Requires eai.embedding_providers to have been imported first (so
+    Requires eai.embeddings.providers to have been imported first (so
     registration has happened).
     """
     try:

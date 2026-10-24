@@ -1,7 +1,7 @@
-# eai/generation_providers/ollama.py
+# eai/llm/providers/ollama.py
 import ollama
 
-from eai.llm_providers import LLMProvider, register_llm_provider
+from eai.llm.base import LLMProvider, register_llm_provider
 
 
 @register_llm_provider("ollama")

@@ -10,7 +10,7 @@ with warnings.catch_warnings():
     )
     from langchain_experimental.text_splitter import SemanticChunker
 
-from eai.chunking import ChunkingStrategy, register_strategy
+from eai.chunking.base import ChunkingStrategy, register_strategy
 
 
 class _EmbedderAdapter(Embeddings):

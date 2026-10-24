@@ -259,7 +259,7 @@ than calling `os.environ.get()` directly.
 ## Why `eai`, not `src.eai`
 
 The production code lives on disk under `src/eai/`, but it's imported
-directly as `eai.*` (e.g. `from eai.chunking import Chunk`), not
+directly as `eai.*` (e.g. `from eai.chunking.base import Chunk`), not
 `src.eai.*`. This is done via `PYTHONPATH=src` rather than a real packaging
 setup (`pip install -e .`), since this project is a single containerized
 app, never actually distributed as an installable library — that's what a
@@ -277,7 +277,7 @@ manually — see Option B above.
 The document-processing layer behind the RAG pipeline is built from two
 independently swappable pieces, both selected via `config.yml`:
 
-- **Chunking strategies** (`eai/chunking.py` + `eai/chunking_strategies/`):
+- **Chunking strategies** (`eai/chunking/base.py` + `eai/chunking/strategies/`):
   `recursive` (structure-aware, the default) and `token` (splits by token
   count via `tiktoken`, useful for LLM context-window budgeting). A third,
   `semantic` (splits where embedding similarity drops), is implemented and
@@ -287,7 +287,7 @@ independently swappable pieces, both selected via `config.yml`:
   are content-hash-derived (`make_chunk_id`), not index-based — re-indexing
   unchanged content produces the same ID (safe, idempotent upsert), while
   editing a document produces new IDs for the changed chunks only.
-- **Embedding providers** (`eai/embeddings.py` + `eai/embedding_providers/`):
+- **Embedding providers** (`eai/embeddings/base.py` + `eai/embeddings/providers/`):
   `sentence_transformers` (`all-MiniLM-L6-v2`, 384-dim — the production
   default, matching existing Chroma/Qdrant/pgvector collections) and
   `ollama` (`nomic-embed-text`, 768-dim — comparison/experimentation only;
@@ -311,9 +311,9 @@ that resolves it by name.
 
 To add a new one of any kind:
 
-1. Create a new file in the relevant package (`eai/chunking_strategies/`,
-   `eai/embedding_providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
-   or `eai/generation_providers/`).
+1. Create a new file in the relevant package (`eai/chunking/strategies/`,
+   `eai/embeddings/providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
+   or `eai/llm/providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
 3. Decorate the class with the matching registration decorator
@@ -338,7 +338,7 @@ the core package rather than being plugins — they're the things that
 
 Full end-to-end pipeline: load → chunk → embed → store → retrieve →
 generate. Documents are ingested via a self-registering loader plugin
-architecture (`eai/document_loaders.py` + `eai/loaders/`), supporting
+architecture (`eai/loaders/base.py` + `eai/loaders/`), supporting
 four formats:
 
 | Format | Loader |
@@ -355,7 +355,7 @@ Source files deleted from disk have their previously-indexed chunks
 automatically cleaned up on the next run (`VectorDBAdapter.get_all_known_sources()`).
 
 Every ingested document is also tagged `doc_type` at load time
-(`eai/document_loaders.py::infer_doc_type()`) — process/meta documentation
+(`eai/loaders/base.py::infer_doc_type()`) — process/meta documentation
 (`notes/*-overview.md`, `capstone-progress-log.md`) is tagged `"meta"`,
 everything else `"primary"`. This exists to keep the platform's own
 working notes from polluting retrieval for real questions (see "RAG
@@ -404,7 +404,7 @@ limitations.
 
 Full retrieve → generate loop, built on the ingestion pipeline above.
 Generation runs through a fifth self-registering plugin kind — LLM
-providers (`eai/llm_providers.py` + `eai/generation_providers/`) — with
+providers (`eai/llm/base.py` + `eai/llm/providers/`) — with
 Ollama as the only provider implemented for v1.
 
 **Usage:**
@@ -644,16 +644,16 @@ enterprise-ai-platform/
 │   └── eai/                    # production package — import as `eai.*`, see
 │       │                       # "Why eai, not src.eai" above
 │       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
-│       ├── chunking.py         # Chunk dataclass, ChunkingStrategy ABC, registry
-│       ├── chunking_strategies/    # recursive.py, token.py, semantic.py (dormant)
-│       ├── embeddings.py       # EmbeddingProvider ABC, registry
-│       ├── embedding_providers/    # sentence_transformers.py, ollama.py
+│       ├── chunking/base.py         # Chunk dataclass, ChunkingStrategy ABC, registry
+│       ├── chunking/strategies/    # recursive.py, token.py, semantic.py (dormant)
+│       ├── embeddings/base.py       # EmbeddingProvider ABC, registry
+│       ├── embeddings/providers/    # sentence_transformers.py, ollama.py
 │       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
-│       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
+│       ├── loaders/base.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
-│       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
-│       ├── generation_providers/    # ollama.py
+│       ├── llm/base.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
+│       ├── llm/providers/    # ollama.py
 │       ├── keyword_search.py        # BM25 keyword retrieval
 │       ├── hybrid_retrieval.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
 │       ├── reranking.py             # cross-encoder reranker

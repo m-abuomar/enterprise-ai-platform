@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import ollama
 
-from eai.embeddings import EmbeddingProvider, register_provider
+from eai.embeddings.base import EmbeddingProvider, register_provider
 from eai.settings import DeploymentSettings
 
 # nomic-embed-text's known output size — confirmed in 1.2.2 via both

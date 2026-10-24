@@ -9,7 +9,7 @@ retry + config-resolution-pattern standardization) are the remaining sub-tasks.
 Extends the ingestion pipeline with actual question-answering: retrieve relevant
 chunks, build a grounded prompt, generate an answer via a local LLM (Ollama), and
 evaluate the result. Adds the fifth self-registering plugin swap point
-(`eai/llm_providers.py` + `eai/generation_providers/`), matching the pattern used for
+(`eai/llm/base.py` + `eai/llm/providers/`), matching the pattern used for
 chunking, embeddings, vector-DB adapters, and document loaders.
 
 Two significant findings came out of this Story, neither fully resolved and both
@@ -75,16 +75,16 @@ keyword arg is `k`, not `top_k`; its return shape is Chroma's native
 
 ## Implementation
 
-**`eai/llm_providers.py`** (interface/registry module) pairs with
-**`eai/generation_providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
-would collide with the module name (same issue class as 1.3.3's
-`document_loader.py`→`document_loaders.py` rename). `OllamaProvider`
-(`eai/generation_providers/ollama.py`) wraps `ollama.Client`.
+**`eai/llm/base.py`** (interface/registry module) pairs with
+**`eai/llm/providers/`** (plugin subpackage). In 1.4.3 the subpackage was named
+to avoid a collision with the module name (same issue class as 1.3.3's
+`document_loader.py` rename); Story 1.9 regrouped both under `eai/llm/`. `OllamaProvider`
+(`eai/llm/providers/ollama.py`) wraps `ollama.Client`.
 
 **`eai/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
 execution-verified there first, not a rewrite.
 
-**`eai/document_loaders.py::infer_doc_type()`** — path-based classifier: any
+**`eai/loaders/base.py::infer_doc_type()`** — path-based classifier: any
 `notes/*-overview.md` file, plus `capstone-progress-log.md`, is tagged `"meta"`;
 everything else `"primary"`. Set on `doc.metadata` at load time.
 
@@ -201,17 +201,17 @@ call-site translation, not a wrapper function — `vector_db/base.py` has no
 **Config-resolution pattern across plugin swap points — investigated in 1.4.7,
 concluded NOT an inconsistency needing a fix.** Originally flagged in 1.4.3 as four
 different, seemingly inconsistent conventions:
-`chunking.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
-module-level import); `embeddings.py::get_embedding_provider_from_config(config=None)`
+`chunking/base.py::get_chunking_strategy_from_config(config: AppConfig)` (required param,
+module-level import); `embeddings/base.py::get_embedding_provider_from_config(config=None)`
 (optional param, lazy import, internal `AppConfig.load()` fallback);
 `vector_db/base.py` (no `_from_config` wrapper — callers resolve `config.vector_db`
-inline); `document_loaders.py` (no `AppConfig` involvement — genuinely config-free by
+inline); `loaders/base.py` (no `AppConfig` involvement — genuinely config-free by
 design, loader selection is per-file/extension-based).
 
-On closer inspection in 1.4.7: `chunking.py` and `embeddings.py`'s wrappers exist
-because they do real work worth centralizing — `chunking.py` resolves
-`strategy`/`chunk_size`/`chunk_overlap`; `embeddings.py` resolves the provider *and*
-applies per-provider default model names when `model_name` is unset. `embeddings.py`'s
+On closer inspection in 1.4.7: `chunking/base.py` and `embeddings/base.py`'s wrappers exist
+because they do real work worth centralizing — `chunking/base.py` resolves
+`strategy`/`chunk_size`/`chunk_overlap`; `embeddings/base.py` resolves the provider *and*
+applies per-provider default model names when `model_name` is unset. `embeddings/base.py`'s
 `config=None` optional-default behavior is also a deliberately tested contract
 (`tests/test_embeddings.py`'s `fake_load.assert_called_once()` explicitly verifies it)
 — not an oversight to remove. `vector_db/base.py` has no such wrapper because
@@ -219,14 +219,14 @@ applies per-provider default model names when `model_name` is unset. `embeddings
 embedder)` is already exactly as simple as any wrapper could make it; adding one would
 be pure indirection with no behavior to centralize. **Conclusion: each module's shape
 is appropriate to its own resolution complexity, not inconsistent drift.** No code
-change made. `llm_providers.py`'s `chunking.py`-style wrapper (required param,
+change made. `llm/base.py`'s `chunking/base.py`-style wrapper (required param,
 real defaulting logic) remains the right choice for its own situation, independent of
 this finding.
 
-**`eai/llm_providers.py` naming: paired subpackage is `eai/generation_providers/`.**
-Not `eai/llm_providers/` (collision with the module name). "generation_providers" over
-a literal "llm_provider_providers" for the same reason `chunking_strategies` works — a
-domain name, not a redundant restatement of "provider."
+**`eai/llm/base.py` naming: paired subpackage is `eai/llm/providers/`.**
+In 1.4.3 the subpackage could not reuse the module's name (collision), so it got a
+domain name rather than a redundant restatement of "provider". Story 1.9 later
+regrouped the module and the subpackage under `eai/llm/`.
 
 **`eai/rag_pipeline.py`'s `__main__` block (`make rag-demo`) left unchanged** — still
 uses a Docker-Compose-restarts test query, unrelated to this Story's RAG-generation
@@ -269,8 +269,8 @@ helper could have caught the chunk-metadata bug even in principle. The regressio
 added in 1.4.5 deliberately avoids this helper for that reason. Worth tightening
 project-wide; not fixed in this Story.
 
-**`eai/generation_providers/__init__.py`'s docstring** is copy-paste residue from
-`eai/loaders/__init__.py` — describes registering "loader" plugins via
+**`eai/llm/providers/__init__.py`'s docstring** is copy-paste residue from
+`eai/loaders/formats/__init__.py` — describes registering "loader" plugins via
 `@register_loader` instead of LLM providers via `@register_llm_provider`. Cosmetic,
 not fixed in this Story.
 
@@ -308,7 +308,7 @@ Bugs found and fixed via test-writing, independent of the main pollution/generat
 work: `tests/test_document_loader.py` had no `eai.registrations` (or scoped
 equivalent) import — passed only via full-suite execution-order side effects, failed
 4/13 tests standalone. Swept all other test files; this was the only real gap (9
-already have scoped registration imports; `test_rag_pipeline.py`/`test_llm_providers.py`/
+already have scoped registration imports; `test_rag_pipeline.py`/`test_llm.py`/
 `test_loaders.py`/`test_prompts.py` confirmed fine standalone). `tests/test_retrieval_quality.py`'s
 `indexed_adapter` fixture had the *same* `metadata=doc.metadata` omission independently
 present — a second, separate occurrence of the exact 1.4.4 bug pattern, found and fixed

@@ -10,7 +10,7 @@ import re
 
 from rank_bm25 import BM25Okapi
 
-from eai.chunking import Chunk
+from eai.chunking.base import Chunk
 
 
 def tokenize(text: str) -> list[str]:

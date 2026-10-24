@@ -4,7 +4,7 @@ vector DBs, extending the approach from tests/test_retrieval_quality.py
 (0.4.5). Skips gracefully if any DB is unreachable, so this doesn't break
 CI or a machine without Docker running.
 
-As of 1.2.5: uses eai.chunking/eai.embeddings instead of the removed
+As of 1.2.5: uses eai.chunking.base/eai.embeddings.base instead of the removed
 document_loader.chunk_documents(), and get_all_adapters() now requires
 an explicit embedder (dimension varies by provider).
 
@@ -20,7 +20,7 @@ is now a normal passing assertion for all three DBs.
 
 As of 1.5.5: reopened again — resolved. The IndexError investigated
 during Story 1.5 testing turned out to be unrelated to ranking: this
-test file was missing an `eai.loaders` import, so `load_documents()`
+test file was missing an `eai.loaders.formats` import, so `load_documents()`
 silently returned 0 documents when run standalone (same bug class as
 1.4.5's test_document_loader.py gap — it only ever worked via
 full-suite import-order side effects). Fixed by adding the missing
@@ -39,13 +39,13 @@ full `make test` run.
 
 import pytest
 
-import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
-import eai.embedding_providers  # noqa: F401 — registers embedding providers
-import eai.loaders  # noqa: F401 — registers document loader plugins via @register_loader
+import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
+import eai.embeddings.providers  # noqa: F401 — registers embedding providers
+import eai.loaders.formats  # noqa: F401 — registers document loader plugins via @register_loader
 import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
-from eai.chunking import Chunk, get_chunking_strategy
-from eai.document_loaders import load_documents
-from eai.embeddings import get_embedding_provider_from_config
+from eai.chunking.base import Chunk, get_chunking_strategy
+from eai.embeddings.base import get_embedding_provider_from_config
+from eai.loaders.base import load_documents
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from eai.vector_db.adapters.pgvector import PgvectorAdapter
 from eai.vector_db.adapters.qdrant import QdrantAdapter

@@ -11,8 +11,8 @@
 
 ## Summary
 
-The RAG pipeline's ingestion layer (`src/eai/document_loaders.py` +
-`src/eai/loaders/`) now supports four document formats — PDF, DOCX,
+The RAG pipeline's ingestion layer (`src/eai/loaders/base.py` +
+`src/eai/loaders/formats/`) now supports four document formats — PDF, DOCX,
 Markdown, and plain text — through a self-registering plugin
 architecture, replacing the `.txt`/`.md`-only raw-text loading that
 existed through Story 1.2. `load_documents()` walks a directory,
@@ -27,9 +27,9 @@ adapters) that every entry point needs.
 ## Concepts
 
 **Loader plugin architecture** — `DocumentLoader` (ABC) + `@register_loader`
-decorator + `get_loader_for_path()` registry, in `src/eai/document_loaders.py`,
+decorator + `get_loader_for_path()` registry, in `src/eai/loaders/base.py`,
 mirroring the `ChunkingStrategy`/`EmbeddingProvider` pattern from 1.2.3.
-Each format's loader lives in its own file under `src/eai/loaders/`
+Each format's loader lives in its own file under `src/eai/loaders/formats/`
 (`pdf.py`, `docx.py`, `markdown.py`, `text.py`), a thin wrapper around a
 LangChain loader (`PyPDFLoader`, `Docx2txtLoader`,
 `UnstructuredMarkdownLoader`, `TextLoader` respectively), returning a
@@ -44,7 +44,7 @@ format rather than pulling in `unstructured`'s full dependency tree
 up front (`unstructured[md]` is still used, but only for
 `UnstructuredMarkdownLoader`'s underlying parsing).
 
-**Ingestion reporting** — `IngestionResult` (in `document_loaders.py`)
+**Ingestion reporting** — `IngestionResult` (in `loaders/base.py`)
 tracks what loaded, what was skipped as unsupported, and what errored
 per run, returned alongside the document list:
 `load_documents(dir) -> tuple[list[LoadedDocument], IngestionResult]`.
@@ -77,7 +77,7 @@ cross-DB comparison: `make compare-dbs`.
 
 ## Implementation
 
-`load_documents(source_dir)` (in `document_loaders.py`) walks the
+`load_documents(source_dir)` (in `loaders/base.py`) walks the
 directory non-recursively, dispatches each file via
 `get_loader_for_path()`, drops empty documents, and normalizes every
 document's `source` metadata to the bare filename — **not** the literal
@@ -97,8 +97,8 @@ Gotchas: this was a real, found-and-fixed bug).
 5. Runs the test query and returns results.
 
 `eai.registrations` (`src/eai/registrations.py`) is a single module
-that imports `eai.chunking_strategies`, `eai.embedding_providers`,
-`eai.loaders`, and `eai.vector_db.adapters` for their registration
+that imports `eai.chunking.strategies`, `eai.embeddings.providers`,
+`eai.loaders.formats`, and `eai.vector_db.adapters` for their registration
 side effects — every script/entry point imports this one module now,
 instead of remembering all four individually.
 
@@ -203,7 +203,7 @@ blanket-wide. Revisit opportunistically.
 
 ## Gotchas
 
-- **Registration-import omissions, recurring** — `eai.loaders` (and
+- **Registration-import omissions, recurring** — `eai.loaders.formats` (and
   its siblings) only take effect if actually imported somewhere at
   startup; this was missed independently in `rag_pipeline.py`,
   `measure_chunking_and_batching.py`, and `vector_db_comparison.py`
