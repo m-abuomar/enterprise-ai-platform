@@ -654,10 +654,10 @@ enterprise-ai-platform/
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
 │       ├── llm/base.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
 │       ├── llm/providers/    # ollama.py
-│       ├── keyword_search.py        # BM25 keyword retrieval
-│       ├── hybrid_retrieval.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
-│       ├── reranking.py             # cross-encoder reranker
-│       ├── prompts.py               # build_grounded_prompt()
+│       ├── retrieval/keyword.py        # BM25 keyword retrieval
+│       ├── retrieval/hybrid.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
+│       ├── retrieval/reranking.py             # cross-encoder reranker
+│       ├── llm/prompts.py               # build_grounded_prompt()
 │       ├── evaluation/              # golden set, metrics, runner, results (Story 1.6)
 │       ├── registrations.py         # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate

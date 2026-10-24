@@ -1,6 +1,6 @@
 # tests/test_prompts.py
 
-from eai.prompts import build_grounded_prompt
+from eai.llm.prompts import build_grounded_prompt
 
 
 def test_build_grounded_prompt_includes_source_citations():

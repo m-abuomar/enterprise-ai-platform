@@ -366,7 +366,7 @@ the actual fix turned out to be simpler (see summary).
   matched. Initial verdict, from rank comparison alone on real Story 1.4 queries:
   inconclusive / no clear improvement. **Later corrected in 1.5.3.**
 - **1.5.3 (Build)** — wired hybrid search into `answer_question()`
-  (`eai/keyword_search.py`, `eai/hybrid_retrieval.py`,
+  (`eai/retrieval/keyword.py`, `eai/retrieval/hybrid.py`,
   `VectorDBAdapter.get_all_chunks()` — Chroma-only; Qdrant/pgvector raise
   `NotImplementedError`). **Corrected 1.5.2's verdict** by testing through the real
   pipeline at production `top_k`, `temperature=0`, repeated: hybrid search does fix
@@ -374,7 +374,7 @@ the actual fix turned out to be simpler (see summary).
   answered "E2.1.Micro", correct, consistently).
 - **1.5.4 (Build, continued)** — generalized into `RetrievalMode` (`vector` |
   `keyword` | `hybrid` | `all`) plus an independent `config.reranker.enabled`
-  (cross-encoder, `eai/reranking.py`). **Bigger finding**: reranking alone fixes the
+  (cross-encoder, `eai/retrieval/reranking.py`). **Bigger finding**: reranking alone fixes the
   primacy-bias failure in every mode, including plain vector — the simplest fix, not
   hybrid search as originally scoped. Two real bugs found and fixed (both caught by
   CI): `mode`'s parameter default silently shadowed `config.retrieval.mode` (dead

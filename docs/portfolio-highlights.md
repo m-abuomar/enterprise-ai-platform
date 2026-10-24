@@ -393,10 +393,10 @@ reranking, not by hybrid search.
 - **`SemanticChunkingStrategy`**, a second chunking strategy behind the
   existing plugin interface, alongside BM25 keyword search
   (`rank_bm25`) and Reciprocal Rank Fusion (RRF) in
-  `eai/keyword_search.py` and `eai/hybrid_retrieval.py`.
+  `eai/retrieval/keyword.py` and `eai/retrieval/hybrid.py`.
 - **`RetrievalMode`** (`vector` | `keyword` | `hybrid` | `all`) and an
   independent `config.reranker.enabled` switch for a cross-encoder
-  reranker (`eai/reranking.py`), so each technique can be measured alone
+  reranker (`eai/retrieval/reranking.py`), so each technique can be measured alone
   and in combination. `VectorDBAdapter.get_all_chunks()` supports this
   on Chroma; Qdrant and pgvector raise `NotImplementedError`, matching
   the earlier comparison-only scoping.
