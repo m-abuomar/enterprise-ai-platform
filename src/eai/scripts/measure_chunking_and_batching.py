@@ -23,7 +23,7 @@ import eai.registrations  # noqa: F401 — registers chunking strategies, embedd
 from eai.chunking import Chunk, get_chunking_strategy
 from eai.document_loaders import load_documents
 from eai.embeddings import get_embedding_provider_from_config
-from eai.vector_store_adapters.chroma import ChromaAdapter
+from eai.vector_db.adapters.chroma import ChromaAdapter
 
 QUERIES = [
     "How does Docker Compose handle container restarts?",

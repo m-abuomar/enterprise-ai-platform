@@ -22,9 +22,9 @@ import argparse
 
 import eai.chunking_strategies  # noqa: F401 — registers chunking strategies
 import eai.embedding_providers  # noqa: F401 — registers embedding providers
-import eai.vector_store_adapters  # noqa: F401 — registers vector DB adapters
+import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
 from eai.embeddings import get_embedding_provider_from_config
-from eai.vector_db_adapters import get_adapter, get_all_adapters
+from eai.vector_db.base import get_adapter, get_all_adapters
 
 DB_CHOICES = ["chroma", "qdrant", "pgvector", "all"]
 

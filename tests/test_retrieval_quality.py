@@ -7,7 +7,7 @@ Requires a live Chroma instance and indexed notes/ content; skipped if
 Chroma isn't reachable (e.g. in CI without the service running).
 
 As of 1.2.5: uses a DEDICATED test collection (via ChromaAdapter's
-overridable collection_name — see src/vector_store_adapters/chroma.py),
+overridable collection_name — see src/eai/vector_db/adapters/chroma.py),
 not production capstone_docs. This was implicit in the pre-1.2.3
 version of this test and got silently regressed by 1.2.4's
 consolidation, which hardcoded the adapter to the production
@@ -33,7 +33,7 @@ from eai.embeddings import get_embedding_provider_from_config
 from eai.rag_pipeline import _resolve_candidates
 from eai.reranking import rerank
 from eai.settings import AppConfig, RetrievalMode
-from eai.vector_store_adapters.chroma import ChromaAdapter
+from eai.vector_db.adapters.chroma import ChromaAdapter
 
 pytestmark = pytest.mark.live
 

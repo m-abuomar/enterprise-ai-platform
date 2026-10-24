@@ -93,7 +93,7 @@ SWAP_POINTS = {
     "embedding providers": ("eai.embeddings", "_PROVIDERS"),
     "document loaders": ("eai.document_loaders", "_LOADER_REGISTRY"),
     "LLM providers": ("eai.llm_providers", "_REGISTRY"),
-    "vector DB adapters": ("eai.vector_db_adapters", "_ADAPTERS"),
+    "vector DB adapters": ("eai.vector_db.base", "_ADAPTERS"),
 }
 
 

@@ -294,7 +294,7 @@ independently swappable pieces, both selected via `config.yml`:
   not compatible with existing collections without a full re-index).
 
 **Re-chunking on document edit**: when a source document changes,
-`reconcile_source_chunks()` (`eai/vector_db_adapters.py`) diffs the old and
+`reconcile_source_chunks()` (`eai/vector_db/base.py`) diffs the old and
 new chunk ID sets for that document, deletes the now-orphaned chunks, and
 upserts the rest — so editing a document never leaves stale chunks from its
 previous version sitting alongside the current ones.
@@ -312,7 +312,7 @@ that resolves it by name.
 To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking_strategies/`,
-   `eai/embedding_providers/`, `eai/vector_store_adapters/`, `eai/loaders/`,
+   `eai/embedding_providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
    or `eai/generation_providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
@@ -648,8 +648,8 @@ enterprise-ai-platform/
 │       ├── chunking_strategies/    # recursive.py, token.py, semantic.py (dormant)
 │       ├── embeddings.py       # EmbeddingProvider ABC, registry
 │       ├── embedding_providers/    # sentence_transformers.py, ollama.py
-│       ├── vector_db_adapters.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
-│       ├── vector_store_adapters/  # chroma.py, qdrant.py, pgvector.py
+│       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
+│       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
 │       ├── document_loaders.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
 │       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
 │       ├── llm_providers.py         # LLMProvider ABC, registry, get_llm_provider_from_config()

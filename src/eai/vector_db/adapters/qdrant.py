@@ -1,7 +1,7 @@
 """
 Qdrant adapter — implements VectorDBAdapter directly against the
 Qdrant client, rather than wrapping a separate vector_store_qdrant.py
-module. See vector_store_adapters/chroma.py's docstring for why this
+module. See vector_db/adapters/chroma.py's docstring for why this
 consolidation happened in 1.2.4 rather than being deferred to 1.2.6.
 
 Qdrant point IDs must be an unsigned int or UUID, not an arbitrary
@@ -24,7 +24,7 @@ from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, V
 from eai.chunking import Chunk
 from eai.embeddings import EmbeddingProvider
 from eai.settings import DeploymentSettings
-from eai.vector_db_adapters import VectorDBAdapter, register_adapter
+from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 

@@ -89,7 +89,7 @@ venv paths (different absolute paths) — fixed by hashing filename only.
 
 First Story under Phase 1/Sprint 4. Qdrant + pgvector added as Docker
 services alongside Chroma; `vector_store_qdrant.py`/`vector_store_pgvector.py`
-built matching the existing interface; `vector_db_adapters.py` — shared
+built matching the existing interface; `vector_db/base.py` — shared
 `VectorDBAdapter` interface, comparison runner refactored to loop over
 `get_all_adapters()`. 28 mocked unit tests + live known-answer tests.
 `notes/vector-databases-overview.md` reorganized into the topic-based

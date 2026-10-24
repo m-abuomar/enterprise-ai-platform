@@ -55,7 +55,7 @@
 ## Implementation Notes (from Sub 1.1.4 Build, continued)
 
 ### Comparison runner refactored behind a shared adapter interface
-- src/vector_db_adapters.py introduces a VectorDBAdapter base class with connect()/reset()/upsert()/query(), implemented by ChromaAdapter/QdrantAdapter/PgvectorAdapter
+- src/eai/vector_db/base.py introduces a VectorDBAdapter base class with connect()/reset()/upsert()/query(), implemented by ChromaAdapter/QdrantAdapter/PgvectorAdapter
 - src/vector_db_comparison.py now loops over get_all_adapters() instead of three near-duplicate functions — adding a fourth DB later means writing one new adapter class, not touching the runner
 - Results saved to structured JSON (notes/vector_db_comparison_results.json) rather than console-only output
 
@@ -137,11 +137,11 @@ for the same self-reference dynamic.
 
 ### Unit test coverage
 - tests/test_vector_store_qdrant.py, tests/test_vector_store_pgvector.py: direct mocked tests of connect/upsert/query logic for each DB (point-ID/chunk-ID determinism, idempotency, correct SQL/API usage) — mirrors the existing tests/test_vector_store.py pattern for Chroma
-- tests/test_vector_db_adapters.py: tests the shared adapter wiring (connect/reset/upsert/query delegate correctly to each underlying module), plus connection-failure edge cases
+- tests/test_vector_db.py: tests the shared adapter wiring (connect/reset/upsert/query delegate correctly to each underlying module), plus connection-failure edge cases
 - All 28 unit tests + 1 live known-answer test passing, 1 live known-answer test xfailed (documented above) — see the 1.3.4/1.3.5 updates above for this case's subsequent resolve/reopen history
 
 ## Open questions for Lab/Build
-- ~~Should the comparison runner be refactored into a shared adapter interface?~~ Done in 1.1.4 (src/vector_db_adapters.py)
+- ~~Should the comparison runner be refactored into a shared adapter interface?~~ Done in 1.1.4 (src/eai/vector_db/base.py)
 - ~~Should chunk IDs move from global-index-based to content-hash-based (e.g. hash of source + page_content) to avoid the stale-duplicate issue more fundamentally, rather than relying on reset() to paper over it?~~ Done in 1.2.3 (content-hash chunk IDs, see notes/embeddings-chunking-overview.md)
 - ~~Worth normalizing distance scores to a common metric before Test (1.1.5) so cross-DB result quality can be judged fairly, not just ranking order?~~ Not normalized — instead documented the metric difference's real-world effect on ranking (see Test Results above), which was arguably more informative than normalizing would have been
 - **New (1.3.5)**: should process/meta documentation (progress logs, notes files that describe the RAG pipeline's own known limitations) be excluded from whatever corpus gets indexed for retrieval-quality testing or production use? The `oci-compute-shape` resolve→reopen cycle is direct evidence this isn't just theoretical. Not decided — flagged for a later Story.

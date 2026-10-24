@@ -29,7 +29,7 @@ from eai.evaluation.metrics import normalize_text
 from eai.llm_providers import LLMProvider
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
-from eai.vector_store_adapters.chroma import ChromaAdapter
+from eai.vector_db.adapters.chroma import ChromaAdapter
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "retrieval_eval"
 CORPUS_DIR = FIXTURE_DIR / "corpus"

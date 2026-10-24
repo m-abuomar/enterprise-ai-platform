@@ -16,7 +16,7 @@ from eai.evaluation.from_config import with_overrides
 from eai.llm_providers import get_llm_provider_from_config
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
-from eai.vector_db_adapters import get_adapter
+from eai.vector_db.base import get_adapter
 
 RETRIEVAL_MODES = ["vector", "keyword", "hybrid", "all"]
 

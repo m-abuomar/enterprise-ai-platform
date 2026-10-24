@@ -133,7 +133,7 @@ def connect(config: AppConfig):
     from eai.embeddings import get_embedding_provider_from_config
     from eai.llm_providers import get_llm_provider_from_config
     from eai.rag_pipeline import answer_question
-    from eai.vector_db_adapters import get_adapter
+    from eai.vector_db.base import get_adapter
 
     adapter = get_adapter(config.vector_db, get_embedding_provider_from_config(config))
     try:

@@ -69,7 +69,7 @@ from eai.llm_providers import LLMProvider
 from eai.prompts import build_grounded_prompt
 from eai.reranking import rerank
 from eai.settings import AppConfig, RerankerConfig, RetrievalMode
-from eai.vector_db_adapters import VectorDBAdapter, get_adapter, reconcile_source_chunks
+from eai.vector_db.base import VectorDBAdapter, get_adapter, reconcile_source_chunks
 
 
 def _reconcile_documents(
@@ -163,7 +163,7 @@ def run_pipeline(
     without needing to monkeypatch get_chunking_strategy_from_config()/
     get_adapter() (1.3.6 — previously only embedder had this).
 
-    Chunks are reconciled per source document (eai.vector_db_adapters.
+    Chunks are reconciled per source document (eai.vector_db.base.
     reconcile_source_chunks), not upserted as one flat batch — this is
     what makes editing a document safe: chunks orphaned by the edit
     (old content-hash IDs no longer present in the new chunk set) get

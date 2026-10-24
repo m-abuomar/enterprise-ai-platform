@@ -78,3 +78,25 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 
 ## Deferred (outside Story 1.9)
 - tests/test_evaluation_live.py, test_generation_quality.py and test_retrieval_quality.py never reset their collection before indexing, so stale chunks accumulate (evaluation_live_test held 781 vs 735 expected; the other two 783). Fix: call adapter.reset() before upsert in each fixture. Not the cause of the live failure (a rebuilt index still failed until the file was renamed).
+
+## 1.9.2 Pilot results (vector DB domain) -- GO
+- Moved with git mv: vector_db_adapters.py -> vector_db/base.py, vector_store_adapters/ -> vector_db/adapters/; vector_db/__init__.py is empty. Tests file renamed test_vector_db_adapters.py -> test_vector_db.py.
+- Verified: make test-fast 330 passed (345 collected); make rag-eval pass 7 / fail 0 / xfail 2, hit and recall 1.00, mrr 0.81; live golden-set test passes on a fresh index; make rag-demo retrieves; capstone_docs guard 738 total / 98 primary (total grew with notes, primary unchanged); notebook imports run in the container.
+- Time: about 35 minutes of active work, no logic edits needed. Decision: go for 1.9.3 and 1.9.4.
+- Final grep exceptions: CHANGELOG.md, this file's path table, and notes/containerization-overview.md lines 972-973 (the Story 1.9 record of the old reference counts).
+
+### Pattern for the other domains
+1. git mv the base module and the plugin package, then rm -rf the old package folder (git mv leaves an importable empty __pycache__ folder behind).
+2. sed the dotted paths (eai.old -> eai.new) and src/ paths in src, tests, README, notebooks and notes; most specific path first.
+3. ruff check --fix: the new names change import sort order (I001), which is expected.
+4. make test-fast, then rag-eval; run the live test at the end of the Story, on a fresh index.
+5. Grep for the old names, and check tests for string patch targets and file names.
+
+### Problems hit in the pilot
+- Ruff I001 import-order errors after the rename (fixed with --fix, order only).
+- One test_reranking network error (httpx) in a single run; passed alone and on re-run, unrelated.
+- Notebook imports are not covered by the tests, so they are checked by running their eai.vector_db import lines in the container.
+
+### Risks for 1.9.3 (different from the pilot)
+- Name clashes: `eai.loaders`, `eai.chunking` and `eai.embeddings` already exist as a plugin package or a module and become the domain package. Move the plugin package into its `formats/`, `strategies/` or `providers/` subfolder first, then move the base module in.
+- A bare sed of `eai.chunking` -> `eai.chunking.base` would also rewrite `eai.chunking_strategies` and the new paths. Use a word boundary and run the most specific rules first.
