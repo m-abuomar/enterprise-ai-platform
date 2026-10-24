@@ -76,9 +76,9 @@ keyword arg is `k`, not `top_k`; its return shape is Chroma's native
 ## Implementation
 
 **`eai/llm/base.py`** (interface/registry module) pairs with
-**`eai/llm/providers/`** (plugin subpackage) — NOT `eai/llm_providers/`, which
-would collide with the module name (same issue class as 1.3.3's
-`document_loader.py`→`loaders/base.py` rename). `OllamaProvider`
+**`eai/llm/providers/`** (plugin subpackage). In 1.4.3 the subpackage was named
+to avoid a collision with the module name (same issue class as 1.3.3's
+`document_loader.py` rename); Story 1.9 regrouped both under `eai/llm/`. `OllamaProvider`
 (`eai/llm/providers/ollama.py`) wraps `ollama.Client`.
 
 **`eai/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
@@ -224,9 +224,9 @@ real defaulting logic) remains the right choice for its own situation, independe
 this finding.
 
 **`eai/llm/base.py` naming: paired subpackage is `eai/llm/providers/`.**
-Not `eai/llm_providers/` (collision with the module name). "generation_providers" over
-a literal "llm_provider_providers" for the same reason `chunking_strategies` works — a
-domain name, not a redundant restatement of "provider."
+In 1.4.3 the subpackage could not reuse the module's name (collision), so it got a
+domain name rather than a redundant restatement of "provider". Story 1.9 later
+regrouped the module and the subpackage under `eai/llm/`.
 
 **`eai/rag_pipeline.py`'s `__main__` block (`make rag-demo`) left unchanged** — still
 uses a Docker-Compose-restarts test query, unrelated to this Story's RAG-generation

@@ -291,9 +291,9 @@ vector-DB-adapter/document-loader's established pattern.
   keyphrase-match harness adopted as primary eval mechanism; RAGAS documented as
   attempted-not-adopted.
 - **1.4.3 (Build)** — `eai/llm/base.py` (interface/registry) paired with
-  `eai/llm/providers/` (plugin subpackage — not `eai/llm_providers/`, which
-  would collide with the module name, same issue class as 1.3.3's
-  `document_loader.py` rename). `OllamaProvider`, prompt builder (lifted from the
+  `eai/llm/providers/` (plugin subpackage; in 1.4.3 it was named to avoid a
+  collision with the module name, same issue class as 1.3.3's
+  `document_loader.py` rename, and regrouped under `eai/llm/` in Story 1.9). `OllamaProvider`, prompt builder (lifted from the
   notebook), initial `AppConfig` tunables (later restructured in 1.4.4).
   Config-resolution pattern chosen (`chunking/base.py`'s style) after confirming the
   project's four existing plugin swap points use four genuinely different
