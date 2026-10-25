@@ -80,6 +80,8 @@ def generation_pipeline():
     for doc in docs:
         source_id = doc.metadata.get("source", "unknown")
         chunks.extend(strategy.chunk(doc.content, source_id=source_id, metadata=doc.metadata))
+    assert adapter.collection_name != "capstone_docs"  # never reset production data
+    adapter.reset()  # start empty so chunks from older notes cannot accumulate
     adapter.upsert(chunks)
 
     try:
