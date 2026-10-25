@@ -4,10 +4,11 @@ pipeline used."""
 
 from eai import rag_pipeline
 from eai.chunking.base import Chunk
+from eai.llm.base import LLMProvider
 from eai.settings import RetrievalMode
 
 
-class FakeLLM:
+class FakeLLM(LLMProvider):
     def generate(self, prompt):
         return "an answer"
 

@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from eai.llm.base import answer_from_context, get_llm_provider, get_llm_provider_from_config
+from eai.llm.base import LLMProvider, get_llm_provider, get_llm_provider_from_config
 from eai.settings import AppConfig, LLMConfig
 
 
@@ -65,7 +65,7 @@ def test_llm_config_keep_alive_reaches_provider(monkeypatch):
     assert provider.keep_alive == "10m"
 
 
-class CapturingLLM:
+class CapturingLLM(LLMProvider):
     """Fake provider that records the prompt it is given."""
 
     def __init__(self):
@@ -79,13 +79,13 @@ class CapturingLLM:
 def captured_prompt(question, documents, metadatas):
     """The prompt that answer_from_context sends to the provider."""
     llm = CapturingLLM()
-    answer_from_context(llm, question, documents, metadatas)
+    llm.answer_from_context(question, documents, metadatas)
     return llm.prompts[0]
 
 
 def test_answer_from_context_returns_the_providers_answer():
     llm = CapturingLLM()
-    answer = answer_from_context(llm, "q?", ["text"], [{"source": "f.md"}])
+    answer = llm.answer_from_context("q?", ["text"], [{"source": "f.md"}])
     assert answer == "an answer"
     assert len(llm.prompts) == 1
 

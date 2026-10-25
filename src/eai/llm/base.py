@@ -10,6 +10,12 @@ class LLMProvider(ABC):
     @abstractmethod
     def generate(self, prompt: str) -> str: ...
 
+    def answer_from_context(
+        self, question: str, documents: list[str], metadatas: list[dict]
+    ) -> str:
+        """Build the grounded prompt from the retrieved chunks and return this provider's answer."""
+        return self.generate(_build_grounded_prompt(question, documents, metadatas))
+
 
 _REGISTRY: dict[str, type[LLMProvider]] = {}
 
@@ -50,13 +56,3 @@ Context:
 
 Question: {question}
 Answer:"""
-
-
-def answer_from_context(
-    llm_provider: LLMProvider,
-    question: str,
-    documents: list[str],
-    metadatas: list[dict],
-) -> str:
-    """Build the grounded prompt from the retrieved chunks and return the provider's answer."""
-    return llm_provider.generate(_build_grounded_prompt(question, documents, metadatas))
