@@ -81,7 +81,7 @@ to avoid a collision with the module name (same issue class as 1.3.3's
 `document_loader.py` rename); Story 1.9 regrouped both under `eai/llm/`. `OllamaProvider`
 (`eai/llm/providers/ollama.py`) wraps `ollama.Client`.
 
-**`eai/llm/prompts.py::build_grounded_prompt()`** — lifted from the notebook's `build_prompt()`,
+**`eai/llm/base.py::_build_grounded_prompt()`** (called by `LLMProvider.answer_from_context()`; it lived in `eai/llm/prompts.py` until 1.9.7) — lifted from the notebook's `build_prompt()`,
 execution-verified there first, not a rewrite.
 
 **`eai/loaders/base.py::infer_doc_type()`** — path-based classifier: any

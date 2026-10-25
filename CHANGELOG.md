@@ -141,6 +141,7 @@ All notable changes to this project will be documented in this file.
 - README "Running in containers" section: services, commands, volumes and troubleshooting for Chroma persistence, a stale bind mount, Ollama reachability, build failures, ports and permissions (1.7.6)
 - `make rag-eval` options `--top-k` (chunks retrieved and passed to the generator) and `--candidate-depth` (candidates before fusion or reranking), with matching `top_k` and `candidate_depth` parameters on `with_overrides`; nine tests (1.7.7)
 - `notes/package-layout-overview.md` — Story 1.9 inventory, target layout, old-to-new path table, baselines, per-sub-task results, lessons and deferred items (1.9.1 to 1.9.6)
+- Characterization tests that pin the exact grounded prompt text, whitespace included, so a change to it must be deliberate (1.9.7)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -189,6 +190,7 @@ All notable changes to this project will be documented in this file.
   - `settings`, `registrations` and `rag_pipeline` stay at the top level, so `python -m eai.rag_pipeline`, the `python -m eai.scripts.*` Make targets, `config.yml` and the Docker files are unchanged
 - `tests/test_vector_db_adapters.py` renamed `tests/test_vector_db.py` and `tests/test_llm_providers.py` renamed `tests/test_llm.py` (1.9.2, 1.9.3)
 - README Project Structure, plugin how-to paths and the notes that describe the layout updated for the new packages (1.9.6)
+- `llm/prompts.py` merged into `llm/base.py`: `build_grounded_prompt` is now the private helper `_build_grounded_prompt`, called by the new `LLMProvider.answer_from_context(question, documents, metadatas)`, which `answer_question` uses instead of building the prompt and calling `generate` itself; `tests/test_prompts.py` folded into `tests/test_llm.py` (1.9.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -264,6 +266,7 @@ All notable changes to this project will be documented in this file.
 - CI printed a `PytestCacheWarning` because the runner user (UID 1001) could not write into the checkout as the container user (UID 1000); the container user now comes from `HOST_UID` / `HOST_GID` (1.7.5)
 - The README told readers to use `make down -v`, which is not a valid way to remove volumes; it now gives `docker compose --profile dbs down -v` (1.7.6)
 - The 13.85GB figure was repeated as the memory ceiling that ruled out 7B models; that is the host's RAM, and WSL2 only gets about 6.7GiB. Corrected in the progress log, the portfolio highlights and the RAG v1 retrieval notes (1.7.6)
+- Test collections `evaluation_live_test`, `generation_quality_test` and `retrieval_quality_test` are now reset before indexing, so chunks from older versions of the notes no longer accumulate (the live collection held 781 chunks against 735 expected, the generation one 858 against 770) (1.9.7)
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
@@ -274,4 +277,3 @@ All notable changes to this project will be documented in this file.
 - `tests/test_evaluation_live.py` matches literal key phrases, so it is sensitive to the model's wording; `git-files-owned-by-root` failures seen in some 1.7.4 runs are unexplained
 - The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes
 - A new note under `notes/` that is tagged `primary` can change the model's wording and fail the live golden-set test (seen with a layout note in 1.9.1: 4 of 4 runs); name process and planning notes `*-overview.md` so `infer_doc_type()` tags them `meta`
-- `tests/test_evaluation_live.py`, `tests/test_generation_quality.py` and `tests/test_retrieval_quality.py` never reset their collection before indexing, so chunks from older versions of the notes accumulate (the live collection held 781 chunks against 735 expected); the stale chunks were not the cause of the 1.9.1 failure

@@ -56,7 +56,7 @@ Grouped (each imported only by rag_pipeline in src):
 | eai.hybrid_retrieval | eai.retrieval.hybrid |
 | eai.keyword_search | eai.retrieval.keyword |
 | eai.reranking | eai.retrieval.reranking |
-| eai.prompts | eai.llm.prompts |
+| eai.prompts | eai.llm.prompts (merged into eai.llm.base in 1.9.7) |
 retrieval/__init__.py stays empty.
 registrations.py imports every plugin package, so each 1.9.3 move must update it.
 

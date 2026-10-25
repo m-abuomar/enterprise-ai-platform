@@ -657,8 +657,7 @@ enterprise-ai-platform/
 │       │   ├── base.py             # EmbeddingProvider ABC, registry
 │       │   └── providers/          # sentence_transformers.py, ollama.py
 │       ├── llm/
-│       │   ├── base.py             # LLMProvider ABC, registry, get_llm_provider_from_config()
-│       │   ├── prompts.py          # build_grounded_prompt()
+│       │   ├── base.py             # LLMProvider ABC (generate, answer_from_context), registry, get_llm_provider_from_config()
 │       │   └── providers/          # ollama.py
 │       ├── retrieval/
 │       │   ├── keyword.py          # BM25 keyword retrieval
