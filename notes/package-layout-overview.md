@@ -143,3 +143,7 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 - Placeholder pgvector password (`changeme`) and the placeholder `production` Docker entrypoint (from Story 1.7).
 - Client-only Chroma and a wording-tolerant live golden-set test (from Story 1.7).
 - Optional: make the grounded prompt configurable. Add a `prompt` section to AppConfig with a template whose default is byte-identical to today's text, validate that both placeholders are present, replace them with str.replace (not str.format), and record the prompt in the eval results. The prompt affects golden-set results, so this is its own Story.
+
+## Transient failure seen in 1.9.6
+- One `make test-fast` run ended 1 failed, 329 passed, right after the live golden-set test; the traceback ended in a model config loading error (unrecognized model_type / invalid config text). The failing test's name was not captured because the output was filtered with grep. Re-running the failed test passed, and a full `make test-fast` then gave 330 passed. Second transient model-loading failure in this Story (the first was a network error in test_reranking.py). Unexplained; docs-only branch, so not caused by it.
+- Process lesson: do not filter test output down to summary lines on a failing run; keep the FAILED lines.
