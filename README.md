@@ -312,7 +312,7 @@ that resolves it by name.
 To add a new one of any kind:
 
 1. Create a new file in the relevant package (`eai/chunking/strategies/`,
-   `eai/embeddings/providers/`, `eai/vector_db/adapters/`, `eai/loaders/`,
+   `eai/embeddings/providers/`, `eai/vector_db/adapters/`, `eai/loaders/formats/`,
    or `eai/llm/providers/`).
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
@@ -338,7 +338,7 @@ the core package rather than being plugins — they're the things that
 
 Full end-to-end pipeline: load → chunk → embed → store → retrieve →
 generate. Documents are ingested via a self-registering loader plugin
-architecture (`eai/loaders/base.py` + `eai/loaders/`), supporting
+architecture (`eai/loaders/base.py` + `eai/loaders/formats/`), supporting
 four formats:
 
 | Format | Loader |
@@ -644,22 +644,28 @@ enterprise-ai-platform/
 │   └── eai/                    # production package — import as `eai.*`, see
 │       │                       # "Why eai, not src.eai" above
 │       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
-│       ├── chunking/base.py         # Chunk dataclass, ChunkingStrategy ABC, registry
-│       ├── chunking/strategies/    # recursive.py, token.py, semantic.py (dormant)
-│       ├── embeddings/base.py       # EmbeddingProvider ABC, registry
-│       ├── embeddings/providers/    # sentence_transformers.py, ollama.py
-│       ├── vector_db/base.py   # VectorDBAdapter interface, registry, reconcile_source_chunks
-│       ├── vector_db/adapters/  # chroma.py, qdrant.py, pgvector.py
-│       ├── loaders/base.py     # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
-│       ├── loaders/                 # pdf.py, docx.py, markdown.py, text.py
-│       ├── llm/base.py         # LLMProvider ABC, registry, get_llm_provider_from_config()
-│       ├── llm/providers/    # ollama.py
-│       ├── retrieval/keyword.py        # BM25 keyword retrieval
-│       ├── retrieval/hybrid.py      # Reciprocal Rank Fusion, RetrievalMode candidate resolution
-│       ├── retrieval/reranking.py             # cross-encoder reranker
-│       ├── llm/prompts.py               # build_grounded_prompt()
-│       ├── evaluation/              # golden set, metrics, runner, results (Story 1.6)
-│       ├── registrations.py         # single import for all 5 plugin registrations
+│       ├── vector_db/
+│       │   ├── base.py             # VectorDBAdapter interface, registry, reconcile_source_chunks
+│       │   └── adapters/           # chroma.py, qdrant.py, pgvector.py
+│       ├── loaders/
+│       │   ├── base.py             # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
+│       │   └── formats/            # pdf.py, docx.py, markdown.py, text.py
+│       ├── chunking/
+│       │   ├── base.py             # Chunk dataclass, ChunkingStrategy ABC, registry
+│       │   └── strategies/         # recursive.py, token.py, semantic.py (dormant)
+│       ├── embeddings/
+│       │   ├── base.py             # EmbeddingProvider ABC, registry
+│       │   └── providers/          # sentence_transformers.py, ollama.py
+│       ├── llm/
+│       │   ├── base.py             # LLMProvider ABC, registry, get_llm_provider_from_config()
+│       │   ├── prompts.py          # build_grounded_prompt()
+│       │   └── providers/          # ollama.py
+│       ├── retrieval/
+│       │   ├── keyword.py          # BM25 keyword retrieval
+│       │   ├── hybrid.py           # Reciprocal Rank Fusion, RetrievalMode candidate resolution
+│       │   └── reranking.py        # cross-encoder reranker
+│       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6)
+│       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —
 │       │                       # it's the tested, documented pipeline
