@@ -18,6 +18,23 @@ llm:
   model_name: llama3.2
   temperature: 0.0
   keep_alive: 0  # 0 = unload the model after each call; "10m" keeps it loaded (about 2GB of RAM)
+  prompt:
+    # The grounded prompt sent to the model. `make rag-eval` measures it, so re-run the
+    # evaluation after any edit. template needs {context} and {question}. The "Cite the source
+    # filename" line relies on source_format showing the filename.
+    template: |-
+      You are answering questions using only the provided context.
+      Cite the source filename for any claim you make. If the context doesn't
+      contain the answer, say so — do not guess.
+
+      Context:
+      {context}
+
+      Question: {question}
+      Answer:
+    # How each retrieved chunk appears inside {context}; needs {source} and {text}.
+    source_format: "[Source: {source}]\n{text}"
+    context_separator: "\n\n"
 
 retrieval:
   top_k: 5

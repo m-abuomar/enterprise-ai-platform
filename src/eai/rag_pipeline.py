@@ -321,7 +321,9 @@ def answer_question(
         {"source": c.source_id, "chunk_index": c.chunk_index, **c.metadata} for c in candidates
     ]
 
-    answer = llm_provider.answer_from_context(question, documents, metadatas)
+    answer = llm_provider.answer_from_context(
+        question, documents, metadatas, prompt=config.llm.prompt if config is not None else None
+    )
     return {
         "answer": answer,
         "sources": [m["source"] for m in metadatas],
