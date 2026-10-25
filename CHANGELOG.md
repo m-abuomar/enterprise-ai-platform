@@ -142,6 +142,7 @@ All notable changes to this project will be documented in this file.
 - `make rag-eval` options `--top-k` (chunks retrieved and passed to the generator) and `--candidate-depth` (candidates before fusion or reranking), with matching `top_k` and `candidate_depth` parameters on `with_overrides`; nine tests (1.7.7)
 - `notes/package-layout-overview.md` — Story 1.9 inventory, target layout, old-to-new path table, baselines, per-sub-task results, lessons and deferred items (1.9.1 to 1.9.6)
 - Characterization tests that pin the exact grounded prompt text, whitespace included, so a change to it must be deliberate (1.9.7)
+- `llm.prompt` in `config.yml` and `AppConfig` (`PromptConfig`: `template`, `source_format`, `context_separator`): the grounded prompt text and the per-chunk citation format are now configuration, a documented exception to Story 1.9's no-config-change rule. The defaults reproduce the previous hard-coded prompt exactly (pinned by tests); a template without `{context}` / `{question}` or a source format without `{source}` / `{text}` fails at load. Placeholders are filled in one pass over the template, so chunk text that contains `{question}` is not substituted. Every evaluation results file now records the prompt used (1.9.7)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -191,6 +192,7 @@ All notable changes to this project will be documented in this file.
 - `tests/test_vector_db_adapters.py` renamed `tests/test_vector_db.py` and `tests/test_llm_providers.py` renamed `tests/test_llm.py` (1.9.2, 1.9.3)
 - README Project Structure, plugin how-to paths and the notes that describe the layout updated for the new packages (1.9.6)
 - `llm/prompts.py` merged into `llm/base.py`: `build_grounded_prompt` is now the private helper `_build_grounded_prompt`, called by the new `LLMProvider.answer_from_context(question, documents, metadatas)`, which `answer_question` uses instead of building the prompt and calling `generate` itself; `tests/test_prompts.py` folded into `tests/test_llm.py` (1.9.7)
+- `LLMProvider.answer_from_context()` takes the prompt settings, and `answer_question` passes `config.llm.prompt`; `AppConfig.load()` reads `config.yml` as UTF-8 so the em dash in the prompt cannot be mangled (1.9.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with

@@ -242,7 +242,8 @@ different kind of value:
   application defaults with sensible built-in values: chunking strategy/size/
   overlap, embedding provider/model, which vector DB backs the RAG pipeline
   (`vector_db: chroma | qdrant | pgvector`), the LLM provider/model/
-  temperature used for generation (`llm:`), and retrieval tuning
+  temperature used for generation and the grounded prompt text (`llm:`, including
+  `llm.prompt`), and retrieval tuning
   (`retrieval.top_k`, `retrieval.doc_type`, `retrieval.mode`) and the optional
   cross-encoder reranker (`reranker.enabled`) — see "RAG Generation" below.
   These are product behavior decisions, not secrets — meant to be reviewed
@@ -255,6 +256,15 @@ file is missing). Every entry point (`rag_pipeline.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
 `eai/scripts/rag_query.py`, etc.) reads through these two classes rather
 than calling `os.environ.get()` directly.
+
+The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
+holds the `template`, the `source_format` of each retrieved chunk and the
+`context_separator`. The defaults reproduce the original prompt exactly (pinned by
+`tests/test_llm.py`). The template must contain `{context}` and `{question}`, and
+`source_format` must contain `{source}` and `{text}`, or the config fails to load. The
+"Cite the source filename" instruction relies on `source_format` showing the filename.
+The prompt is part of what `make rag-eval` measures, so re-run the evaluation after
+editing it; every results file records the prompt it used.
 
 ## Why `eai`, not `src.eai`
 
