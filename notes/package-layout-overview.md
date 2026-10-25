@@ -134,3 +134,12 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 
 ### Lesson
 - Verify the new layout as well as the absence of old names: grep for bare `src/<new package>/` paths (without `eai/`) and `from eai import <package>` forms, not just for the old names.
+
+## Process note: clean-clone teardown
+`make test` starts the pgvector and Qdrant containers under the `dbs` profile, so a plain `docker compose down` in a clean clone leaves them running (and blocks the network removal, which then also blocks the main stack's cleanup). Use `docker compose --profile dbs down -v` in the clone, then delete the folder.
+
+## Deferred items (Story 1.9 close-out)
+- Reset the collection before indexing in tests/test_evaluation_live.py, test_generation_quality.py and test_retrieval_quality.py (stale chunks accumulate).
+- Placeholder pgvector password (`changeme`) and the placeholder `production` Docker entrypoint (from Story 1.7).
+- Client-only Chroma and a wording-tolerant live golden-set test (from Story 1.7).
+- Optional: make the grounded prompt configurable. Add a `prompt` section to AppConfig with a template whose default is byte-identical to today's text, validate that both placeholders are present, replace them with str.replace (not str.format), and record the prompt in the eval results. The prompt affects golden-set results, so this is its own Story.

@@ -3,7 +3,7 @@
 > Archived reference log for the enterprise-ai-platform capstone. Originally
 > generated 2026-09-05, extended through Stories 1.1–1.2 on 2026-09-16, and
 > compacted + extended with Story 1.3 on this update. Extended with
-> Story 1.5 on 2026-10-03 and Story 1.6 on 2026-10-11 and Story 1.7 on 2026-10-22. Stories 1–8 are
+> Story 1.5 on 2026-10-03 and Story 1.6 on 2026-10-11 and Story 1.7 on 2026-10-22 and Story 1.9 on 2026-10-25. Stories 1–8 are
 > summarized (not re-verified against current repo state); Stories 1.1
 > onward are kept closer to full detail since they're recent/active.
 
@@ -530,6 +530,38 @@ friendlier connection error, guard message. Deferred with reasons (see the notes
 `--top-k` override and candidate-depth sweep (1.7.7, optional), the placeholder database
 password, the `production` entrypoint, client-only Chroma, wording-tolerant live test. Full
 write-up in `notes/containerization-overview.md`.
+
+## Story 1.9 (Package layout: plugin domains and module grouping) - COMPLETE
+
+- **1.9.1 (Study)**: inventory of `src/eai/` (12 top-level modules and 7 subpackages, not the 17
+  flat modules the Story assumed), reference counts per old module name, target layout and the
+  old-to-new path table in `notes/package-layout-overview.md`. Decisions: the vector DB and the
+  LLM each form one domain (a base module plus a plugin package); `settings`, `registrations`
+  and `rag_pipeline` stay at the top level. Baselines recorded (`make test-fast` 330 passed,
+  `make rag-eval` 7/0/2, mrr 0.81, `capstone_docs` 98 primary). Found: a new `primary` note broke
+  the live golden-set test (4 of 4 runs) by changing llama3.2's wording; a name ending in
+  `-overview.md` makes it `meta` and fixed it.
+- **1.9.2 (Lab)**: vector DB pilot (`eai/vector_db/{base.py,adapters/}`), about 35 minutes of
+  active work, no logic edits. Go decision for the rest.
+- **1.9.3 (Build)**: loaders, chunking, embeddings and llm, one commit each (PR #121). Four
+  embeddings tests broke because they patched a module alias that now pointed at the empty
+  package; fixed by targeting the base module.
+- **1.9.4 (Build)**: `eai/retrieval/{hybrid,keyword,reranking}.py` and `eai/llm/prompts.py`; no
+  re-export shims were needed; `config.yml`, the Makefile and the Docker files are unchanged.
+- **1.9.5 (Test)**: `make test` 343 passed, 2 xfailed (345 collected), 15m33s in the main repo and
+  15m38s in a clean clone; `make rag-eval` 7/0/2, hit and recall 1.00, mrr 0.81 in both;
+  `capstone_docs` 98 primary; final grep clean (PR #123). Found and fixed five stale paths that
+  lacked the `eai` segment, which an old-name grep cannot see.
+- **1.9.6 (Review)**: README Project Structure and plugin paths, the CHANGELOG entry, this log,
+  the portfolio entry and the process notes.
+
+**Outcome:** every plugin domain follows `<domain>/base.py` plus a plugin subpackage
+(`vector_db/adapters`, `loaders/formats`, `chunking/strategies`, `embeddings/providers`,
+`llm/providers`); `retrieval/` and `llm/prompts` hold the helper modules; behaviour is unchanged.
+**Lessons:** verify the new layout as well as the absence of old names; `from eai import x as y`
+aliases and monkeypatch targets are invisible to dotted-path greps; parse notebook imports with
+`ast`; stop a clean-clone stack with `docker compose --profile dbs down`. **Deferred:** see the
+list in `notes/package-layout-overview.md`.
 
 ## Workflow patterns established (apply going forward)
 

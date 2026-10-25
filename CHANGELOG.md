@@ -140,6 +140,7 @@ All notable changes to this project will be documented in this file.
 - `HOST_UID` and `HOST_GID` build arguments, documented in `.env.example`, set from `id -u` / `id -g` in CI (1.7.5)
 - README "Running in containers" section: services, commands, volumes and troubleshooting for Chroma persistence, a stale bind mount, Ollama reachability, build failures, ports and permissions (1.7.6)
 - `make rag-eval` options `--top-k` (chunks retrieved and passed to the generator) and `--candidate-depth` (candidates before fusion or reranking), with matching `top_k` and `candidate_depth` parameters on `with_overrides`; nine tests (1.7.7)
+- `notes/package-layout-overview.md` — Story 1.9 inventory, target layout, old-to-new path table, baselines, per-sub-task results, lessons and deferred items (1.9.1 to 1.9.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -178,6 +179,16 @@ All notable changes to this project will be documented in this file.
 - `retrieval.top_k` and `hybrid_search.candidate_depth` now reject values below 1, like `evaluation.k` and `evaluation.repeats` (1.7.7)
 - `.devcontainer/devcontainer.json`: removed `postCreateCommand`, which repeated the dev requirements install the image already does at build time (1.7.7)
 - README: `--top-k` and `--candidate-depth` in the evaluation flags, and a troubleshooting entry for the Dev Container stopping the app and Chroma (1.7.7)
+- Package layout regrouped (Story 1.9), behaviour unchanged (moves, renames and import updates only; no logic or config changes). Each plugin domain is now `<domain>/base.py` plus a plugin subpackage, and every domain package `__init__.py` is empty so the plugin subpackage holds the registration imports. Old -> new:
+  - `eai.vector_db_adapters` -> `eai.vector_db.base`; `eai.vector_store_adapters` -> `eai.vector_db.adapters` (1.9.2)
+  - `eai.document_loaders` -> `eai.loaders.base`; `eai.loaders` (docx, markdown, pdf, text) -> `eai.loaders.formats` (1.9.3)
+  - `eai.chunking` -> `eai.chunking.base`; `eai.chunking_strategies` -> `eai.chunking.strategies` (1.9.3)
+  - `eai.embeddings` -> `eai.embeddings.base`; `eai.embedding_providers` -> `eai.embeddings.providers` (1.9.3)
+  - `eai.llm_providers` -> `eai.llm.base`; `eai.generation_providers` -> `eai.llm.providers` (1.9.3)
+  - `eai.hybrid_retrieval` -> `eai.retrieval.hybrid`; `eai.keyword_search` -> `eai.retrieval.keyword`; `eai.reranking` -> `eai.retrieval.reranking`; `eai.prompts` -> `eai.llm.prompts` (1.9.4)
+  - `settings`, `registrations` and `rag_pipeline` stay at the top level, so `python -m eai.rag_pipeline`, the `python -m eai.scripts.*` Make targets, `config.yml` and the Docker files are unchanged
+- `tests/test_vector_db_adapters.py` renamed `tests/test_vector_db.py` and `tests/test_llm_providers.py` renamed `tests/test_llm.py` (1.9.2, 1.9.3)
+- README Project Structure, plugin how-to paths and the notes that describe the layout updated for the new packages (1.9.6)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -262,3 +273,5 @@ All notable changes to this project will be documented in this file.
 - The `production` Docker stage still ends in a placeholder `CMD`; there is no long-running service yet
 - `tests/test_evaluation_live.py` matches literal key phrases, so it is sensitive to the model's wording; `git-files-owned-by-root` failures seen in some 1.7.4 runs are unexplained
 - The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes
+- A new note under `notes/` that is tagged `primary` can change the model's wording and fail the live golden-set test (seen with a layout note in 1.9.1: 4 of 4 runs); name process and planning notes `*-overview.md` so `infer_doc_type()` tags them `meta`
+- `tests/test_evaluation_live.py`, `tests/test_generation_quality.py` and `tests/test_retrieval_quality.py` never reset their collection before indexing, so chunks from older versions of the notes accumulate (the live collection held 781 chunks against 735 expected); the stale chunks were not the cause of the 1.9.1 failure
