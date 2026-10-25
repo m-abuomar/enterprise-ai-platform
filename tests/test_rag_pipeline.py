@@ -461,7 +461,7 @@ def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
         "ids": [["oci-compute.md::1"]],
     }
     fake_llm_provider = MagicMock()
-    fake_llm_provider.generate.return_value = "the answer"
+    fake_llm_provider.answer_from_context.return_value = "the answer"
 
     result = pipeline_module.answer_question(fake_adapter, fake_llm_provider, "a question?")
 
@@ -484,7 +484,7 @@ def test_answer_question_explicit_args_override_config(monkeypatch):
         "ids": [["x.md::1"]],
     }
     fake_llm_provider = MagicMock()
-    fake_llm_provider.generate.return_value = "answer"
+    fake_llm_provider.answer_from_context.return_value = "answer"
 
     pipeline_module.answer_question(
         fake_adapter, fake_llm_provider, "q?", k=3, doc_type="meta", mode="vector"

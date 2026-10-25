@@ -546,7 +546,7 @@ write-up in `notes/containerization-overview.md`.
 - **1.9.3 (Build)**: loaders, chunking, embeddings and llm, one commit each (PR #121). Four
   embeddings tests broke because they patched a module alias that now pointed at the empty
   package; fixed by targeting the base module.
-- **1.9.4 (Build)**: `eai/retrieval/{hybrid,keyword,reranking}.py` and `eai/llm/prompts.py`; no
+- **1.9.4 (Build)**: `eai/retrieval/{hybrid,keyword,reranking}.py` and `eai/llm/prompts.py` (merged into `eai/llm/base.py` in 1.9.7); no
   re-export shims were needed; `config.yml`, the Makefile and the Docker files are unchanged.
 - **1.9.5 (Test)**: `make test` 343 passed, 2 xfailed (345 collected), 15m33s in the main repo and
   15m38s in a clean clone; `make rag-eval` 7/0/2, hit and recall 1.00, mrr 0.81 in both;
@@ -554,10 +554,20 @@ write-up in `notes/containerization-overview.md`.
   lacked the `eai` segment, which an old-name grep cannot see.
 - **1.9.6 (Review)**: README Project Structure and plugin paths, the CHANGELOG entry, this log,
   the portfolio entry and the process notes.
+- **1.9.7 (Rest)**: the deferred items that were worth doing. Test collections reset before
+  indexing in the three tests that never did (each now holds exactly what `notes/` produces, 769
+  chunks); the prompt builder merged into `eai/llm/base.py` as `LLMProvider.answer_from_context()`;
+  the grounded prompt text and the citation format moved into `config.llm.prompt`
+  (`PromptConfig`), with characterization tests written first, defaults pinned to the old text and
+  the prompt recorded in every evaluation results file. 9 tests added; final `make test` 352
+  passed, 2 xfailed (354 collected), 17m32s; `make rag-eval` 7/0/2, mrr 0.81; `capstone_docs` 98
+  primary.
 
 **Outcome:** every plugin domain follows `<domain>/base.py` plus a plugin subpackage
 (`vector_db/adapters`, `loaders/formats`, `chunking/strategies`, `embeddings/providers`,
-`llm/providers`); `retrieval/` and `llm/prompts` hold the helper modules; behaviour is unchanged.
+`llm/providers`); `retrieval/` holds the helper modules and the prompt builder lives in `llm/base.py`;
+behaviour is unchanged, except that the prompt text is now configuration (`llm.prompt`) with
+defaults pinned to the old text.
 **Lessons:** verify the new layout as well as the absence of old names; `from eai import x as y`
 aliases and monkeypatch targets are invisible to dotted-path greps; parse notebook imports with
 `ast`; stop a clean-clone stack with `docker compose --profile dbs down`. **Deferred:** see the

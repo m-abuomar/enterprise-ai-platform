@@ -29,7 +29,7 @@ from enum import Enum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yml"
@@ -77,11 +77,53 @@ class EmbeddingConfig(BaseModel):
     model_name: str | None = None
 
 
+DEFAULT_PROMPT_TEMPLATE = (
+    "You are answering questions using only the provided context.\n"
+    "Cite the source filename for any claim you make. If the context doesn't\n"
+    "contain the answer, say so — do not guess.\n"
+    "\n"
+    "Context:\n"
+    "{context}\n"
+    "\n"
+    "Question: {question}\n"
+    "Answer:"
+)
+DEFAULT_SOURCE_FORMAT = "[Source: {source}]\n{text}"
+DEFAULT_CONTEXT_SEPARATOR = "\n\n"
+
+
+class PromptConfig(BaseModel):
+    """The grounded prompt sent to the model. The golden-set evaluation measures it, so
+    re-run `make rag-eval` after any edit. The defaults reproduce the original hard-coded
+    prompt exactly (pinned by tests/test_llm.py)."""
+
+    template: str = DEFAULT_PROMPT_TEMPLATE  # needs {context} and {question}
+    source_format: str = DEFAULT_SOURCE_FORMAT  # one chunk; needs {source} and {text}
+    context_separator: str = DEFAULT_CONTEXT_SEPARATOR  # joins the formatted chunks
+
+    @field_validator("template")
+    @classmethod
+    def check_template(cls, value: str) -> str:
+        missing = [p for p in ("{context}", "{question}") if p not in value]
+        if missing:
+            raise ValueError(f"prompt template must contain {' and '.join(missing)}")
+        return value
+
+    @field_validator("source_format")
+    @classmethod
+    def check_source_format(cls, value: str) -> str:
+        missing = [p for p in ("{source}", "{text}") if p not in value]
+        if missing:
+            raise ValueError(f"source_format must contain {' and '.join(missing)}")
+        return value
+
+
 class LLMConfig(BaseModel):
     provider: str = "ollama"
     model_name: str = "llama3.2"
     temperature: float = 0.0
     keep_alive: int | str = 0  # 0 = unload after each call; e.g. "10m" keeps the model loaded
+    prompt: PromptConfig = Field(default_factory=PromptConfig)
 
 
 class RetrievalMode(str, Enum):
@@ -142,6 +184,6 @@ class AppConfig(BaseModel):
         path = Path(path)
         if not path.exists():
             return cls()
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
         return cls(**data)

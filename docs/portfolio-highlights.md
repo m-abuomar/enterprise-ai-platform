@@ -610,10 +610,11 @@ each plugin domain (vector databases, document loaders, chunking, embeddings, LL
 kept its interface and its implementations beside unrelated code. Story 1.9 regrouped them
 into one layout: `<domain>/base.py` for the interface and registry, plus one plugin subpackage
 (`vector_db/adapters`, `loaders/formats`, `chunking/strategies`, `embeddings/providers`,
-`llm/providers`), and moved the retrieval helpers into `retrieval/` and the prompt builder into
-`llm/prompts`. Only moves, renames and import updates: no logic edits, no config changes, so
-`config.yml`, the Makefile, the Docker files and every `python -m eai.scripts.*` command did not
-change. A pilot on one domain (about 35 minutes of active work) came before the other four, and
+`llm/providers`), and moved the retrieval helpers into `retrieval/`. Only moves, renames and
+import updates, with no logic edits, so the Makefile, the Docker files and every
+`python -m eai.scripts.*` command did not change. One deliberate exception closed the Story: the
+prompt builder was merged into `llm/base.py` and the grounded prompt text and the citation format
+became configuration (`llm.prompt`), with defaults pinned by tests to the old text byte for byte. A pilot on one domain (about 35 minutes of active work) came before the other four, and
 the Story was time-boxed so it could be abandoned if the pilot dragged.
 
 **Results.** The full suite (`make test`: 343 passed, 2 xfailed, 345 collected, about 15.5
@@ -621,6 +622,9 @@ minutes) and the evaluation (`make rag-eval`: 7 pass, 0 fail, 2 xfail, hit and r
 0.81) came out identical to the baselines recorded before the first move, both in the main repo
 and in a clean clone built from the verification branch. The production-data guard still read 98
 primary chunks. The fast suite (`make test-fast`, 330 tests) was the gate after every commit.
+The closing sub-task added 9 tests (two that pin the prompt, seven for the configurable
+prompt); the final figures were 352 passed and 2 xfailed (354 collected), with the evaluation
+and the guard unchanged.
 
 **Real findings:**
 - **A new note broke a test that exercises the model.** A planning note added to `notes/` was
@@ -643,14 +647,28 @@ primary chunks. The fast suite (`make test-fast`, 330 tests) was the gate after 
 - **A cleanup step that left containers running.** Stopping the clean-clone stack without the
   `dbs` profile left its database containers up and blocked network removal; the procedure now
   names the profile.
+- **A pin before the refactor.** Before touching the prompt code, two tests were written that fix
+  its exact text, whitespace and em dash included, and they passed against the old code first.
+  They stayed unchanged through the merge into `llm/base.py` and the move into configuration, so
+  every later change was checked against the original text, not against a memory of it.
+- **A template that rescans its own output.** The obvious design, two `str.replace` calls, would
+  substitute a placeholder that appears inside a retrieved chunk (a note about this very change
+  would trigger it). The prompt is rendered in one regex pass over the template instead, with
+  tests for chunk text that contains `{question}` and for braces that are not placeholders.
+- **A default that must equal the config file.** The prompt exists twice, as a Python default and
+  in `config.yml`; a test requires them to be identical, which also catches the encoding of the
+  em dash and the trailing newline a YAML block adds.
+- **A test seam decided by inspection.** Before choosing between a function and a method for the
+  new entry point, the test doubles were inspected: most already subclassed the provider or never
+  reached it, so only three in two files needed changing and it became a method on the provider.
 
 **Honest limits.** The tests cover most but not all of the moves: notebook imports are checked
 separately and are not part of the suite. History notes that used the old names were reworded
 rather than rewritten, so the record stays true. The live golden-set test is still sensitive to
-the model's wording, three live tests still do not reset their collection before indexing, and
-one Qdrant version warning appeared once right after the container started and did not recur.
-Each is recorded in the notes. Making the prompt configurable was considered and deferred,
-because the prompt is part of what the evaluation measures.
+the model's wording, and one Qdrant version warning appeared once right after the container
+started and did not recur. Each is recorded in the notes. The prompt is now configuration, but
+it is still part of what the evaluation measures, so any edit to it needs a re-run of
+`make rag-eval`; the defaults are pinned by tests so that an accidental change cannot pass.
 
 **Skills demonstrated:** planning a refactor as small verifiable steps with recorded baselines,
 piloting before committing to the full change, isolating a failure by experiment instead of

@@ -56,7 +56,7 @@ Grouped (each imported only by rag_pipeline in src):
 | eai.hybrid_retrieval | eai.retrieval.hybrid |
 | eai.keyword_search | eai.retrieval.keyword |
 | eai.reranking | eai.retrieval.reranking |
-| eai.prompts | eai.llm.prompts |
+| eai.prompts | eai.llm.prompts (merged into eai.llm.base in 1.9.7) |
 retrieval/__init__.py stays empty.
 registrations.py imports every plugin package, so each 1.9.3 move must update it.
 
@@ -139,11 +139,16 @@ A new primary-tagged note in notes/ (this file, before it was renamed) was retri
 `make test` starts the pgvector and Qdrant containers under the `dbs` profile, so a plain `docker compose down` in a clean clone leaves them running (and blocks the network removal, which then also blocks the main stack's cleanup). Use `docker compose --profile dbs down -v` in the clone, then delete the folder.
 
 ## Deferred items (Story 1.9 close-out)
-- Reset the collection before indexing in tests/test_evaluation_live.py, test_generation_quality.py and test_retrieval_quality.py (stale chunks accumulate).
 - Placeholder pgvector password (`changeme`) and the placeholder `production` Docker entrypoint (from Story 1.7).
 - Client-only Chroma and a wording-tolerant live golden-set test (from Story 1.7).
-- Optional: make the grounded prompt configurable. Add a `prompt` section to AppConfig with a template whose default is byte-identical to today's text, validate that both placeholders are present, replace them with str.replace (not str.format), and record the prompt in the eval results. The prompt affects golden-set results, so this is its own Story.
 
 ## Transient failure seen in 1.9.6
 - One `make test-fast` run ended 1 failed, 329 passed, right after the live golden-set test; the traceback ended in a model config loading error (unrecognized model_type / invalid config text). The failing test's name was not captured because the output was filtered with grep. Re-running the failed test passed, and a full `make test-fast` then gave 330 passed. Second transient model-loading failure in this Story (the first was a network error in test_reranking.py). Unexplained; docs-only branch, so not caused by it.
 - Process lesson: do not filter test output down to summary lines on a failing run; keep the FAILED lines.
+
+## 1.9.7 Results (open items and prompt) -- DONE
+- Test collections reset before indexing in test_evaluation_live, test_generation_quality and test_retrieval_quality (with an assertion that the name is not capstone_docs). After a full `make test` all three hold 769 chunks, exactly what notes/ produces (generation_quality_test was at 858 before).
+- Prompt: two characterization tests written first and passed against the old code; prompts.py merged into llm/base.py (`_build_grounded_prompt` helper, `LLMProvider.answer_from_context()` method, `answer_question` calls it); then moved into config as `llm.prompt` (`PromptConfig`: template, source_format, context_separator). Defaults pinned: the two tests stayed unchanged throughout, and a test requires config.yml to equal the Python default. Placeholders are filled in one regex pass (a chunk containing `{question}` is not substituted); AppConfig.load reads config.yml as UTF-8; every evaluation results file records the prompt through the existing config dump (baseline.json untouched).
+- Method vs function: the test doubles were inspected first; StubLLM already subclassed LLMProvider, the bare MagicMock never reached the provider and rag_query replaces answer_question, so only FakeLLM and two MagicMock sites changed.
+- Final numbers: make test-fast 339 passed (15 deselected, 354 collected); make test 352 passed, 2 xfailed (354 collected), 17m32s; make rag-eval pass 7 / fail 0 / xfail 2, hit and recall 1.00, mrr 0.81; capstone_docs 98 primary (751 total). Final grep clean; remaining mentions of llm/prompts are history lines (this file, the progress log, the portfolio entry) and the retrieval-generation note, which says the module lived there until 1.9.7.
+- Lessons: pin the exact text before refactoring anything the evaluation measures; count the test doubles before choosing an interface; templating by repeated replace rescans inserted text.
