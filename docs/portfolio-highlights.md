@@ -602,3 +602,57 @@ clone was not re-run after the final test fix. Each is recorded with a reason in
 measurement, writing healthchecks for images with no tooling, separating fast from slow tests,
 building a CI regression gate without an LLM, verifying from a clean clone, and refusing to
 weaken a test or trust a one-run result.
+
+## Story 1.9 — Regrouping a Codebase Without Changing What It Does
+
+**What was built.** The package had grown to twelve top-level modules and seven subpackages, and
+each plugin domain (vector databases, document loaders, chunking, embeddings, LLM providers)
+kept its interface and its implementations beside unrelated code. Story 1.9 regrouped them
+into one layout: `<domain>/base.py` for the interface and registry, plus one plugin subpackage
+(`vector_db/adapters`, `loaders/formats`, `chunking/strategies`, `embeddings/providers`,
+`llm/providers`), and moved the retrieval helpers into `retrieval/` and the prompt builder into
+`llm/prompts`. Only moves, renames and import updates: no logic edits, no config changes, so
+`config.yml`, the Makefile, the Docker files and every `python -m eai.scripts.*` command did not
+change. A pilot on one domain (about 35 minutes of active work) came before the other four, and
+the Story was time-boxed so it could be abandoned if the pilot dragged.
+
+**Results.** The full suite (`make test`: 343 passed, 2 xfailed, 345 collected, about 15.5
+minutes) and the evaluation (`make rag-eval`: 7 pass, 0 fail, 2 xfail, hit and recall 1.00, MRR
+0.81) came out identical to the baselines recorded before the first move, both in the main repo
+and in a clean clone built from the verification branch. The production-data guard still read 98
+primary chunks. The fast suite (`make test-fast`, 330 tests) was the gate after every commit.
+
+**Real findings:**
+- **A new note broke a test that exercises the model.** A planning note added to `notes/` was
+  indexed as a primary document, was retrieved into the context for one golden question, and
+  changed the model's wording enough to fail the keyphrase check (4 of 4 runs). Two plausible
+  explanations, a flaky test and stale chunks in a test collection that is never reset (781
+  chunks against 735 expected), were tested and ruled out before moving the file out and
+  rebuilding the collection isolated the cause. Naming the note `*-overview.md` makes the loader
+  tag it as meta, which fixed it.
+- **A grep for old names cannot see a half-finished update.** A rewrite rule turned one module
+  path into its new form without the package segment, leaving five stale paths in comments and
+  notes that no search for the old names matched. The check now also looks for bare
+  `src/<package>/` paths and `from eai import <package>` forms.
+- **A module alias hid four broken tests.** Tests patched a name through an alias that, after
+  the move, pointed at an empty package instead of the module holding the function. The
+  dotted-path replacement rules never matched `from eai import embeddings as ...`.
+- **A check that printed success without running.** The first notebook import check reported
+  success after a syntax error stopped the script, because the success message did not depend on
+  the result. The replacement parses imports with `ast` and prints success only if they ran.
+- **A cleanup step that left containers running.** Stopping the clean-clone stack without the
+  `dbs` profile left its database containers up and blocked network removal; the procedure now
+  names the profile.
+
+**Honest limits.** The tests cover most but not all of the moves: notebook imports are checked
+separately and are not part of the suite. History notes that used the old names were reworded
+rather than rewritten, so the record stays true. The live golden-set test is still sensitive to
+the model's wording, three live tests still do not reset their collection before indexing, and
+one Qdrant version warning appeared once right after the container started and did not recur.
+Each is recorded in the notes. Making the prompt configurable was considered and deferred,
+because the prompt is part of what the evaluation measures.
+
+**Skills demonstrated:** planning a refactor as small verifiable steps with recorded baselines,
+piloting before committing to the full change, isolating a failure by experiment instead of
+accepting the first plausible cause, writing checks that fail loudly, and verifying from a clean
+clone.
