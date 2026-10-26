@@ -21,7 +21,7 @@
 - Image sizes from 1.7: 3.17 GB (app) and 3.29 GB, built on x86_64 in WSL2.
 - Build on the VM: not realistic on 1 GB RAM and 1/8 OCPU. The CPU-torch build took about 19 minutes on the dev machine in 1.7.2.
 - OCIR (OCI Container Registry): `docker login <region-key>.ocir.io`, tag, `docker push` from the dev machine, then the same login and `docker pull` on the VM. Oracle's product page says there is no additional charge for the service, only storage at Object Storage (Standard) rates. Not confirmed: whether OCIR storage counts against the 20 GB Always Free Object Storage allotment.
-- `docker save | ssh ... docker load`: no registry and no new IAM policy, but about 3.2 GB over the VM's internet link (up to 50 Mbps), so roughly 8 to 9 minutes at best (my calculation, not measured).
+- `docker save | ssh ... docker load`: no registry and no new IAM policy, but the whole tarball is re-sent on every deploy. Measured in 1.8.2: 660 MB gzipped, 4m24s end to end (see Setup). The earlier estimate of 3.2 GB and 8 to 9 minutes ignored compression.
 
 ### LLM location
 - Ollama's library lists llama3.2 (3B) at about 2.0 GB to download (seen in mirrors of the Ollama README; verify at ollama.com/library/llama3.2). That cannot run on a 1 GB instance, but fits in A1's 12 GB.
@@ -61,6 +61,13 @@
 - A 2 GB swapfile was created on the VM by hand for the lab (`/swapfile`, not in `/etc/fstab`, so a reboot removes it). Swap sits on the network boot volume, so timings taken while swapping are pessimistic. Whether to make it permanent is a 1.8.3 decision.
 - Local images: compose builds the `dev` target (`enterprise-ai-platform-app`, 3.3 GB on disk, 728 MB content). The `production` target is not built by compose and must be built explicitly for the VM.
 - The Dockerfile does not download the embedding or reranker models (its grep shows only the torch CPU index and the spaCy model); `HF_HOME=/hf-cache` is a volume, so the models appear to download at first run. To be confirmed on the VM.
+
+### Production image and transfer (2026-10-26)
+- Built `eai-app:prod` with `docker build --target production`: 3.17 GB on disk, 696 MB content.
+- Secrets check on the built image (`find /app` for `*.tfstate*`, `terraform.tfvars`, `.env`, `*.pem`, `id_*`, and `/app/infra`): nothing found. This covers those patterns only.
+- `docker save | gzip` took 52.6 s and produced 660 MB. Sending it over SSH with `gunzip | docker load` on the VM took 4m24s end to end (about 20 Mbit/s). Not separated: upload link vs the VM's CPU.
+- An OCIR push would send about the same for a first deploy (696 MB of compressed layers) but only changed layers afterwards; save/load re-sends everything. OCIR needs an IAM statement for repositories, to be checked in 1.8.3.
+- Config facts: the app reaches Chroma through `CHROMA_HOST=chroma`, `CHROMA_PORT=8000`; `config.yml` lists the LLM provider as `ollama` only.
 
 ## Implementation
 (1.8.3 and 1.8.4.)
