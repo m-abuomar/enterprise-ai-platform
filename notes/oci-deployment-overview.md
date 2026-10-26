@@ -98,15 +98,26 @@
 - Model cache (176 MB): embedder `sentence-transformers/all-MiniLM-L6-v2` (384-dim), reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`. After the runs the host had 701 MB available and 150 MB swap used.
 - `docker-compose.yml` passes `OLLAMA_HOST` (default `http://host.docker.internal:11434`) to the app; the test container was started without it. Whether the ollama client honours it for a remote Ollama is unverified.
 
+### Query path without container swap (2026-10-26)
+- Same query, container started with `--memory 700m --memory-swap 700m` (no swap for the container; the host swapfile was still present). Exit 1 with the same Ollama `ConnectionError`, not OOM-killed, 146 s, cgroup peak 629 MiB of 700 MiB, container swap peak 0 MiB (read from `memory.swap.peak`). The peak includes page cache, and the margin to the cap is 71 MiB.
+- Host swap was 131 MB before and 154 MB after, not caused by this container. Host memory was not sampled at the moment of the peak.
+- Not tested: indexing without swap, a long-lived process, two queries at once, generation.
+
+### 1.8.2 conclusions
+- Conditional go for E2.1.Micro for retrieval and reranking. Indexing (8m35s, 798 chunks, with swap in use) and the query path (146 to 224 s per fresh process) complete, Chroma persists across a recreate, and the ports behave as designed.
+- Generation cannot run on this shape (no Ollama on the VM; llama3.2 needs about 2 GB). Leading option: a remote Ollama reached over an SSH reverse tunnel, which keeps SSH-only ingress but needs the dev machine on. Untested: the tunnel listens on the VM's loopback, which containers cannot reach by default.
+- Each CLI call is a fresh process that loads both models; a long-lived service would pay that once.
+- At the end of 1.8.2 the lab containers, volumes, network, swapfile and images were removed from the VM. Docker stays installed.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
 ## Decisions
 | Question | Options | Provisional choice | Reason | Confirmed in |
 |---|---|---|---|---|
-| Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | Keep E2 for 1.8.2 measurements; decide go/no-go from measured RAM | Free, available now, but 1 GB is the open risk | 1.8.2 |
-| LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Undecided; depends on the shape result | llama3.2 cannot run in 1 GB | 1.8.2 |
-| Image delivery | Build on VM, OCIR, save/load over SSH | OCIR, with save/load as fallback | Build on the VM is too slow; OCIR pull is in-region | 1.8.2 |
+| Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | E2.1.Micro, conditional go for retrieval and reranking; the A1 retry stays optional (1.8.7) | Indexing and query completed in RAM-capped containers; see 1.8.2 conclusions | 1.8.2 (done) |
+| LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Remote Ollama over an SSH reverse tunnel (provisional, untested) | Cannot run on E2; keeps SSH-only ingress; no code change if `OLLAMA_HOST` is honoured | 1.8.4 |
+| Image delivery | Build on VM, OCIR, save/load over SSH | save/load works (4m24s, 660 MB); OCIR provisional for repeat deploys | OCIR sends only changed layers after the first push; IAM statement and storage cost still to check | 1.8.3 |
 | Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (external port scan) |
 | Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
 | `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
