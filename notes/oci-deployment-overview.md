@@ -78,6 +78,10 @@
 - First-run model download works from the VM: the embedder (`sentence_transformers`, 384-dim) came from the Hugging Face Hub (unauthenticated-request warning in the log); `hf-cache` was 88 MB afterwards. Setting `HF_TOKEN` would raise the rate limits.
 - Not yet measured: the reranker and the generation path.
 
+### Persistence on the VM (2026-10-26)
+- `capstone_docs` held 798 chunks (all `notes/` files in the image, meta notes included, so not comparable with the local 98 primary figure). Chroma was removed with `docker rm -f` and recreated on the same `chroma-data` volume; the collection and the 798 count were identical afterwards. The recreated Chroma was up within 26 seconds and the host had 661 MB available.
+- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test is still to do in 1.8.5.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
