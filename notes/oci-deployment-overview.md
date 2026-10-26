@@ -44,6 +44,12 @@
 - Uptime: 67 days 21 hours, so it has not been stopped or rebooted in that time.
 - Docker: not installed.
 
+### Docker on the VM (2026-10-26)
+- Installed from Docker's apt repository: Docker Engine 29.9.2, Compose plugin 5.6.1. `docker` runs without sudo for `ubuntu` after adding the user to the `docker` group.
+- Rebooted once to load the pending kernel (6.17.0-1018-oracle to 7.0.0-1013-oracle). The VM accepted SSH again within about 2 minutes and Docker was `active` with no manual action (enabled at boot).
+- After the reboot, Docker idle and nothing else running: 952 MB total, 270 MB used, 693 MB buff/cache, 682 MB available, no swap. Disk: 41 GB free of 45 GB.
+- The other 42 pending apt updates were deliberately not applied, to keep the baseline stable during the lab.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
