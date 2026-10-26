@@ -90,6 +90,14 @@
 - Host firewall INPUT on the stock Ubuntu image: policy ACCEPT; accepts RELATED,ESTABLISHED, ICMP, loopback and new TCP on port 22; then REJECT. Nothing was changed on the VM.
 - Config facts for the query path: the reranker is `cross-encoder/ms-marco-MiniLM-L-6-v2` (enabled by default, loaded once per process through an `lru_cache`). A comment in `config.yml` says the llama3.2 model needs about 2 GB of RAM when loaded.
 
+### Query path on the VM (2026-10-26)
+- Ran `python -m eai.scripts.rag_query --question "How does Docker Compose handle container restarts?"` twice in `eai-app:prod` (container cap 700 MB, host swapfile active), reranker on (config default), each run a fresh container.
+- Both runs exited 1 with `ConnectionError: Failed to connect to Ollama`, raised from `answer_from_context` (`rag_pipeline.py` line 324). That call comes after retrieval and reranking in `answer_question`, so both completed. Retrieved chunks were not printed, so retrieval quality was not checked here. Generation is impossible: no Ollama on the VM.
+- Run 1 (cold, downloaded the reranker): 224 s, cgroup peak 510 MiB. Run 2 (cache warm): 183 s, cgroup peak 529 MiB. Neither OOM-killed. Each run loads both models in a new process; a long-lived process (the `lru_cache` in `reranking.py`) was not tested. Swap use during the runs was not sampled.
+- Peak includes page cache; the indexing run peaked at 562 MiB at its last sample.
+- Model cache (176 MB): embedder `sentence-transformers/all-MiniLM-L6-v2` (384-dim), reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`. After the runs the host had 701 MB available and 150 MB swap used.
+- `docker-compose.yml` passes `OLLAMA_HOST` (default `http://host.docker.internal:11434`) to the app; the test container was started without it. Whether the ollama client honours it for a remote Ollama is unverified.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
