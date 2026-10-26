@@ -57,6 +57,11 @@
 - Host after start: 303 MB used, 648 MB available.
 - These are idle numbers with no collection; memory with the real index is measured in 1.8.4.
 
+### Swap and image facts (2026-10-26)
+- A 2 GB swapfile was created on the VM by hand for the lab (`/swapfile`, not in `/etc/fstab`, so a reboot removes it). Swap sits on the network boot volume, so timings taken while swapping are pessimistic. Whether to make it permanent is a 1.8.3 decision.
+- Local images: compose builds the `dev` target (`enterprise-ai-platform-app`, 3.3 GB on disk, 728 MB content). The `production` target is not built by compose and must be built explicitly for the VM.
+- The Dockerfile does not download the embedding or reranker models (its grep shows only the torch CPU index and the spaCy model); `HF_HOME=/hf-cache` is a volume, so the models appear to download at first run. To be confirmed on the VM.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
