@@ -82,6 +82,14 @@
 - `capstone_docs` held 798 chunks (all `notes/` files in the image, meta notes included, so not comparable with the local 98 primary figure). Chroma was removed with `docker rm -f` and recreated on the same `chroma-data` volume; the collection and the 798 count were identical afterwards. The recreated Chroma was up within 26 seconds and the host had 661 MB available.
 - This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test is still to do in 1.8.5.
 
+### Port exposure test (2026-10-26)
+- This replaces the planned "open one test port": the 1.8.1 decision is SSH-only, so the lab verified that nothing else is reachable.
+- Two throwaway Chroma containers on the VM: one published on `0.0.0.0:8099`, one on `127.0.0.1:8098`. `ss -tlnp` showed them listening accordingly, and both answered HTTP 200 from the VM itself.
+- From the dev machine (a `/dev/tcp` connect with a 6 s timeout): 22 OPEN; 8099 and 8098 closed or filtered. The probe cannot separate closed from filtered.
+- 8099 is the real proof: Docker-published ports bypass the host's INPUT chain, so the OCI security list (SSH/22 only) was the layer that blocked it. 8098 would be closed under either layer; only the `ss` line proves the loopback binding.
+- Host firewall INPUT on the stock Ubuntu image: policy ACCEPT; accepts RELATED,ESTABLISHED, ICMP, loopback and new TCP on port 22; then REJECT. Nothing was changed on the VM.
+- Config facts for the query path: the reranker is `cross-encoder/ms-marco-MiniLM-L-6-v2` (enabled by default, loaded once per process through an `lru_cache`). A comment in `config.yml` says the llama3.2 model needs about 2 GB of RAM when loaded.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
