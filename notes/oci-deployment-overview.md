@@ -34,7 +34,15 @@
 - The app service reaches Ollama through `host.docker.internal` today; on the VM that setting must point at wherever the LLM runs.
 
 ## Setup
-(1.8.2.)
+
+### VM baseline (measured 2026-10-26 over SSH, before installing anything)
+- `make oci-verify`: instance RUNNING, shape VM.Standard.E2.1.Micro, public IP matches Terraform. The security list allows SSH/22 only.
+- OS: Ubuntu 24.04.4 LTS, x86_64. Login user `ubuntu`, using the dedicated key `~/.ssh/oci_capstone_compute`.
+- CPU: `nproc` reports 2; load average 0.07. Oracle's docs describe the shape as 1/8 OCPU with burst.
+- Memory: 954 MB total, 407 MB used, 546 MB available, 512 MB buff/cache, no swap.
+- Disk: 45 GB root filesystem, 41 GB free.
+- Uptime: 67 days 21 hours, so it has not been stopped or rebooted in that time.
+- Docker: not installed.
 
 ## Implementation
 (1.8.3 and 1.8.4.)
