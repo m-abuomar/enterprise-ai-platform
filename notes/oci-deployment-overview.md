@@ -50,6 +50,13 @@
 - After the reboot, Docker idle and nothing else running: 952 MB total, 270 MB used, 693 MB buff/cache, 682 MB available, no swap. Disk: 41 GB free of 45 GB.
 - The other 42 pending apt updates were deliberately not applied, to keep the baseline stable during the lab.
 
+### Chroma alone on the VM (2026-10-26)
+- `chromadb/chroma:1.5.9` run in a throwaway container capped at 512 MB (the image and cap used in `docker-compose.yml`), empty database, port bound to 127.0.0.1.
+- Started and listening within 30 seconds. `docker stats`: 51.27 MiB (10% of the cap), 0% CPU, 6 processes.
+- Image: 826 MB on disk, 176 MB content. The pull was not timed separately.
+- Host after start: 303 MB used, 648 MB available.
+- These are idle numbers with no collection; memory with the real index is measured in 1.8.4.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
