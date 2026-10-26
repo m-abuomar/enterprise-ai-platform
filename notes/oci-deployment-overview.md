@@ -69,6 +69,15 @@
 - An OCIR push would send about the same for a first deploy (696 MB of compressed layers) but only changed layers afterwards; save/load re-sends everything. OCIR needs an IAM statement for repositories, to be checked in 1.8.3.
 - Config facts: the app reaches Chroma through `CHROMA_HOST=chroma`, `CHROMA_PORT=8000`; `config.yml` lists the LLM provider as `ollama` only.
 
+### App indexing run on the VM (2026-10-26)
+- Ran `python -m eai.rag_pipeline` in `eai-app:prod` (container cap 700 MB) against Chroma (cap 512 MB), with the 2 GB swapfile, an empty `hf-cache` volume and an empty Chroma volume.
+- Result: exit 0, not OOM-killed. 17 files loaded, 1 skipped (unsupported), 0 errored, 798 chunks upserted. Wall time 8m35s, against 1m40s for `make rag-demo` in the 1.7.5 clean-clone run (that run had a warm model cache; this one also downloaded the model).
+- Container memory (cgroup `memory.peak`, which includes page cache): 525 MiB by the second sample, 562 MiB at the last sample, cap 700 MiB.
+- Host: available memory fell to 326 MB at the lowest sample. Swap use rose from 40 MB to about 650 MB during embedding and was 453 MB at the end. The job finished with swap in play; whether it fits with swap off is not tested.
+- CPU samples ranged from 1% to 419%. Values above 200% on a 2-vCPU VM look like a sampling artefact and are not relied on.
+- First-run model download works from the VM: the embedder (`sentence_transformers`, 384-dim) came from the Hugging Face Hub (unauthenticated-request warning in the log); `hf-cache` was 88 MB afterwards. Setting `HF_TOKEN` would raise the rate limits.
+- Not yet measured: the reranker and the generation path.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
