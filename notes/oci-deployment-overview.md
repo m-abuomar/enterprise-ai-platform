@@ -21,7 +21,7 @@
 - Image sizes from 1.7: 3.17 GB (app) and 3.29 GB, built on x86_64 in WSL2.
 - Build on the VM: not realistic on 1 GB RAM and 1/8 OCPU. The CPU-torch build took about 19 minutes on the dev machine in 1.7.2.
 - OCIR (OCI Container Registry): `docker login <region-key>.ocir.io`, tag, `docker push` from the dev machine, then the same login and `docker pull` on the VM. Oracle's product page says there is no additional charge for the service, only storage at Object Storage (Standard) rates. Not confirmed: whether OCIR storage counts against the 20 GB Always Free Object Storage allotment.
-- `docker save | ssh ... docker load`: no registry and no new IAM policy, but about 3.2 GB over the VM's internet link (up to 50 Mbps), so roughly 8 to 9 minutes at best (my calculation, not measured).
+- `docker save | ssh ... docker load`: no registry and no new IAM policy, but the whole tarball is re-sent on every deploy. Measured in 1.8.2: 660 MB gzipped, 4m24s end to end (see Setup). The earlier estimate of 3.2 GB and 8 to 9 minutes ignored compression.
 
 ### LLM location
 - Ollama's library lists llama3.2 (3B) at about 2.0 GB to download (seen in mirrors of the Ollama README; verify at ollama.com/library/llama3.2). That cannot run on a 1 GB instance, but fits in A1's 12 GB.
@@ -34,7 +34,80 @@
 - The app service reaches Ollama through `host.docker.internal` today; on the VM that setting must point at wherever the LLM runs.
 
 ## Setup
-(1.8.2.)
+
+### VM baseline (measured 2026-10-26 over SSH, before installing anything)
+- `make oci-verify`: instance RUNNING, shape VM.Standard.E2.1.Micro, public IP matches Terraform. The security list allows SSH/22 only.
+- OS: Ubuntu 24.04.4 LTS, x86_64. Login user `ubuntu`, using the dedicated key `~/.ssh/oci_capstone_compute`.
+- CPU: `nproc` reports 2; load average 0.07. Oracle's docs describe the shape as 1/8 OCPU with burst.
+- Memory: 954 MB total, 407 MB used, 546 MB available, 512 MB buff/cache, no swap.
+- Disk: 45 GB root filesystem, 41 GB free.
+- Uptime: 67 days 21 hours, so it has not been stopped or rebooted in that time.
+- Docker: not installed.
+
+### Docker on the VM (2026-10-26)
+- Installed from Docker's apt repository: Docker Engine 29.9.2, Compose plugin 5.6.1. `docker` runs without sudo for `ubuntu` after adding the user to the `docker` group.
+- Rebooted once to load the pending kernel (6.17.0-1018-oracle to 7.0.0-1013-oracle). The VM accepted SSH again within about 2 minutes and Docker was `active` with no manual action (enabled at boot).
+- After the reboot, Docker idle and nothing else running: 952 MB total, 270 MB used, 693 MB buff/cache, 682 MB available, no swap. Disk: 41 GB free of 45 GB.
+- The other 42 pending apt updates were deliberately not applied, to keep the baseline stable during the lab.
+
+### Chroma alone on the VM (2026-10-26)
+- `chromadb/chroma:1.5.9` run in a throwaway container capped at 512 MB (the image and cap used in `docker-compose.yml`), empty database, port bound to 127.0.0.1.
+- Started and listening within 30 seconds. `docker stats`: 51.27 MiB (10% of the cap), 0% CPU, 6 processes.
+- Image: 826 MB on disk, 176 MB content. The pull was not timed separately.
+- Host after start: 303 MB used, 648 MB available.
+- These are idle numbers with no collection; memory with the real index is measured in 1.8.4.
+
+### Swap and image facts (2026-10-26)
+- A 2 GB swapfile was created on the VM by hand for the lab (`/swapfile`, not in `/etc/fstab`, so a reboot removes it). Swap sits on the network boot volume, so timings taken while swapping are pessimistic. Whether to make it permanent is a 1.8.3 decision.
+- Local images: compose builds the `dev` target (`enterprise-ai-platform-app`, 3.3 GB on disk, 728 MB content). The `production` target is not built by compose and must be built explicitly for the VM.
+- The Dockerfile does not download the embedding or reranker models (its grep shows only the torch CPU index and the spaCy model); `HF_HOME=/hf-cache` is a volume, so the models appear to download at first run. To be confirmed on the VM.
+
+### Production image and transfer (2026-10-26)
+- Built `eai-app:prod` with `docker build --target production`: 3.17 GB on disk, 696 MB content.
+- Secrets check on the built image (`find /app` for `*.tfstate*`, `terraform.tfvars`, `.env`, `*.pem`, `id_*`, and `/app/infra`): nothing found. This covers those patterns only.
+- `docker save | gzip` took 52.6 s and produced 660 MB. Sending it over SSH with `gunzip | docker load` on the VM took 4m24s end to end (about 20 Mbit/s). Not separated: upload link vs the VM's CPU.
+- An OCIR push would send about the same for a first deploy (696 MB of compressed layers) but only changed layers afterwards; save/load re-sends everything. OCIR needs an IAM statement for repositories, to be checked in 1.8.3.
+- Config facts: the app reaches Chroma through `CHROMA_HOST=chroma`, `CHROMA_PORT=8000`; `config.yml` lists the LLM provider as `ollama` only.
+
+### App indexing run on the VM (2026-10-26)
+- Ran `python -m eai.rag_pipeline` in `eai-app:prod` (container cap 700 MB) against Chroma (cap 512 MB), with the 2 GB swapfile, an empty `hf-cache` volume and an empty Chroma volume.
+- Result: exit 0, not OOM-killed. 17 files loaded, 1 skipped (unsupported), 0 errored, 798 chunks upserted. Wall time 8m35s, against 1m40s for `make rag-demo` in the 1.7.5 clean-clone run (that run had a warm model cache; this one also downloaded the model).
+- Container memory (cgroup `memory.peak`, which includes page cache): 525 MiB by the second sample, 562 MiB at the last sample, cap 700 MiB.
+- Host: available memory fell to 326 MB at the lowest sample. Swap use rose from 40 MB to about 650 MB during embedding and was 453 MB at the end. The job finished with swap in play; whether it fits with swap off is not tested.
+- CPU samples ranged from 1% to 419%. Values above 200% on a 2-vCPU VM look like a sampling artefact and are not relied on.
+- First-run model download works from the VM: the embedder (`sentence_transformers`, 384-dim) came from the Hugging Face Hub (unauthenticated-request warning in the log); `hf-cache` was 88 MB afterwards. Setting `HF_TOKEN` would raise the rate limits.
+- Not yet measured: the reranker and the generation path.
+
+### Persistence on the VM (2026-10-26)
+- `capstone_docs` held 798 chunks (all `notes/` files in the image, meta notes included, so not comparable with the local 98 primary figure). Chroma was removed with `docker rm -f` and recreated on the same `chroma-data` volume; the collection and the 798 count were identical afterwards. The recreated Chroma was up within 26 seconds and the host had 661 MB available.
+- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test is still to do in 1.8.5.
+
+### Port exposure test (2026-10-26)
+- This replaces the planned "open one test port": the 1.8.1 decision is SSH-only, so the lab verified that nothing else is reachable.
+- Two throwaway Chroma containers on the VM: one published on `0.0.0.0:8099`, one on `127.0.0.1:8098`. `ss -tlnp` showed them listening accordingly, and both answered HTTP 200 from the VM itself.
+- From the dev machine (a `/dev/tcp` connect with a 6 s timeout): 22 OPEN; 8099 and 8098 closed or filtered. The probe cannot separate closed from filtered.
+- 8099 is the real proof: Docker-published ports bypass the host's INPUT chain, so the OCI security list (SSH/22 only) was the layer that blocked it. 8098 would be closed under either layer; only the `ss` line proves the loopback binding.
+- Host firewall INPUT on the stock Ubuntu image: policy ACCEPT; accepts RELATED,ESTABLISHED, ICMP, loopback and new TCP on port 22; then REJECT. Nothing was changed on the VM.
+- Config facts for the query path: the reranker is `cross-encoder/ms-marco-MiniLM-L-6-v2` (enabled by default, loaded once per process through an `lru_cache`). A comment in `config.yml` says the llama3.2 model needs about 2 GB of RAM when loaded.
+
+### Query path on the VM (2026-10-26)
+- Ran `python -m eai.scripts.rag_query --question "How does Docker Compose handle container restarts?"` twice in `eai-app:prod` (container cap 700 MB, host swapfile active), reranker on (config default), each run a fresh container.
+- Both runs exited 1 with `ConnectionError: Failed to connect to Ollama`, raised from `answer_from_context` (`rag_pipeline.py` line 324). That call comes after retrieval and reranking in `answer_question`, so both completed. Retrieved chunks were not printed, so retrieval quality was not checked here. Generation is impossible: no Ollama on the VM.
+- Run 1 (cold, downloaded the reranker): 224 s, cgroup peak 510 MiB. Run 2 (cache warm): 183 s, cgroup peak 529 MiB. Neither OOM-killed. Each run loads both models in a new process; a long-lived process (the `lru_cache` in `reranking.py`) was not tested. Swap use during the runs was not sampled.
+- Peak includes page cache; the indexing run peaked at 562 MiB at its last sample.
+- Model cache (176 MB): embedder `sentence-transformers/all-MiniLM-L6-v2` (384-dim), reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`. After the runs the host had 701 MB available and 150 MB swap used.
+- `docker-compose.yml` passes `OLLAMA_HOST` (default `http://host.docker.internal:11434`) to the app; the test container was started without it. Whether the ollama client honours it for a remote Ollama is unverified.
+
+### Query path without container swap (2026-10-26)
+- Same query, container started with `--memory 700m --memory-swap 700m` (no swap for the container; the host swapfile was still present). Exit 1 with the same Ollama `ConnectionError`, not OOM-killed, 146 s, cgroup peak 629 MiB of 700 MiB, container swap peak 0 MiB (read from `memory.swap.peak`). The peak includes page cache, and the margin to the cap is 71 MiB.
+- Host swap was 131 MB before and 154 MB after, not caused by this container. Host memory was not sampled at the moment of the peak.
+- Not tested: indexing without swap, a long-lived process, two queries at once, generation.
+
+### 1.8.2 conclusions
+- Conditional go for E2.1.Micro for retrieval and reranking. Indexing (8m35s, 798 chunks, with swap in use) and the query path (146 to 224 s per fresh process) complete, Chroma persists across a recreate, and the ports behave as designed.
+- Generation cannot run on this shape (no Ollama on the VM; llama3.2 needs about 2 GB). Leading option: a remote Ollama reached over an SSH reverse tunnel, which keeps SSH-only ingress but needs the dev machine on. Untested: the tunnel listens on the VM's loopback, which containers cannot reach by default.
+- Each CLI call is a fresh process that loads both models; a long-lived service would pay that once.
+- At the end of 1.8.2 the lab containers, volumes, network, swapfile and images were removed from the VM. Docker stays installed.
 
 ## Implementation
 (1.8.3 and 1.8.4.)
@@ -42,9 +115,9 @@
 ## Decisions
 | Question | Options | Provisional choice | Reason | Confirmed in |
 |---|---|---|---|---|
-| Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | Keep E2 for 1.8.2 measurements; decide go/no-go from measured RAM | Free, available now, but 1 GB is the open risk | 1.8.2 |
-| LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Undecided; depends on the shape result | llama3.2 cannot run in 1 GB | 1.8.2 |
-| Image delivery | Build on VM, OCIR, save/load over SSH | OCIR, with save/load as fallback | Build on the VM is too slow; OCIR pull is in-region | 1.8.2 |
+| Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | E2.1.Micro, conditional go for retrieval and reranking; the A1 retry stays optional (1.8.7) | Indexing and query completed in RAM-capped containers; see 1.8.2 conclusions | 1.8.2 (done) |
+| LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Remote Ollama over an SSH reverse tunnel (provisional, untested) | Cannot run on E2; keeps SSH-only ingress; no code change if `OLLAMA_HOST` is honoured | 1.8.4 |
+| Image delivery | Build on VM, OCIR, save/load over SSH | save/load works (4m24s, 660 MB); OCIR provisional for repeat deploys | OCIR sends only changed layers after the first push; IAM statement and storage cost still to check | 1.8.3 |
 | Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (external port scan) |
 | Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
 | `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
