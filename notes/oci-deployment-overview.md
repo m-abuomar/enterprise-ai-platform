@@ -27,6 +27,12 @@
 - Ollama's library lists llama3.2 (3B) at about 2.0 GB to download (seen in mirrors of the Ollama README; verify at ollama.com/library/llama3.2). That cannot run on a 1 GB instance, but fits in A1's 12 GB.
 - Options: (a) local Ollama on A1.Flex if capacity is obtained, (b) a remote Ollama (e.g. the dev machine) reached over the network, (c) a hosted model added as a new provider under `eai/llm/providers/`, (d) retrieval-only on E2.1.Micro.
 
+### Exposure and networking
+- The app has no network endpoint: no `EXPOSE`, dev `CMD` is `sleep infinity`, production `CMD` is a placeholder print. It is used through the CLI (`make rag-query`).
+- All published ports in `docker-compose.yml` are bound to `127.0.0.1`: app 8000, Chroma 8001, Qdrant 6333/6334, pgvector 5433. The security list allows SSH/22 only (Story 6).
+- Oracle documents that Compute images also ship host firewall rules, so both layers must allow a port before it is reachable. Docker publishes ports through its own iptables rules ahead of ufw (Docker docs, "Packet filtering and firewalls"), so loopback bindings are the control, not ufw.
+- The app service reaches Ollama through `host.docker.internal` today; on the VM that setting must point at wherever the LLM runs.
+
 ## Setup
 (1.8.2.)
 
@@ -39,6 +45,10 @@
 | Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | Keep E2 for 1.8.2 measurements; decide go/no-go from measured RAM | Free, available now, but 1 GB is the open risk | 1.8.2 |
 | LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Undecided; depends on the shape result | llama3.2 cannot run in 1 GB | 1.8.2 |
 | Image delivery | Build on VM, OCIR, save/load over SSH | OCIR, with save/load as fallback | Build on the VM is too slow; OCIR pull is in-region | 1.8.2 |
+| Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (external port scan) |
+| Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
+| `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
+| Client-only Chroma | Adopt, keep full `chromadb` | Keep full package | About 150MB of 3.17GB (estimate from 1.7.7) | not needed |
 
 ## Test Results
 (1.8.5.)
@@ -57,4 +67,11 @@
 - Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?
 
 ## Status
-1.8.1 in progress.
+1.8.1 complete (study). Open questions mapped to sub-tasks:
+- Fits in 1 GB RAM? -> 1.8.2 (measure Chroma, then the app with embedder and reranker)
+- LLM location -> decide in 1.8.2, implement in 1.8.3/1.8.4
+- Image delivery -> measure transfer in 1.8.2, implement in 1.8.3
+- OCIR storage vs the 20 GB Always Free Object Storage -> check Limits, Quotas and Usage in the Console during 1.8.2
+- x86_64 vs arm64 -> only if A1 is pursued (1.8.7)
+- Exposure -> decided (SSH-only); verify with an external port scan in 1.8.5
+- Idle reclamation, Pay as You Go and the A1 retry -> 1.8.7 (optional)
