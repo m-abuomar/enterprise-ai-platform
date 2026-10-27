@@ -117,7 +117,15 @@
 - Not tested: whether a smaller request (for example 1 OCPU / 6 GB) or a longer retry interval improves the odds.
 
 ## Implementation
-(1.8.3 and 1.8.4.)
+
+### 1.8.3: files and first deployment (2026-10-28)
+- `docker-compose.prod.yml` (project name `eai-prod`): Chroma 1.5.9 runs permanently (`restart: unless-stopped`, `mem_limit: 512m`, same healthcheck as the dev file). The `app` service (`eai-app:prod`, profile `cli`, `restart: "no"`, `mem_limit: 700m`) runs as one-off containers, because the production `CMD` only prints a message. No ports are published; the app reaches Chroma by service name. `OLLAMA_HOST` defaults to `host.docker.internal`, to be settled in 1.8.4.
+- `scripts/vm-bootstrap.sh`: installs Docker from the apt repository, adds the user to the `docker` group, creates a permanent 2 GB swapfile with an `/etc/fstab` entry, and creates `~/eai`. It can be re-run safely and never reboots, upgrades packages or opens ports. Decision: permanent 2 GB swap (indexing used about 650 MB of swap in the 1.8.2 lab; the query path fit in RAM alone). `vm.swappiness` was not tuned.
+- Bootstrap tests: run once with Docker already installed (it created the swapfile); Docker purged with the steps from Docker's uninstall docs and the script run again (install branch ran, swapfile already active); then rebooted: Docker `active`, swap on, `/etc/fstab` entry present, `docker` works without sudo.
+- Make targets: `deploy-bootstrap`, `deploy-image`, `deploy-sync`, `deploy-up`, `deploy-index`, `deploy-query`, `deploy-status`, `deploy-down`, `deploy-stack`. The VM address comes from Terraform and can be overridden with `VM_IP=`. `deploy-down` keeps the volumes. `deploy-query` cannot take double quotes in the question. `config.yml` and `notes/` are baked into the image, so changes to either need `deploy-image`.
+- First `make deploy-stack` (2026-10-28), on the existing VM (Docker, swap and `~/eai` already present, so not a clean-VM run): the secrets check on the freshly built image printed nothing. Total 5m39s (bootstrap no-op, cached build in 3.8 s, image send, compose copy, Chroma pull and start; step times not separated). Result: Chroma `Up (healthy)`, `8000/tcp` only in the PORTS column, 52.05 MiB of 512 MiB, 0% CPU, empty database. Host 654 MB available, 8 MB swap in use, disk 9.5 GB used (5.7 GB before the deploy), 35 GB free.
+
+(1.8.4: to follow.)
 
 ## Decisions
 | Question | Options | Provisional choice | Reason | Confirmed in |
