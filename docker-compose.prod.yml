@@ -1,0 +1,45 @@
+# Production stack for the OCI VM (Story 1.8.3). Not merged with docker-compose.yml:
+# compose only auto-loads docker-compose.yml and docker-compose.override.yml.
+#
+# Chroma runs permanently. The app is a CLI image: no long-running service exists, and the
+# production CMD only prints a message, so the app runs as one-off containers:
+#   docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.scripts.rag_query --question "..."
+# No ports are published; the app reaches Chroma by service name on the compose network.
+name: eai-prod
+
+services:
+  chroma:
+    image: chromadb/chroma:1.5.9
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - chroma-data:/data
+    healthcheck:
+      test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:1F40:0A) exit 0;; esac; done < $$f; done; exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  app:
+    image: eai-app:prod
+    profiles: [cli]
+    restart: "no"
+    mem_limit: 700m
+    depends_on:
+      chroma:
+        condition: service_healthy
+    environment:
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - HF_HOME=/hf-cache
+      - HF_HUB_DISABLE_PROGRESS_BARS=1
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - hf-cache:/hf-cache
+
+volumes:
+  chroma-data:
+  hf-cache:
