@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -34,6 +34,15 @@ help:
 	@echo "  azure-plan    - Preview Azure infrastructure changes"
 	@echo "  azure-apply   - Apply Azure infrastructure changes"
 	@echo "  azure-output  - Show Azure Terraform outputs"
+	@echo "  deploy-bootstrap - Install Docker, swap and the deploy directory on the OCI VM (safe to re-run)"
+	@echo "  deploy-image  - Build the production image and send it to the VM (docker save | ssh | docker load)"
+	@echo "  deploy-sync   - Copy docker-compose.prod.yml to the VM"
+	@echo "  deploy-up     - Start Chroma on the VM (the production stack)"
+	@echo "  deploy-index  - Index notes/ into Chroma on the VM (takes several minutes)"
+	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
+	@echo "  deploy-status - Show VM containers, memory, swap and disk"
+	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
+	@echo "  deploy-stack  - Bootstrap, send the image and start Chroma on a clean VM"
 build:
 	docker compose build
 up:
@@ -138,3 +147,42 @@ azure-apply:
 	cd infra/azure && terraform apply
 azure-output:
 	cd infra/azure && terraform output
+
+# ---- Production deployment to the OCI VM (Story 1.8.3) ----
+# VM_IP comes from Terraform; override with: make deploy-status VM_IP=1.2.3.4
+VM_USER ?= ubuntu
+VM_KEY ?= $(HOME)/.ssh/oci_capstone_compute
+VM_DIR ?= eai
+VM_IP ?= $(shell cd infra/oci && terraform output -raw instance_public_ip 2>/dev/null)
+VM_SSH = ssh -i $(VM_KEY) -o IdentitiesOnly=yes -o ServerAliveInterval=30 $(VM_USER)@$(VM_IP)
+VM_COMPOSE = cd $(VM_DIR) && docker compose -f docker-compose.prod.yml
+
+deploy-bootstrap:
+	$(VM_SSH) 'bash -s' < scripts/vm-bootstrap.sh
+
+deploy-image: SHELL := /bin/bash
+deploy-image:
+	docker build --target production -t eai-app:prod .
+	set -o pipefail; docker save eai-app:prod | gzip | $(VM_SSH) 'gunzip | docker load'
+
+deploy-sync:
+	$(VM_SSH) 'mkdir -p $(VM_DIR)'
+	scp -i $(VM_KEY) -o IdentitiesOnly=yes docker-compose.prod.yml $(VM_USER)@$(VM_IP):$(VM_DIR)/docker-compose.prod.yml
+
+deploy-up: deploy-sync
+	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
+
+deploy-index:
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag_pipeline'
+
+deploy-query:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag_query --question "$(QUESTION)"'
+
+deploy-status:
+	$(VM_SSH) '$(VM_COMPOSE) ps; docker stats --no-stream; free -m; swapon --show; df -h /'
+
+deploy-down:
+	$(VM_SSH) '$(VM_COMPOSE) down'
+
+deploy-stack: deploy-bootstrap deploy-image deploy-up
