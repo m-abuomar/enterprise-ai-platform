@@ -109,6 +109,13 @@
 - Each CLI call is a fresh process that loads both models; a long-lived service would pay that once.
 - At the end of 1.8.2 the lab containers, volumes, network, swapfile and images were removed from the VM. Docker stays installed.
 
+### A1.Flex retry (2026-10-27, run early; belongs to 1.8.7)
+- `scripts/wait-for-a1-capacity.sh` now has the A1 config active: newest Ubuntu 24.04 aarch64 image (2026.09.18), display name `capstone-compute-a1` (the E2 instance keeps `capstone-compute-01`), `OCPUS` and `MEMORY_GB` overridable (defaults 2 and 12). The script launches with the OCI CLI directly, so a created instance would not be in Terraform's state.
+- Bug fixed: the unknown-error streak was reset to 0 on every pass, so the stop after 3 unrecognised errors in a row could never trigger. It is now reset only after a recognised retryable error.
+- Quota check before the run: 2 A1 cores and 12 GB available, 0 used, so the limit was not the blocker.
+- Run: 15 attempts over about 2.5 hours (local time 17:38 to 20:10): 7 "Out of capacity", 6 "Rate limited", 1 network error, attempt 15 interrupted by Ctrl+C. No instance was created (`oci compute instance list` shows only the E2). There was a gap of about 1.5 hours between attempts 8 and 9, probably the laptop sleeping (not confirmed).
+- Not tested: whether a smaller request (for example 1 OCPU / 6 GB) or a longer retry interval improves the odds.
+
 ## Implementation
 (1.8.3 and 1.8.4.)
 
