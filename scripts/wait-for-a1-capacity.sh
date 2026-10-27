@@ -14,20 +14,20 @@ AVAILABILITY_DOMAIN="puET:AP-SYDNEY-1-AD-1"
 SUBNET_ID="ocid1.subnet.oc1.ap-sydney-1.aaaaaaaapvsjvncfjbtdvtrjqem6kjqk3uvlyod2suhdydecbxg55ew6r6la"
 SSH_KEY_PATH="$HOME/.ssh/oci_capstone_compute.pub"
 
-# ---- Shape config: ACTIVE — VM.Standard.E2.1.Micro (x86, fixed shape, reliable capacity) ----
-SHAPE="VM.Standard.E2.1.Micro"
-IMAGE_ID="ocid1.image.oc1.ap-sydney-1.REPLACE_WITH_E2_MICRO_UBUNTU_IMAGE_OCID"
-DISPLAY_NAME="capstone-compute-01-e2micro"
-SHAPE_CONFIG_ARGS=()   # E2.1.Micro is a fixed shape — no --shape-config needed
+# ---- Shape config: DISABLED — VM.Standard.E2.1.Micro (x86, fixed shape, reliable capacity) ----
+# SHAPE="VM.Standard.E2.1.Micro"
+# IMAGE_ID="ocid1.image.oc1.ap-sydney-1.REPLACE_WITH_E2_MICRO_UBUNTU_IMAGE_OCID"
+# DISPLAY_NAME="capstone-compute-01-e2micro"
+# SHAPE_CONFIG_ARGS=()   # E2.1.Micro is a fixed shape — no --shape-config needed
 
-# ---- Shape config: DISABLED — VM.Standard.A1.Flex (Ampere ARM, flexible shape, capacity-constrained) ----
+# ---- Shape config: ACTIVE — VM.Standard.A1.Flex (Ampere ARM, flexible shape, capacity-constrained) ----
 # To switch back to A1, comment out the ACTIVE block above and uncomment this block instead.
-# SHAPE="VM.Standard.A1.Flex"
-# IMAGE_ID="ocid1.image.oc1.ap-sydney-1.aaaaaaaahzxrwhax5qywggqgfqazvlx57tpm34axdjmbkkxix6zrufpwzgjq"
-# DISPLAY_NAME="capstone-compute-01"
-# OCPUS=2
-# MEMORY_GB=12
-# SHAPE_CONFIG_ARGS=(--shape-config "{\"ocpus\": ${OCPUS}, \"memoryInGBs\": ${MEMORY_GB}}")
+SHAPE="VM.Standard.A1.Flex"
+IMAGE_ID="ocid1.image.oc1.ap-sydney-1.aaaaaaaabtl4ncr2wrha5krfzl3etb66rpegvolpjgudr7nzvkkojpx33spa"
+DISPLAY_NAME="capstone-compute-a1"
+OCPUS="${OCPUS:-2}"
+MEMORY_GB="${MEMORY_GB:-12}"
+SHAPE_CONFIG_ARGS=(--shape-config "{\"ocpus\": ${OCPUS}, \"memoryInGBs\": ${MEMORY_GB}}")
 
 # ---- Retry tuning ----
 CAPACITY_RETRY_INTERVAL_SECONDS=60
@@ -59,10 +59,10 @@ while true; do
     break
   fi
 
-  unknown_error_streak=0
 
   if echo "$output" | grep -q '"code": "InternalError"' && echo "$output" | grep -qi "Out of host capacity"; then
     echo "  -> Out of capacity. Retrying in ${CAPACITY_RETRY_INTERVAL_SECONDS}s..."
+    unknown_error_streak=0
     attempt=$((attempt + 1))
     sleep "$CAPACITY_RETRY_INTERVAL_SECONDS"
     continue
@@ -70,6 +70,7 @@ while true; do
 
   if echo "$output" | grep -q '"code": "TooManyRequests"'; then
     echo "  -> Rate limited. Backing off for ${RATE_LIMIT_RETRY_INTERVAL_SECONDS}s..."
+    unknown_error_streak=0
     attempt=$((attempt + 1))
     sleep "$RATE_LIMIT_RETRY_INTERVAL_SECONDS"
     continue
@@ -77,6 +78,7 @@ while true; do
 
   if echo "$output" | grep -qi "RequestException" || echo "$output" | grep -qi "connection.*timed out" || echo "$output" | grep -qi "connection.*refused"; then
     echo "  -> Network/connection error. Retrying in ${NETWORK_RETRY_INTERVAL_SECONDS}s..."
+    unknown_error_streak=0
     attempt=$((attempt + 1))
     sleep "$NETWORK_RETRY_INTERVAL_SECONDS"
     continue
