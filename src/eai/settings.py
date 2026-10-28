@@ -52,6 +52,9 @@ class DeploymentSettings(BaseSettings):
 
     ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
 
+    cloudflare_account_id: str = Field(default="", alias="CLOUDFLARE_ACCOUNT_ID")
+    cloudflare_api_token: str = Field(default="", alias="CLOUDFLARE_API_TOKEN")
+
     chroma_host: str = Field(default="chroma", alias="CHROMA_HOST")
     chroma_port: int = Field(default=8000, alias="CHROMA_PORT")
 
