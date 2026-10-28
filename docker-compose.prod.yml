@@ -39,6 +39,7 @@ services:
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
       - EAI_LLM_PROVIDER=${EAI_LLM_PROVIDER:-}
       - EAI_LLM_MODEL_NAME=${EAI_LLM_MODEL_NAME:-}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
