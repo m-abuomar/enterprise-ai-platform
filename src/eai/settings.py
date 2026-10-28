@@ -25,6 +25,7 @@ onto the .env-vs-config.yml mental model and are easier to review.
 
 from __future__ import annotations
 
+import os
 from enum import Enum
 from pathlib import Path
 
@@ -33,6 +34,8 @@ from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yml"
+LLM_PROVIDER_ENV = "EAI_LLM_PROVIDER"
+LLM_MODEL_NAME_ENV = "EAI_LLM_MODEL_NAME"
 
 
 class DeploymentSettings(BaseSettings):
@@ -183,7 +186,27 @@ class AppConfig(BaseModel):
         a config.yml should still run with sensible behavior."""
         path = Path(path)
         if not path.exists():
-            return cls()
-        with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f) or {}
-        return cls(**data)
+            config = cls()
+        else:
+            with open(path, encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            config = cls(**data)
+        return config._with_llm_env_overrides()
+
+    def _with_llm_env_overrides(self) -> AppConfig:
+        """Apply EAI_LLM_PROVIDER / EAI_LLM_MODEL_NAME over the llm section (Story 1.8.4).
+
+        A deployment (the OCI VM) can use a different provider than the laptop without
+        editing the baked-in config.yml. Read at call time; unset or blank means no override.
+        """
+        updates = {}
+        for field, variable in (
+            ("provider", LLM_PROVIDER_ENV),
+            ("model_name", LLM_MODEL_NAME_ENV),
+        ):
+            value = os.environ.get(variable, "").strip()
+            if value:
+                updates[field] = value
+        if updates:
+            self.llm = self.llm.model_copy(update=updates)
+        return self
