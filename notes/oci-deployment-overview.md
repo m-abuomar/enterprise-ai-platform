@@ -125,6 +125,14 @@
 - Make targets: `deploy-bootstrap`, `deploy-image`, `deploy-sync`, `deploy-up`, `deploy-index`, `deploy-query`, `deploy-status`, `deploy-down`, `deploy-stack`. The VM address comes from Terraform and can be overridden with `VM_IP=`. `deploy-down` keeps the volumes. `deploy-query` cannot take double quotes in the question. `config.yml` and `notes/` are baked into the image, so changes to either need `deploy-image`.
 - First `make deploy-stack` (2026-10-28), on the existing VM (Docker, swap and `~/eai` already present, so not a clean-VM run): the secrets check on the freshly built image printed nothing. Total 5m39s (bootstrap no-op, cached build in 3.8 s, image send, compose copy, Chroma pull and start; step times not separated). Result: Chroma `Up (healthy)`, `8000/tcp` only in the PORTS column, 52.05 MiB of 512 MiB, 0% CPU, empty database. Host 654 MB available, 8 MB swap in use, disk 9.5 GB used (5.7 GB before the deploy), 35 GB free.
 
+### 1.8.3: index and query on the VM (2026-10-28)
+- First `make deploy-index`: the SSH session dropped after 10m28s (`client_loop: send disconnect: Broken pipe`, make Error 255) when the laptop went to sleep. Whether the remote container finished is unknown; no leftover app container was listed afterwards. This run created the `hf-cache` volume.
+- Second `make deploy-index`: 7m36s, 17 files loaded, 1 skipped (`vector_db_comparison_results.json`, unsupported extension), 0 errored, 819 chunks upserted into `capstone_docs`. The built-in demo query returned `dev-environment.md` first (distance 0.4103). The model cache was probably warm (the first run created the `hf-cache` volume; not checked), so this is not a like-for-like comparison with 8m35s for 798 chunks in 1.8.2.
+- `make deploy-query` (question: How does Docker Compose handle container restarts?) ran twice, 3m23s and 2m39s wall clock. Both ended with the expected Ollama `ConnectionError` raised from the generation step, because the VM has no LLM yet.
+- Measurements after both index runs and both queries: Chroma cgroup `memory.peak` 71 MiB (since the container started, page cache included) and `memory.current` 17 MiB; `docker stats` 8.9 MiB of 512 MiB; `capstone_docs` 819 chunks; host 298 MB used, 653 MB available, swap 144 MB of 2 GB in use; disk 9.6 GB used, 35 GB free. Only `eai-prod-chroma-1` (Up 8 hours, healthy) was listed by `docker ps -a`.
+- Gotcha: in `ssh ... 'bash -s' <<EOF`, the lines after `docker compose run -T` never ran (no `free` or `df` output). Most likely `docker compose run` read the rest of the heredoc as its stdin; `< /dev/null` on that line is the expected fix (not tested).
+- Backlog for 1.8.7: make long remote commands survive a dropped connection (run detached or in `tmux` on the VM), and use `< /dev/null` on `docker compose run -T` inside heredocs.
+
 (1.8.4: to follow.)
 
 ## Decisions
@@ -137,6 +145,7 @@
 | Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
 | `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
 | Client-only Chroma | Adopt, keep full `chromadb` | Keep full package | About 150MB of 3.17GB (estimate from 1.7.7) | not needed |
+| Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
 
 ## Test Results
 (1.8.5.)
