@@ -7,6 +7,6 @@ eai/embeddings/providers/__init__.py. Never edit llm/base.py itself
 to add a provider.
 """
 
-from eai.llm.providers import ollama  # noqa: F401
+from eai.llm.providers import cloudflare, ollama  # noqa: F401
 
-__all__ = ["ollama"]
+__all__ = ["cloudflare", "ollama"]

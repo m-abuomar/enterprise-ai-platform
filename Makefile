@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -41,6 +41,7 @@ help:
 	@echo "  deploy-index  - Index notes/ into Chroma on the VM (takes several minutes)"
 	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
 	@echo "  deploy-status - Show VM containers, memory, swap and disk"
+	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, memory"
 	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
 	@echo "  deploy-stack  - Bootstrap, send the image and start Chroma on a clean VM"
 build:
@@ -181,6 +182,9 @@ deploy-query:
 
 deploy-status:
 	$(VM_SSH) '$(VM_COMPOSE) ps; docker stats --no-stream; free -m; swapon --show; df -h /'
+
+deploy-smoke:
+	$(VM_SSH) 'bash -s' < scripts/vm-smoke.sh
 
 deploy-down:
 	$(VM_SSH) '$(VM_COMPOSE) down'

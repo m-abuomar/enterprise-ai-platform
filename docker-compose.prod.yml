@@ -35,6 +35,11 @@ services:
       - HF_HOME=/hf-cache
       - HF_HUB_DISABLE_PROGRESS_BARS=1
       - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID:-}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
+      - EAI_LLM_PROVIDER=${EAI_LLM_PROVIDER:-}
+      - EAI_LLM_MODEL_NAME=${EAI_LLM_MODEL_NAME:-}
+      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
