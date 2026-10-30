@@ -166,7 +166,14 @@
 | Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
 
 ## Test Results
-(1.8.5.)
+### 1.8.5: VM verification so far (2026-10-29 to 2026-10-30)
+- Reboot (`sudo reboot`, exit 0): the VM answered SSH again about a minute later (30s sleep plus a 29.9s wait loop; an estimate, not a precise measurement). Docker `active`, Chroma `healthy` without a manual start (restart policy `unless-stopped`, Docker enabled at boot), `/swapfile` on (swap used reset to 0). `make deploy-smoke` before and after: `SMOKE PASSED`, 819 chunks both times, 641 and 648 MB available.
+- Chroma stopped, first version of the smoke check: it reported `FAIL chroma container: unhealthy`, but the app container's `depends_on` started Chroma, so every later check passed and Chroma was running afterwards. A query on the VM therefore heals a stopped Chroma at the cost of the startup wait (seen in the smoke run's own container; not observed with a plain query). Make reported Error 1 and the shell exit code was 2.
+- Fix (5637d83): `--no-deps` on the smoke check's `docker compose run`. Two runs in a row against a stopped Chroma both failed (`FAIL chroma container: unhealthy`, `FAIL collection ... : ValueError`; the LLM check still passed) and Chroma stayed `Exited (0)`. `make deploy-up` restored it, 819 chunks. The `ValueError` text does not say what went wrong; printing the message is a backlog item.
+- Exposure: from the laptop only port 22 answered; 80, 443, 8000, 8001, 11434 and 111 were closed or filtered (a bash TCP probe cannot tell the two apart; not a full port scan). On the VM `ss -tln` showed 22 and 111 (IPv4 and IPv6) and loopback DNS stubs; no Docker-published port.
+- Memory kill: the query path in a throwaway container with `--memory=256m --memory-swap=256m` ended `exit=137 oomkilled=true` after 1m54.6s with no output. Chroma and the VM were unaffected: the next `make deploy-smoke` passed (819 chunks, 659 MB available). This tests the per-container cap, not host memory exhaustion. The 1.8.2 query-path peaks were 510 to 629 MiB.
+
+(1.8.5 continues: disk full, indexing without swap, the provider comparison and the clean-VM rebuild.)
 
 ## Known Limitations
 (1.8.6.)
