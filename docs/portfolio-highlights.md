@@ -603,6 +603,28 @@ measurement, writing healthchecks for images with no tooling, separating fast fr
 building a CI regression gate without an LLM, verifying from a clean clone, and refusing to
 weaken a test or trust a one-run result.
 
+## Story 1.8 — Deploying to a 1 GB Free VM: What Held, What Did Not, and What Was Never Tested
+
+Story 1.8 put the RAG app on one Oracle Cloud Always Free VM with 952 MB of RAM and checked it end to end. It is a CLI over SSH, not a public service, and the clean-VM redeployment is not done yet (it moved to 1.8.7).
+
+**A shape chosen by what was available.** The Always Free A1 instance (12 GB) never had capacity: 15 retry attempts over about 2.5 hours (7 "Out of capacity", 6 "Rate limited", 1 network error, 1 interrupted) created nothing. The project runs on VM.Standard.E2.1.Micro (952 MB RAM, 2 GB permanent swap, 45 GB disk). Indexing and querying completed inside RAM-capped containers (Chroma 512 MB, app 700 MB), and Chroma peaked at 71 MiB with 819 chunks indexed.
+
+**An LLM that is not on the VM.** Generation uses Cloudflare Workers AI (`@cf/meta/llama-3.2-3b-instruct`) through a new `cloudflare` provider. It was chosen over Groq because the free plan stops at 10,000 Neurons a day (HTTP 429) instead of billing, and Cloudflare's documentation says customer content is not used for training. The provider and an `EAI_LLM_PROVIDER` / `EAI_LLM_MODEL_NAME` override added 23 tests (`make test-fast` went from 339 to 362 passed).
+
+**What the VM measured.** Retrieval matches local (hit 1.00, recall 1.00, MRR 0.81). Generation is weaker: 6 pass, 1 fail, 1 xfail, 1 xpass against 7 pass, 0 fail, 2 xfail locally (3 runs, 0 flaky). A query takes 2m36s to 2m52s, and each one starts a fresh process, so that includes start-up. Indexing took 8m35s (798 chunks, cold) and 7m36s (819 chunks, warm), and the roughly 660 MB image send took 4m24s, 5m39s and 10m32s.
+
+**Real findings:**
+- **A smoke check that starts what it checks hides the failure it exists to find.** `make deploy-smoke` ran the app with its dependencies, so a stopped Chroma was started instead of reported. The check now runs the app with `--no-deps`, and the stopped-Chroma case fails it (1.8.5).
+- **A test result is only as wide as what the test exercises.** The 256 MB container kill (exit 137) proved the per-container cap works. It did not validate the 700 MB app limit, and host memory exhaustion is untested: the container limits add up to 1,212 MB on 952 MB of RAM.
+- **Notes are part of the indexed corpus.** Quoting a known-answer query verbatim, or heavy restart-policy wording, let a notes file outrank the real answer document. It failed CI in 1.8.4 and nearly did again in 1.8.5. Every notes edit now runs the ranking test before the commit.
+- **A failed run can leave a partial result.** In the simulated disk-full test, indexing ended with exit 1 and a compaction error that never mentioned disk space. The index held 600 of 819 chunks. Recovery was not tested.
+- **A retry script's safety stop never fired.** The unknown-error streak in the A1 retry script was reset on every pass, so the stop after 3 unrecognised errors in a row could not trigger (1.8.7).
+- **Two causes were not found, and the notes say so.** One `make deploy-image` failed with a Docker credentials error that cleared by itself, and the third image send was slower than the first two. Neither has an observed cause.
+
+**Honest limits.** Generation on the VM is weaker than local and the golden set was deliberately left unchanged. The free daily allowance is an HTTP 429 cliff, and the figure of about 900 queries a day is an estimate from assumed token counts. Only port 22 answered from outside, from a bash TCP probe and not a full scan. The setup is partly hand-made (Cloudflare token, `~/eai/.env`, results folder ownership, `HF_HUB_OFFLINE` timing), there is one VM with no redundancy, and a clean redeployment from the README alone is not yet proven. Each limit is tagged measured, single run, estimate, untested or third-party in the notes.
+
+**Skills demonstrated:** sizing a deployment to a 952 MB host by measurement, choosing a hosted LLM by its failure mode, writing a health check that can actually fail, verifying reboot and failure-mode behaviour, and reporting what a test did and did not prove.
+
 ## Story 1.9 — Regrouping a Codebase Without Changing What It Does
 
 **What was built.** The package had grown to twelve top-level modules and seven subpackages, and
