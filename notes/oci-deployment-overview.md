@@ -185,7 +185,46 @@
 (1.8.5 closed; the clean-VM rebuild moves to 1.8.7.)
 
 ## Known Limitations
-(1.8.6.)
+
+Each item is tagged by how well it is known: **measured** (observed directly), **single run**, **estimate**, **untested**, or **third-party** (not checked against the vendor's own documentation).
+
+### Generation quality, cost and speed
+
+- **Generation quality on the VM is lower than local (measured, 3 runs, 0 flaky).** With Cloudflare `@cf/meta/llama-3.2-3b-instruct` the golden set gives 6 pass, 1 fail, 1 xfail, 1 xpass, against 7 pass, 0 fail, 2 xfail locally. Retrieval is identical (hit 1.00, recall 1.00, MRR 0.81). The failing case (`git-files-owned-by-root`) answers the problem but never uses the word `chown`. Source: `eval/baselines/vm-cloudflare-llama32-3b.json`. The golden set was deliberately left unchanged.
+- **One ad-hoc query got a wrong answer (single run).** It is not part of the golden set.
+- **Free allocation is 10,000 Neurons a day, then HTTP 429 (per Cloudflare's documentation).** About 900 queries a day is an **estimate** from assumed token counts, not a measurement.
+- **Latency is 2m36s to 2m52s per query (measured).** Each query starts a fresh process, so this includes start-up.
+- **Indexing took 8m35s for 798 chunks (cold) and 7m36s for 819 chunks (warm) (measured, one run each).**
+
+### Reliability and failure modes
+
+- **A failed indexing run leaves a partial index (measured in the simulated disk-full test: 600 of 819 chunks).** The run ended with exit 1 and a compaction error that never mentions disk space.
+- **Host memory exhaustion is untested.** The container limits add up to 1,212 MB on a host with 952 MB of RAM, backed by 2 GB of swap.
+- **The 256 MB kill test (exit 137) proved the per-container cap works, not the 700 MB limit set for the app container.**
+- **The smoke check prints no message when it fails with a `ValueError` (measured).**
+
+### Security and setup
+
+- **Only port 22 answers from outside (measured with a bash TCP probe, not a full port scan).** `rpcbind` listens on port 111 on the host; the probe did not show it answering from outside, but it was not a full scan.
+- **The setup is partly hand-made.** The Cloudflare token, `~/eai/.env`, the ownership of the results folder (container uid 1000, VM user uid 1001) and `HF_HUB_OFFLINE=1` (set only after the first online run) are all done by hand. Scripting or documenting them is planned for 1.8.7.
+- **There is one VM and one index, so there is no redundancy.**
+- **The claim that Pay as You Go accounts avoid idle reclamation is third-party (not checked against Oracle's documentation).**
+- **Image sends took 4m24s, 5m39s and 10m32s for about 660 MB (measured).** The cause of the slower third run was not found.
+
+### Carried forward
+
+| Item | Where |
+|---|---|
+| Full redeployment on a second VM using only documented commands | 1.8.7 |
+| Check what Always Free allows for a second VM (instance count, capacity) | 1.8.7 |
+| Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | 1.8.7 |
+| OCIR as an image path (IAM statement, storage allowance) | Optional, 1.8.7 |
+| Idle reclamation and Pay as You Go check from Oracle's own documentation | Optional, 1.8.7 |
+| A1.Flex retry (smaller request or longer interval) | Optional, 1.8.7 |
+| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | Optional, 1.8.7 |
+| Partial-index recovery, and indexing with host swap off | Optional, 1.8.7 |
+| Per-provider golden-set expectations | Later |
+| Placeholder database password and HTTP API without auth | Auth and security Story |
 
 ## Open Questions
 - Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?
