@@ -531,6 +531,18 @@ friendlier connection error, guard message. Deferred with reasons (see the notes
 password, the `production` entrypoint, client-only Chroma, wording-tolerant live test. Full
 write-up in `notes/containerization-overview.md`.
 
+## Story 1.8 (Deploy to an OCI VM) - IN PROGRESS
+
+- **1.8.1 (Study)** and **1.8.2 (Lab)**: Always Free limits read from Oracle's docs; Chroma and the app measured on the VM (VM.Standard.E2.1.Micro, 952 MB RAM, 2 GB swap, 45 GB disk). Conditional go for retrieval and reranking; the A1.Flex retry stayed optional.
+- **1.8.3 (Build)**: `docker-compose.prod.yml`, `scripts/vm-bootstrap.sh`, `make deploy-*` targets, image sent over SSH, first index and query on the VM (PR #129).
+- **1.8.4 (Build)**: `cloudflare` LLM provider and the `EAI_LLM_PROVIDER` / `EAI_LLM_MODEL_NAME` override; VM golden-set baseline over 3 runs (6 pass, 1 fail, 1 xfail, 1 xpass; hit and recall 1.00, mrr 0.81); `scripts/vm-smoke.sh` (PR #130, CI 371 passed, 5 skipped, 1 xfailed).
+- **1.8.5 (Test)**: reboot passed (Docker, Chroma and swap came back, 819 chunks); the smoke check now catches a stopped Chroma; only port 22 answered from outside; a 256 MB container kill ended with exit 137; a simulated disk-full run left a partial index (600 of 819) (PR #131).
+- **1.8.6 (Review)**: notes close-out (summary, known limitations, open questions, status), README "Deploying to OCI" section, CHANGELOG and portfolio entries, Jira and PR description corrections. Final checks: `make test` 375 passed, 2 xfailed (13m10s); `make rag-eval` 7/0/2, hit and recall 1.00, mrr 0.81, 0 flaky; `ruff check` and `ruff format --check` clean.
+- **1.8.7 (Rest/buffer)**: to do. The A1 retry script fix was merged early (PR #128).
+
+**Outcome (so far):** the RAG app runs on one Always Free VM as a CLI over SSH, with Chroma as the only permanent container and generation on Cloudflare Workers AI. Retrieval matches local; generation is weaker (6 pass, 1 fail against 7 pass, 0 fail). A clean redeployment on a second VM is not done and is planned for 1.8.7.
+**Lessons:** notes under `notes/` are part of the indexed corpus, so quoting a known-answer query word for word, or repeating one topic heavily, can outrank the real answer document (this failed CI in 1.8.4); a smoke check that starts what it checks hides the failure it exists to find (fixed with `--no-deps`); check what a test actually exercises before repeating its result (the 256 MB kill proved the per-container cap, not the 700 MB limit); do not state a cause that was not observed (the slow image send and the one Docker credentials error). **Deferred:** see the carried-forward table in `notes/oci-deployment-overview.md`.
+
 ## Story 1.9 (Package layout: plugin domains and module grouping) - COMPLETE
 
 - **1.9.1 (Study)**: inventory of `src/eai/` (12 top-level modules and 7 subpackages, not the 17

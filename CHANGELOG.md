@@ -143,6 +143,14 @@ All notable changes to this project will be documented in this file.
 - `notes/package-layout-overview.md` — Story 1.9 inventory, target layout, old-to-new path table, baselines, per-sub-task results, lessons and deferred items (1.9.1 to 1.9.6)
 - Characterization tests that pin the exact grounded prompt text, whitespace included, so a change to it must be deliberate (1.9.7)
 - `llm.prompt` in `config.yml` and `AppConfig` (`PromptConfig`: `template`, `source_format`, `context_separator`): the grounded prompt text and the per-chunk citation format are now configuration, a documented exception to Story 1.9's no-config-change rule. The defaults reproduce the previous hard-coded prompt exactly (pinned by tests); a template without `{context}` / `{question}` or a source format without `{source}` / `{text}` fails at load. Placeholders are filled in one pass over the template, so chunk text that contains `{question}` is not substituted. Every evaluation results file now records the prompt used (1.9.7)
+- `notes/oci-deployment-overview.md` - Story 1.8 study, lab, decisions, test results, known limitations (each tagged measured, single run, estimate, untested or third-party), open questions and the carried-forward table (1.8.1 to 1.8.6)
+- `docker-compose.prod.yml`: production stack for the OCI VM. Chroma runs permanently (`restart: unless-stopped`, 512m); the app is a CLI image run as one-off containers (`cli` profile, 700m); no ports are published (1.8.3)
+- `scripts/vm-bootstrap.sh`: installs Docker and the Compose plugin, adds the login user to the `docker` group, creates a permanent 2 GB swapfile and the deploy directory; safe to run more than once (1.8.3)
+- `make deploy-bootstrap`, `deploy-image`, `deploy-sync`, `deploy-up`, `deploy-index`, `deploy-query`, `deploy-status`, `deploy-down` and `deploy-stack`, which run over SSH with the VM address read from `terraform output` (1.8.3)
+- `cloudflare` LLM provider (`eai/llm/providers/cloudflare.py`, Cloudflare Workers AI over `urllib`) and the `EAI_LLM_PROVIDER` / `EAI_LLM_MODEL_NAME` overrides in `AppConfig.load()`; 8 override tests and 15 provider tests, so `make test-fast` went from 339 to 362 passed (1.8.4)
+- `eval/baselines/vm-cloudflare-llama32-3b.json`: VM golden-set baseline over 3 runs with `@cf/meta/llama-3.2-3b-instruct` (6 pass, 1 fail, 1 xfail, 1 xpass; hit 1.00, recall 1.00, MRR 0.81) (1.8.4)
+- README "Deploying to OCI" section: command table, one-time setup by hand and VM troubleshooting, written from the commands actually run and not yet proven on a clean second VM (1.8.6)
+- `scripts/vm-smoke.sh` and `make deploy-smoke`: a health check run over SSH that exits non-zero on failure (1.8.4)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -193,6 +201,7 @@ All notable changes to this project will be documented in this file.
 - README Project Structure, plugin how-to paths and the notes that describe the layout updated for the new packages (1.9.6)
 - `llm/prompts.py` merged into `llm/base.py`: `build_grounded_prompt` is now the private helper `_build_grounded_prompt`, called by the new `LLMProvider.answer_from_context(question, documents, metadatas)`, which `answer_question` uses instead of building the prompt and calling `generate` itself; `tests/test_prompts.py` folded into `tests/test_llm.py` (1.9.7)
 - `LLMProvider.answer_from_context()` takes the prompt settings, and `answer_question` passes `config.llm.prompt`; `AppConfig.load()` reads `config.yml` as UTF-8 so the em dash in the prompt cannot be mangled (1.9.7)
+- `scripts/wait-for-a1-capacity.sh` now targets the A1 configuration with the Ubuntu 24.04 aarch64 image dated 2026.09.18 and an instance named `capstone-compute-a1` (1.8.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -269,6 +278,9 @@ All notable changes to this project will be documented in this file.
 - The README told readers to use `make down -v`, which is not a valid way to remove volumes; it now gives `docker compose --profile dbs down -v` (1.7.6)
 - The 13.85GB figure was repeated as the memory ceiling that ruled out 7B models; that is the host's RAM, and WSL2 only gets about 6.7GiB. Corrected in the progress log, the portfolio highlights and the RAG v1 retrieval notes (1.7.6)
 - Test collections `evaluation_live_test`, `generation_quality_test` and `retrieval_quality_test` are now reset before indexing, so chunks from older versions of the notes no longer accumulate (the live collection held 781 chunks against 735 expected, the generation one 858 against 770) (1.9.7)
+- `make deploy-smoke` started the services it was meant to check, so a stopped Chroma was not caught; it now runs the app with `--no-deps` and the stopped-Chroma case fails the check (1.8.5)
+- Four stale cross-references in `notes/oci-deployment-overview.md` and the image-transfer timing note corrected, and the Decisions rows for image delivery, exposure and the Chroma memory limit brought up to date (1.8.6)
+- `scripts/wait-for-a1-capacity.sh` reset its unknown-error streak on every pass, so the stop after 3 unrecognised errors in a row never triggered (1.8.7)
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
@@ -279,3 +291,7 @@ All notable changes to this project will be documented in this file.
 - `tests/test_evaluation_live.py` matches literal key phrases, so it is sensitive to the model's wording; `git-files-owned-by-root` failures seen in some 1.7.4 runs are unexplained
 - The golden set is small (9 cases, 8 scored) and Hit@k/Recall@k are already 1.00 at k=3 and k=5, so it cannot tell retrieval changes apart at those cutoffs; the keyphrase check is surface-level and wording-sensitive; evaluation is Chroma-only; the full test suite takes about 20 minutes
 - A new note under `notes/` that is tagged `primary` can change the model's wording and fail the live golden-set test (seen with a layout note in 1.9.1: 4 of 4 runs); name process and planning notes `*-overview.md` so `infer_doc_type()` tags them `meta`
+- On the VM, generation with `@cf/meta/llama-3.2-3b-instruct` is weaker than local: 6 pass, 1 fail, 1 xfail, 1 xpass against 7 pass, 0 fail, 2 xfail. The failing case (`git-files-owned-by-root`) answers the problem but never uses the word `chown`. Retrieval is identical (1.8.4)
+- The Cloudflare free plan allows 10,000 Neurons a day and then returns HTTP 429 (error 3036); that error is the only signal that the allowance is used up (1.8.4)
+- A failed indexing run leaves a partial index (600 of 819 chunks in the simulated disk-full test) and the compaction error does not mention disk space; recovery was not tested (1.8.5)
+- Host memory exhaustion on the VM is untested: the container limits add up to 1,212 MB on 952 MB of RAM, and the 256 MB kill test proved the per-container cap, not the 700 MB app limit (1.8.5)

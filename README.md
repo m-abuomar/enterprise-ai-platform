@@ -605,6 +605,75 @@ make compute-ssh      # SSH into the compute instance
 See `notes/oci-compute.md` for the full design writeup, decisions,
 gotchas encountered, and testing summary.
 
+## Deploying to OCI
+
+This section deploys the production image to the Always Free VM from Cloud Foundations (OCI). It is written from the commands actually run in Story 1.8; a clean redeployment on a second VM using only these commands is planned for Story 1.8.7, so until then it is proven once, not from scratch.
+
+The VM runs Chroma as a permanent container. The app is a CLI image, so each command starts a one-off container that exits. No ports are published and the only way in is SSH. The LLM is Cloudflare Workers AI, not the VM.
+
+Run every `make` command below from a host terminal at the repo root. `VM_IP` is read from `terraform output` in `infra/oci`, so the Terraform state must be present; to override it, add `VM_IP=<ip>` to the command.
+
+| Command | What it does |
+|---|---|
+| `make deploy-bootstrap` | installs Docker and the Compose plugin, adds the login user to the `docker` group (applies from the next SSH login), creates a permanent 2 GB swapfile and `~/eai`; safe to repeat |
+| `make deploy-image` | builds the production image and sends it over SSH (about 660 MB; 4m24s to 10m32s measured) |
+| `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
+| `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
+| `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
+| `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
+| `make deploy-status` | shows containers, memory, swap and disk |
+| `make deploy-smoke` | runs `scripts/vm-smoke.sh` and exits non-zero on failure |
+| `make deploy-down` | stops the stack and keeps the data volumes |
+| `make deploy-stack` | runs `deploy-bootstrap`, `deploy-image` and `deploy-up`; it does not create `.env` and does not index |
+
+First deployment order: `make deploy-stack`, then the one-time setup by hand (next part), then `make deploy-index`, then `make deploy-smoke`.
+
+`config.yml` and `notes/` are baked into the image, so a change to either needs `make deploy-image` before it reaches the VM.
+
+### One-time setup on the VM
+
+These steps are done by hand. Run `make deploy-stack` first, then do them in this order. The Cloudflare steps are written from the end result; the exact dashboard clicks and the method used to write `.env` were not recorded.
+
+**1. Create a Cloudflare API token and find your account ID.** Follow the [Workers AI REST API quick-start](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) and use its Workers AI token template. Keep the token out of notes, PRs and Jira.
+
+**2. Write `~/eai/.env` on the VM** (`make compute-ssh`, then edit the file with any editor) with four keys at first:
+
+```
+CLOUDFLARE_ACCOUNT_ID=<your account id>
+CLOUDFLARE_API_TOKEN=<your token>
+EAI_LLM_PROVIDER=cloudflare
+EAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct
+```
+
+Set the mode to 600 with `chmod 600 ~/eai/.env`. `make deploy-sync` never overwrites this file, and Compose reads it because every command runs from `~/eai`.
+
+**3. Index, then switch to offline mode.** Run `make deploy-index` with `HF_HUB_OFFLINE` unset, so the models download into the `hf-cache` volume. Only after that run finishes, add `HF_HUB_OFFLINE=1` as a fifth line in `.env`. Offline mode cannot download models, so setting it earlier makes the first index run fail.
+
+**Eval results folder (not needed for routine use).** The eval runs on the VM wrote JSON into `~/eai/results`, which was owned by uid 1000 so the container could write to it. The mount used was not recorded and `docker-compose.prod.yml` has none, so this is not documented as a command yet.
+
+### Troubleshooting the VM
+
+**SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead (`make compute-ssh`, then from `~/eai`). This command is derived from the Makefile and the Compose file, not copied from a recorded run:
+
+```bash
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag_pipeline < /dev/null > index.log 2>&1 &
+tail -f index.log
+```
+
+**Where the logs are.** Chroma's log is `docker logs eai-prod-chroma-1`. One-off app containers are started with `--rm`, so they leave no log afterwards; capture the output to a file as above.
+
+**A script piped over `ssh ... bash -s` stops early.** `docker compose run` reads stdin and swallows the rest of the script. Add `< /dev/null` to every `docker compose run` inside the script (`scripts/vm-smoke.sh` does this).
+
+**Queries fail with HTTP 429 from Cloudflare.** The free plan allows 10,000 Neurons a day and returns 429 (error 3036) when it is used up. That error is the only signal. Wait for the daily allowance to reset.
+
+**An index run fails part way.** In the simulated disk-full test the run ended with exit 1 and a compaction error that did not mention disk space, and the index held 600 of 819 chunks. Check `df -h /` with `make deploy-status`. Recovery from a partial index was not tested.
+
+**`make deploy-image` fails with `error getting credentials`.** Seen once, on the local machine, while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. The cause was not found; if it returns, restart Docker Desktop. If `docker` prints the WSL integration warning, turn on the distro under Docker Desktop, Settings, Resources, WSL Integration, then Apply & Restart.
+
+**The image send is slow.** Three sends took 4m24s, 5m39s and 10m32s for about 660 MB. The cause of the slower runs was not found.
+
+**`make deploy-smoke` fails with a `ValueError` and no message.** The smoke check prints nothing useful for this case. Run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
+
 ## Azure Foundations
 
 > **Note:** Azure work is for multi-cloud literacy (AZ-900/AI-102 exam

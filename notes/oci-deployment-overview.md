@@ -1,7 +1,12 @@
 # OCI Deployment Overview (Story 1.8)
 
 ## Summary
-(Fill in at 1.8.6.)
+
+Story 1.8 put the platform on one Oracle Cloud VM (`VM.Standard.E2.1.Micro`, 952 MB RAM, 2 GB swap, 45 GB disk) and checked it end to end. Chroma and the app run as containers from a production image sent over SSH, and the LLM is Cloudflare Workers AI `@cf/meta/llama-3.2-3b-instruct`, so it is not hosted on the VM.
+
+Retrieval on the VM matches local (hit 1.00, recall 1.00, MRR 0.81). Generation is weaker: 6 pass, 1 fail, 1 xfail, 1 xpass against 7 pass, 0 fail, 2 xfail locally (measured, 3 runs, 0 flaky). After a reboot, Docker, Chroma and swap came back by themselves with the 819-chunk index intact. Only port 22 answered from outside (bash TCP probe, not a full scan).
+
+Not yet proven: a full redeployment on a clean second VM using only the documented commands. That moved to 1.8.7, so the README is written from the commands actually run and is proven there. Known limits, how well each is known, and the items carried forward are under Known Limitations.
 
 ## Concepts
 ### Always Free compute (Oracle docs, page last modified 2026-06-12)
@@ -12,7 +17,7 @@
 - Idle reclamation: an instance is idle if, over 7 days, CPU (95th percentile) is below 20% and network is below 20% (memory below 20% applies to A1 only). Idle Always Free instances may be reclaimed.
 - "Out of host capacity" is described as temporary; the docs list upgrading to Pay as You Go as an option, with charges only above the Always Free limits.
 
-### Implications to test in 1.8.2 (not yet measured)
+### Implications that 1.8.2 tested (results under Setup)
 - 1 GB RAM and 1/8 OCPU is very small for torch, sentence-transformers, a reranker and Chroma together.
 - A mostly idle demo instance fits the idle definition and could be reclaimed.
 - E2 is x86_64, so the current image works as built; A1 would need an arm64 build.
@@ -55,7 +60,7 @@
 - Started and listening within 30 seconds. `docker stats`: 51.27 MiB (10% of the cap), 0% CPU, 6 processes.
 - Image: 826 MB on disk, 176 MB content. The pull was not timed separately.
 - Host after start: 303 MB used, 648 MB available.
-- These are idle numbers with no collection; memory with the real index is measured in 1.8.4.
+- These are idle numbers with no collection; memory with the real index was measured in 1.8.3 (Chroma peak 71 MiB with 819 chunks).
 
 ### Swap and image facts (2026-10-26)
 - A 2 GB swapfile was created on the VM by hand for the lab (`/swapfile`, not in `/etc/fstab`, so a reboot removes it). Swap sits on the network boot volume, so timings taken while swapping are pessimistic. Whether to make it permanent is a 1.8.3 decision.
@@ -80,7 +85,7 @@
 
 ### Persistence on the VM (2026-10-26)
 - `capstone_docs` held 798 chunks (all `notes/` files in the image, meta notes included, so not comparable with the local 98 primary figure). Chroma was removed with `docker rm -f` and recreated on the same `chroma-data` volume; the collection and the 798 count were identical afterwards. The recreated Chroma was up within 26 seconds and the host had 661 MB available.
-- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test is still to do in 1.8.5.
+- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test was done in 1.8.5 (see Test Results).
 
 ### Port exposure test (2026-10-26)
 - This replaces the planned "open one test port": the 1.8.1 decision is SSH-only, so the lab verified that nothing else is reachable.
@@ -147,7 +152,7 @@
 - First end-to-end query on the VM (Cloudflare): 2m42s. The answer for the Compose restart-policy question cited `dev-environment.md` but misstated `unless-stopped` (it said the container will not be restarted unless stopped explicitly).
 - Golden-set eval on the VM (`--repeats 3`, result in `eval/baselines/vm-cloudflare-llama32-3b.json`, commit 9466f9f): 6 pass, 1 fail, 1 xfail, 1 xpass, 0 flaky across 3 repeats; keyphrase 0.86, Hit@5 1.00, Recall@5 1.00, MRR 0.81. The local baseline (1.9.5, llama3.2): 7 pass, 0 fail, 2 xfail, MRR 0.81. Retrieval is identical, as expected (it does not depend on the LLM). Generation differs on two cases: `git-files-owned-by-root` fails deterministically (the answer names root but never `chown`, although the retrieved chunk contains `chown`) and `extra-hosts-host-gateway` passes unexpectedly (its `known_failing` reason is specific to llama3.2). The golden set was left unchanged on purpose: editing keywords or reasons would change what both baselines measured. Per-provider expectations are a 1.8.5 question. A single run took 5m09s; the 3-repeat run about 10 minutes (result-file timestamp 12:03:26 to log end 12:13:52 UTC; the log's first line was cut off).
 - Persistence on the prod compose (2026-10-29): `--force-recreate` gave a new container (ID changed, creation time changed), the same volume `eai-prod_chroma-data` at `/data`, and 819 chunks before and after, with `make deploy-smoke` passing both times. This covers recreating the container only; a VM reboot and a full `down` are 1.8.5.
-- Gotcha: `make deploy-image` took 10m32s (4m24s for the send in 1.8.2); only the top layer changed, but `docker save` sends the whole image every time. This supports OCIR, which sends only changed layers (still unverified: IAM policy and storage counting).
+- Image transfer timings for the same roughly 660 MB compressed image: 4m24s (1.8.2, send plus load), 5m39s (1.8.3, the whole `deploy-stack` including the Chroma pull), 10m32s (1.8.4, `deploy-image`). `docker save` sends the whole image every time, which does not explain why the third run took about twice as long; the link speed was not measured, so the cause is unknown. OCIR (changed layers only) stays the provisional answer for repeat deploys, still unverified: the IAM policy, and whether its storage counts against the 20 GB Always Free allowance.
 - Gotcha: one `make deploy-image` failed in 14s with `error getting credentials - err: exit status 1` while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. Cause not found (`credsStore` is `desktop.exe`, the helper is present). If it returns, restart Docker Desktop.
 - Gotcha: the results folder on the VM is owned by uid 1000 (`opc`), because the container runs as uid 1000 and `ubuntu` is uid 1001. `ubuntu` can read and copy files out, but deleting needs `sudo`.
 - Gotcha confirmed: `< /dev/null` on `docker compose run -T` stops it swallowing the rest of a script piped over `ssh ... bash -s` (the smoke script relies on it).
@@ -158,15 +163,15 @@
 |---|---|---|---|---|
 | Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | E2.1.Micro, conditional go for retrieval and reranking; the A1 retry stays optional (1.8.7) | Indexing and query completed in RAM-capped containers; see 1.8.2 conclusions | 1.8.2 (done) |
 | LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Hosted: Cloudflare Workers AI `@cf/meta/llama-3.2-3b-instruct` through the `cloudflare` provider; Groq is the fallback | Free plan stops at 10,000 Neurons per day instead of billing; no training on customer content per Cloudflare's docs; the laptop Ollama tunnel was never tested | 1.8.4 (done) |
-| Image delivery | Build on VM, OCIR, save/load over SSH | save/load works (4m24s, 660 MB); OCIR provisional for repeat deploys | OCIR sends only changed layers after the first push; IAM statement and storage cost still to check | 1.8.3 |
-| Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (external port scan) |
+| Image delivery | Build on VM, OCIR, save/load over SSH | save/load over SSH (`make deploy-image`) is the method in use: 4m24s, 5m39s and 10m32s for about 660 MB (the third run is unexplained); OCIR not adopted, optional in 1.8.7 | OCIR sends only changed layers after the first push; IAM statement and storage allowance still to check | 1.8.3 (chosen), OCIR check in 1.8.7 |
+| Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (done: bash TCP probe from outside, only port 22 answered; not a full scan) |
 | Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
 | `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
 | Client-only Chroma | Adopt, keep full `chromadb` | Keep full package | About 150MB of 3.17GB (estimate from 1.7.7) | not needed |
-| Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
+| Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; failure modes were checked in 1.8.5 (see Test Results) and host memory exhaustion is untested | 1.8.5 |
 
 ## Test Results
-### 1.8.5: VM verification so far (2026-10-29 to 2026-10-30)
+### 1.8.5: VM verification (2026-10-29 to 2026-10-31, Sydney time; timestamps marked UTC are UTC)
 - Reboot (`sudo reboot`, exit 0): the VM answered SSH again about a minute later (30s sleep plus a 29.9s wait loop; an estimate, not a precise measurement). Docker `active`, Chroma `healthy` without a manual start (restart policy `unless-stopped`, Docker enabled at boot), `/swapfile` on (swap used reset to 0). `make deploy-smoke` before and after: `SMOKE PASSED`, 819 chunks both times, 641 and 648 MB available.
 - Chroma stopped, first version of the smoke check: it reported `FAIL chroma container: unhealthy`, but the app container's `depends_on` started Chroma, so every later check passed and Chroma was running afterwards. A query on the VM therefore heals a stopped Chroma at the cost of the startup wait (seen in the smoke run's own container; not observed with a plain query). Make reported Error 1 and the shell exit code was 2.
 - Fix (5637d83): `--no-deps` on the smoke check's `docker compose run`. Two runs in a row against a stopped Chroma both failed (`FAIL chroma container: unhealthy`, `FAIL collection ... : ValueError`; the LLM check still passed) and Chroma stayed `Exited (0)`. `make deploy-up` restored it, 819 chunks. The `ValueError` text does not say what went wrong; printing the message is a backlog item.
@@ -185,24 +190,65 @@
 (1.8.5 closed; the clean-VM rebuild moves to 1.8.7.)
 
 ## Known Limitations
-(1.8.6.)
+
+Each item is tagged by how well it is known: **measured** (observed directly), **single run**, **estimate**, **untested**, or **third-party** (not checked against the vendor's own documentation).
+
+### Generation quality, cost and speed
+
+- **Generation quality on the VM is lower than local (measured, 3 runs, 0 flaky).** With Cloudflare `@cf/meta/llama-3.2-3b-instruct` the golden set gives 6 pass, 1 fail, 1 xfail, 1 xpass, against 7 pass, 0 fail, 2 xfail locally. Retrieval is identical (hit 1.00, recall 1.00, MRR 0.81). The failing case (`git-files-owned-by-root`) answers the problem but never uses the word `chown`. Source: `eval/baselines/vm-cloudflare-llama32-3b.json`. The golden set was deliberately left unchanged.
+- **One ad-hoc query got a wrong answer (single run).** It is not part of the golden set.
+- **Free allocation is 10,000 Neurons a day, then HTTP 429 (per Cloudflare's documentation).** About 900 queries a day is an **estimate** from assumed token counts, not a measurement.
+- **Latency is 2m36s to 2m52s per query (measured).** Each query starts a fresh process, so this includes start-up.
+- **Indexing took 8m35s for 798 chunks (cold) and 7m36s for 819 chunks (warm) (measured, one run each).**
+
+### Reliability and failure modes
+
+- **A failed indexing run leaves a partial index (measured in the simulated disk-full test: 600 of 819 chunks).** The run ended with exit 1 and a compaction error that never mentions disk space.
+- **Host memory exhaustion is untested.** The container limits add up to 1,212 MB on a host with 952 MB of RAM, backed by 2 GB of swap.
+- **The 256 MB kill test (exit 137) proved the per-container cap works, not the 700 MB limit set for the app container.**
+- **The smoke check prints no message when it fails with a `ValueError` (measured).**
+
+### Security and setup
+
+- **Only port 22 answers from outside (measured with a bash TCP probe, not a full port scan).** `rpcbind` listens on port 111 on the host; the probe did not show it answering from outside, but it was not a full scan.
+- **The setup is partly hand-made.** The Cloudflare token, `~/eai/.env`, the ownership of the results folder (container uid 1000, VM user uid 1001) and `HF_HUB_OFFLINE=1` (set only after the first online run) are all done by hand. Scripting or documenting them is planned for 1.8.7.
+- **There is one VM and one index, so there is no redundancy.**
+- **The claim that Pay as You Go accounts avoid idle reclamation is third-party (not checked against Oracle's documentation).**
+- **Image sends took 4m24s, 5m39s and 10m32s for about 660 MB (measured).** The cause of the slower third run was not found.
+
+### Carried forward
+
+| Item | Where |
+|---|---|
+| Full redeployment on a second VM using only documented commands | 1.8.7 |
+| Check what Always Free allows for a second VM (instance count, capacity) | 1.8.7 |
+| Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | 1.8.7 |
+| OCIR as an image path (IAM statement, storage allowance) | Optional, 1.8.7 |
+| Idle reclamation and Pay as You Go check from Oracle's own documentation | Optional, 1.8.7 |
+| A1.Flex retry (smaller request or longer interval) | Optional, 1.8.7 |
+| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | Optional, 1.8.7 |
+| Partial-index recovery, and indexing with host swap off | Optional, 1.8.7 |
+| Per-provider golden-set expectations | Later |
+| Placeholder database password and HTTP API without auth | Auth and security Story |
 
 ## Open Questions
-- Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?
-- Where does the LLM run?
-- How does the image reach the VM?
-- x86_64 (E2) vs arm64 (A1): any wheel or image problems?
-- Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?
-- Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?
-- How is the app exposed, and who can reach it?
-- Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?
+
+Answered from the Story 1.8 results, or marked as carried forward.
+
+- **Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?** Yes for indexing and querying in RAM-capped containers with 2 GB swap (measured: 819 chunks indexed, Chroma peak 71 MiB). Host memory exhaustion is untested; the container limits add up to 1,212 MB on 952 MB RAM.
+- **Where does the LLM run?** On Cloudflare Workers AI (`@cf/meta/llama-3.2-3b-instruct`) through the `cloudflare` provider, not on the VM. Groq is the fallback. Settled in 1.8.4.
+- **How does the image reach the VM?** Saved, compressed and loaded over SSH with `make deploy-image`: about 660 MB, 4m24s to 10m32s over three runs. OCIR is not adopted; checking it is optional in 1.8.7.
+- **x86_64 (E2) vs arm64 (A1): any wheel or image problems?** Not answered. The VM in use is x86_64, and arm64 only matters if A1.Flex is pursued. Carried forward (optional, 1.8.7).
+- **Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?** Not answered. The claim that Pay as You Go accounts avoid reclamation is third-party. Carried forward: check Oracle's own documentation (optional, 1.8.7).
+- **Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?** Not answered. 15 earlier attempts found no capacity. Carried forward: retry with a smaller request or a longer interval (optional, 1.8.7). No paid resources are planned.
+- **How is the app exposed, and who can reach it?** It is not exposed. It is an SSH-only CLI with no new ingress, and every port stays on 127.0.0.1. From outside, only port 22 answered in a bash TCP probe (not a full scan). Settled in 1.8.5.
+- **Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?** No. The `dbs` profile is not started on the VM, and a real `PGVECTOR_PASSWORD` is set first if it ever is. The `production` entrypoint runs as a CLI image over SSH, and the HTTP API stays a later story. Client-only Chroma is not adopted (see Decisions). The placeholder password and unauthenticated HTTP API go to the auth and security Story.
 
 ## Status
-1.8.1 complete (study). Open questions mapped to sub-tasks:
-- Fits in 1 GB RAM? -> 1.8.2 (measure Chroma, then the app with embedder and reranker)
-- LLM location -> decide in 1.8.2, implement in 1.8.3/1.8.4
-- Image delivery -> measure transfer in 1.8.2, implement in 1.8.3
-- OCIR storage vs the 20 GB Always Free Object Storage -> check Limits, Quotas and Usage in the Console during 1.8.2
-- x86_64 vs arm64 -> only if A1 is pursued (1.8.7)
-- Exposure -> decided (SSH-only); verify with an external port scan in 1.8.5
-- Idle reclamation, Pay as You Go and the A1 retry -> 1.8.7 (optional)
+
+1.8.1 to 1.8.5 are done (study, lab, build, build, test). 1.8.6 (review) is in progress: this file, the README "Deploying to OCI" section, the CHANGELOG, `docs/portfolio-highlights.md` and `notes/capstone-progress-log.md` are being closed out, and the final checks are still to run. 1.8.7 (rest and buffer) is to do.
+
+Carried into 1.8.7:
+- Full redeployment on a second VM using only documented commands, after checking what Always Free allows.
+- Scripting or documenting the hand-made setup (Cloudflare token and `~/eai/.env`, results folder `chown`, `HF_HUB_OFFLINE` timing).
+- Optional: A1.Flex retry, idle-reclamation and Pay as You Go check from Oracle's documentation, OCIR, readable errors, partial-index recovery.
