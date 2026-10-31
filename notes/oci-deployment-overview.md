@@ -166,7 +166,23 @@
 | Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
 
 ## Test Results
-(1.8.5.)
+### 1.8.5: VM verification so far (2026-10-29 to 2026-10-30)
+- Reboot (`sudo reboot`, exit 0): the VM answered SSH again about a minute later (30s sleep plus a 29.9s wait loop; an estimate, not a precise measurement). Docker `active`, Chroma `healthy` without a manual start (restart policy `unless-stopped`, Docker enabled at boot), `/swapfile` on (swap used reset to 0). `make deploy-smoke` before and after: `SMOKE PASSED`, 819 chunks both times, 641 and 648 MB available.
+- Chroma stopped, first version of the smoke check: it reported `FAIL chroma container: unhealthy`, but the app container's `depends_on` started Chroma, so every later check passed and Chroma was running afterwards. A query on the VM therefore heals a stopped Chroma at the cost of the startup wait (seen in the smoke run's own container; not observed with a plain query). Make reported Error 1 and the shell exit code was 2.
+- Fix (5637d83): `--no-deps` on the smoke check's `docker compose run`. Two runs in a row against a stopped Chroma both failed (`FAIL chroma container: unhealthy`, `FAIL collection ... : ValueError`; the LLM check still passed) and Chroma stayed `Exited (0)`. `make deploy-up` restored it, 819 chunks. The `ValueError` text does not say what went wrong; printing the message is a backlog item.
+- Exposure: from the laptop only port 22 answered; 80, 443, 8000, 8001, 11434 and 111 were closed or filtered (a bash TCP probe cannot tell the two apart; not a full port scan). On the VM `ss -tln` showed 22 and 111 (IPv4 and IPv6) and loopback DNS stubs; no Docker-published port.
+- Memory kill: the query path in a throwaway container with `--memory=256m --memory-swap=256m` ended `exit=137 oomkilled=true` after 1m54.6s with no output. Chroma and the VM were unaffected: the next `make deploy-smoke` passed (819 chunks, 659 MB available). This tests the per-container cap, not host memory exhaustion. The 256 MB cap was chosen to force a kill, so it does not validate the 700 MB limit in the prod compose file, and the failure is silent for the user (no output, exit 137). The 1.8.2 query-path peaks were 510 to 629 MiB.
+
+- Disk full (simulated): a throwaway Chroma 1.5.9 with `--tmpfs /data:size=5m` and a 256 MB cap, and the indexing job from the prod image (700 MB cap, HF offline) pointed at it; prod Chroma and the real disk were not involved. The job ran 23:46:47 to 23:53:34 UTC (6m47s from the log timestamps) and ended `exit=1`. 17 files loaded, 0 errored, then `adapter.upsert` raised a Chroma `InternalError: Error in compaction: Failed to apply logs to the metadata segment`. The message does not mention disk space. The data folder was at 96% (4.8M of 5.0M) while the job was still running.
+- A failed indexing run leaves a partial index: the throwaway held 600 chunks (a full index is 819) and nothing was rolled back. Whether re-running completes it was not tested here (chunk IDs are content hashes, so an upsert should add the rest, per 1.2). Caveat: a RAM-backed 5 MB folder is not a full real disk and could fail differently; the VM disk is 22% used (9.7 GB of 45 GB). After clean-up `make deploy-smoke` passed (819 chunks, 683 MB available).
+- Not tested: host memory exhaustion (the two container limits add up to 1,212 MB on 952 MB of RAM, so the kernel's OOM killer could pick any victim) and indexing with swap off on the host. Chroma peaked at 71 MiB (1.8.3), so the app container with its model files is the realistic risk.
+- Provider comparison: see the 1.8.4 section above (retrieval identical to the local baseline, generation differs on two cases, golden set left unchanged on purpose).
+
+- Clean-VM rebuild: not run in 1.8.5. Decision: moved to 1.8.7 as a full redeployment on a second VM, so the current VM stays untouched. Before provisioning, check what Always Free allows (instance count, capacity); not checked here.
+- Hand-made steps the rebuild must turn into documented commands: creating the Cloudflare API token in the dashboard and writing `~/eai/.env` (two credentials, the two overrides, mode 600); creating `~/eai/results` and `chown 1000:1000` on it; setting `HF_HUB_OFFLINE=1` only after the first index run has filled the `hf-cache` volume (offline mode cannot download models); the first-run image send (10m32s last time).
+- Not run in 1.8.5: the optional `rpcbind` check (port 111 listens on the VM but was closed from outside) and indexing with host swap off. Nothing was changed on the VM for either.
+
+(1.8.5 closed; the clean-VM rebuild moves to 1.8.7.)
 
 ## Known Limitations
 (1.8.6.)

@@ -76,7 +76,7 @@ except Exception as exc:
     bad += 1
 sys.exit(1 if bad else 0)
 '
-if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T \
+if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T --no-deps \
   -e SMOKE_COLLECTION="$COLLECTION" app python -c "$PY" < /dev/null; then
   fail "index/LLM check did not pass"
 fi
