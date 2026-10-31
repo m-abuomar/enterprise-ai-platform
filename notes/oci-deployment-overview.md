@@ -12,7 +12,7 @@
 - Idle reclamation: an instance is idle if, over 7 days, CPU (95th percentile) is below 20% and network is below 20% (memory below 20% applies to A1 only). Idle Always Free instances may be reclaimed.
 - "Out of host capacity" is described as temporary; the docs list upgrading to Pay as You Go as an option, with charges only above the Always Free limits.
 
-### Implications to test in 1.8.2 (not yet measured)
+### Implications that 1.8.2 tested (results under Setup)
 - 1 GB RAM and 1/8 OCPU is very small for torch, sentence-transformers, a reranker and Chroma together.
 - A mostly idle demo instance fits the idle definition and could be reclaimed.
 - E2 is x86_64, so the current image works as built; A1 would need an arm64 build.
@@ -55,7 +55,7 @@
 - Started and listening within 30 seconds. `docker stats`: 51.27 MiB (10% of the cap), 0% CPU, 6 processes.
 - Image: 826 MB on disk, 176 MB content. The pull was not timed separately.
 - Host after start: 303 MB used, 648 MB available.
-- These are idle numbers with no collection; memory with the real index is measured in 1.8.4.
+- These are idle numbers with no collection; memory with the real index was measured in 1.8.3 (Chroma peak 71 MiB with 819 chunks).
 
 ### Swap and image facts (2026-10-26)
 - A 2 GB swapfile was created on the VM by hand for the lab (`/swapfile`, not in `/etc/fstab`, so a reboot removes it). Swap sits on the network boot volume, so timings taken while swapping are pessimistic. Whether to make it permanent is a 1.8.3 decision.
@@ -80,7 +80,7 @@
 
 ### Persistence on the VM (2026-10-26)
 - `capstone_docs` held 798 chunks (all `notes/` files in the image, meta notes included, so not comparable with the local 98 primary figure). Chroma was removed with `docker rm -f` and recreated on the same `chroma-data` volume; the collection and the 798 count were identical afterwards. The recreated Chroma was up within 26 seconds and the host had 661 MB available.
-- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test is still to do in 1.8.5.
+- This matches the 1.7 fix (volume mounted at `/data`). A reboot-level test was done in 1.8.5 (see Test Results).
 
 ### Port exposure test (2026-10-26)
 - This replaces the planned "open one test port": the 1.8.1 decision is SSH-only, so the lab verified that nothing else is reachable.
@@ -147,7 +147,7 @@
 - First end-to-end query on the VM (Cloudflare): 2m42s. The answer for the Compose restart-policy question cited `dev-environment.md` but misstated `unless-stopped` (it said the container will not be restarted unless stopped explicitly).
 - Golden-set eval on the VM (`--repeats 3`, result in `eval/baselines/vm-cloudflare-llama32-3b.json`, commit 9466f9f): 6 pass, 1 fail, 1 xfail, 1 xpass, 0 flaky across 3 repeats; keyphrase 0.86, Hit@5 1.00, Recall@5 1.00, MRR 0.81. The local baseline (1.9.5, llama3.2): 7 pass, 0 fail, 2 xfail, MRR 0.81. Retrieval is identical, as expected (it does not depend on the LLM). Generation differs on two cases: `git-files-owned-by-root` fails deterministically (the answer names root but never `chown`, although the retrieved chunk contains `chown`) and `extra-hosts-host-gateway` passes unexpectedly (its `known_failing` reason is specific to llama3.2). The golden set was left unchanged on purpose: editing keywords or reasons would change what both baselines measured. Per-provider expectations are a 1.8.5 question. A single run took 5m09s; the 3-repeat run about 10 minutes (result-file timestamp 12:03:26 to log end 12:13:52 UTC; the log's first line was cut off).
 - Persistence on the prod compose (2026-10-29): `--force-recreate` gave a new container (ID changed, creation time changed), the same volume `eai-prod_chroma-data` at `/data`, and 819 chunks before and after, with `make deploy-smoke` passing both times. This covers recreating the container only; a VM reboot and a full `down` are 1.8.5.
-- Gotcha: `make deploy-image` took 10m32s (4m24s for the send in 1.8.2); only the top layer changed, but `docker save` sends the whole image every time. This supports OCIR, which sends only changed layers (still unverified: IAM policy and storage counting).
+- Image transfer timings for the same roughly 660 MB compressed image: 4m24s (1.8.2, send plus load), 5m39s (1.8.3, the whole `deploy-stack` including the Chroma pull), 10m32s (1.8.4, `deploy-image`). `docker save` sends the whole image every time, which does not explain why the third run took about twice as long; the link speed was not measured, so the cause is unknown. OCIR (changed layers only) stays the provisional answer for repeat deploys, still unverified: the IAM policy, and whether its storage counts against the 20 GB Always Free allowance.
 - Gotcha: one `make deploy-image` failed in 14s with `error getting credentials - err: exit status 1` while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. Cause not found (`credsStore` is `desktop.exe`, the helper is present). If it returns, restart Docker Desktop.
 - Gotcha: the results folder on the VM is owned by uid 1000 (`opc`), because the container runs as uid 1000 and `ubuntu` is uid 1001. `ubuntu` can read and copy files out, but deleting needs `sudo`.
 - Gotcha confirmed: `< /dev/null` on `docker compose run -T` stops it swallowing the rest of a script piped over `ssh ... bash -s` (the smoke script relies on it).
@@ -166,7 +166,7 @@
 | Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
 
 ## Test Results
-### 1.8.5: VM verification so far (2026-10-29 to 2026-10-30)
+### 1.8.5: VM verification (2026-10-29 to 2026-10-31, Sydney time; timestamps marked UTC are UTC)
 - Reboot (`sudo reboot`, exit 0): the VM answered SSH again about a minute later (30s sleep plus a 29.9s wait loop; an estimate, not a precise measurement). Docker `active`, Chroma `healthy` without a manual start (restart policy `unless-stopped`, Docker enabled at boot), `/swapfile` on (swap used reset to 0). `make deploy-smoke` before and after: `SMOKE PASSED`, 819 chunks both times, 641 and 648 MB available.
 - Chroma stopped, first version of the smoke check: it reported `FAIL chroma container: unhealthy`, but the app container's `depends_on` started Chroma, so every later check passed and Chroma was running afterwards. A query on the VM therefore heals a stopped Chroma at the cost of the startup wait (seen in the smoke run's own container; not observed with a plain query). Make reported Error 1 and the shell exit code was 2.
 - Fix (5637d83): `--no-deps` on the smoke check's `docker compose run`. Two runs in a row against a stopped Chroma both failed (`FAIL chroma container: unhealthy`, `FAIL collection ... : ValueError`; the LLM check still passed) and Chroma stayed `Exited (0)`. `make deploy-up` restored it, 819 chunks. The `ValueError` text does not say what went wrong; printing the message is a backlog item.
