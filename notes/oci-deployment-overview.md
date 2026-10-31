@@ -178,7 +178,11 @@
 - Not tested: host memory exhaustion (the two container limits add up to 1,212 MB on 952 MB of RAM, so the kernel's OOM killer could pick any victim) and indexing with swap off on the host. Chroma peaked at 71 MiB (1.8.3), so the app container with its model files is the realistic risk.
 - Provider comparison: see the 1.8.4 section above (retrieval identical to the local baseline, generation differs on two cases, golden set left unchanged on purpose).
 
-(1.8.5 continues: the clean-VM rebuild, and the optional rpcbind check.)
+- Clean-VM rebuild: not run in 1.8.5. Decision: moved to 1.8.7 as a full redeployment on a second VM, so the current VM stays untouched. Before provisioning, check what Always Free allows (instance count, capacity); not checked here.
+- Hand-made steps the rebuild must turn into documented commands: creating the Cloudflare API token in the dashboard and writing `~/eai/.env` (two credentials, the two overrides, mode 600); creating `~/eai/results` and `chown 1000:1000` on it; setting `HF_HUB_OFFLINE=1` only after the first index run has filled the `hf-cache` volume (offline mode cannot download models); the first-run image send (10m32s last time).
+- Not run in 1.8.5: the optional `rpcbind` check (port 111 listens on the VM but was closed from outside) and indexing with host swap off. Nothing was changed on the VM for either.
+
+(1.8.5 closed; the clean-VM rebuild moves to 1.8.7.)
 
 ## Known Limitations
 (1.8.6.)
