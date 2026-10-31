@@ -1,7 +1,12 @@
 # OCI Deployment Overview (Story 1.8)
 
 ## Summary
-(Fill in at 1.8.6.)
+
+Story 1.8 put the platform on one Oracle Cloud VM (`VM.Standard.E2.1.Micro`, 952 MB RAM, 2 GB swap, 45 GB disk) and checked it end to end. Chroma and the app run as containers from a production image sent over SSH, and the LLM is Cloudflare Workers AI `@cf/meta/llama-3.2-3b-instruct`, so it is not hosted on the VM.
+
+Retrieval on the VM matches local (hit 1.00, recall 1.00, MRR 0.81). Generation is weaker: 6 pass, 1 fail, 1 xfail, 1 xpass against 7 pass, 0 fail, 2 xfail locally (measured, 3 runs, 0 flaky). After a reboot, Docker, Chroma and swap came back by themselves with the 819-chunk index intact. Only port 22 answered from outside (bash TCP probe, not a full scan).
+
+Not yet proven: a full redeployment on a clean second VM using only the documented commands. That moved to 1.8.7, so the README is written from the commands actually run and is proven there. Known limits, how well each is known, and the items carried forward are under Known Limitations.
 
 ## Concepts
 ### Always Free compute (Oracle docs, page last modified 2026-06-12)
@@ -158,12 +163,12 @@
 |---|---|---|---|---|
 | Shape | E2.1.Micro (have it) vs A1.Flex (12 GB, never had capacity) | E2.1.Micro, conditional go for retrieval and reranking; the A1 retry stays optional (1.8.7) | Indexing and query completed in RAM-capped containers; see 1.8.2 conclusions | 1.8.2 (done) |
 | LLM location | Local on A1, remote Ollama, hosted provider, retrieval-only | Hosted: Cloudflare Workers AI `@cf/meta/llama-3.2-3b-instruct` through the `cloudflare` provider; Groq is the fallback | Free plan stops at 10,000 Neurons per day instead of billing; no training on customer content per Cloudflare's docs; the laptop Ollama tunnel was never tested | 1.8.4 (done) |
-| Image delivery | Build on VM, OCIR, save/load over SSH | save/load works (4m24s, 660 MB); OCIR provisional for repeat deploys | OCIR sends only changed layers after the first push; IAM statement and storage cost still to check | 1.8.3 |
-| Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (external port scan) |
+| Image delivery | Build on VM, OCIR, save/load over SSH | save/load over SSH (`make deploy-image`) is the method in use: 4m24s, 5m39s and 10m32s for about 660 MB (the third run is unexplained); OCIR not adopted, optional in 1.8.7 | OCIR sends only changed layers after the first push; IAM statement and storage allowance still to check | 1.8.3 (chosen), OCIR check in 1.8.7 |
+| Exposure | Public endpoint, SSH tunnel, SSH-only CLI | SSH-only CLI; no new ingress; keep every port on 127.0.0.1 | No endpoint exists; loopback bindings already in place | 1.8.5 (done: bash TCP probe from outside, only port 22 answered; not a full scan) |
 | Placeholder DB password | Replace now, defer | Do not start the `dbs` profile on the VM; if it is ever started, set a real `PGVECTOR_PASSWORD` in the VM `.env` before the first start | pgvector is comparison-only; new volume reads the password on first creation | 1.8.3 |
 | `production` entrypoint | Runnable CLI image, HTTP API | Runnable CLI image run over SSH; HTTP API stays a later story | An API is out of scope for this Story | 1.8.3 |
 | Client-only Chroma | Adopt, keep full `chromadb` | Keep full package | About 150MB of 3.17GB (estimate from 1.7.7) | not needed |
-| Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; revisit with the failure modes | 1.8.5 |
+| Chroma memory limit | 512m (current), 256m | Keep 512m for now | Measured peak 71 MiB with 819 chunks indexed. The limit is a cap, not a reservation, so a lower value only changes where an OOM kill lands if Chroma grows; failure modes were checked in 1.8.5 (see Test Results) and host memory exhaustion is untested | 1.8.5 |
 
 ## Test Results
 ### 1.8.5: VM verification (2026-10-29 to 2026-10-31, Sydney time; timestamps marked UTC are UTC)
@@ -227,21 +232,23 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 | Placeholder database password and HTTP API without auth | Auth and security Story |
 
 ## Open Questions
-- Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?
-- Where does the LLM run?
-- How does the image reach the VM?
-- x86_64 (E2) vs arm64 (A1): any wheel or image problems?
-- Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?
-- Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?
-- How is the app exposed, and who can reach it?
-- Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?
+
+Answered from the Story 1.8 results, or marked as carried forward.
+
+- **Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?** Yes for indexing and querying in RAM-capped containers with 2 GB swap (measured: 819 chunks indexed, Chroma peak 71 MiB). Host memory exhaustion is untested; the container limits add up to 1,212 MB on 952 MB RAM.
+- **Where does the LLM run?** On Cloudflare Workers AI (`@cf/meta/llama-3.2-3b-instruct`) through the `cloudflare` provider, not on the VM. Groq is the fallback. Settled in 1.8.4.
+- **How does the image reach the VM?** Saved, compressed and loaded over SSH with `make deploy-image`: about 660 MB, 4m24s to 10m32s over three runs. OCIR is not adopted; checking it is optional in 1.8.7.
+- **x86_64 (E2) vs arm64 (A1): any wheel or image problems?** Not answered. The VM in use is x86_64, and arm64 only matters if A1.Flex is pursued. Carried forward (optional, 1.8.7).
+- **Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?** Not answered. The claim that Pay as You Go accounts avoid reclamation is third-party. Carried forward: check Oracle's own documentation (optional, 1.8.7).
+- **Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?** Not answered. 15 earlier attempts found no capacity. Carried forward: retry with a smaller request or a longer interval (optional, 1.8.7). No paid resources are planned.
+- **How is the app exposed, and who can reach it?** It is not exposed. It is an SSH-only CLI with no new ingress, and every port stays on 127.0.0.1. From outside, only port 22 answered in a bash TCP probe (not a full scan). Settled in 1.8.5.
+- **Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?** No. The `dbs` profile is not started on the VM, and a real `PGVECTOR_PASSWORD` is set first if it ever is. The `production` entrypoint runs as a CLI image over SSH, and the HTTP API stays a later story. Client-only Chroma is not adopted (see Decisions). The placeholder password and unauthenticated HTTP API go to the auth and security Story.
 
 ## Status
-1.8.1 complete (study). Open questions mapped to sub-tasks:
-- Fits in 1 GB RAM? -> 1.8.2 (measure Chroma, then the app with embedder and reranker)
-- LLM location -> decide in 1.8.2, implement in 1.8.3/1.8.4
-- Image delivery -> measure transfer in 1.8.2, implement in 1.8.3
-- OCIR storage vs the 20 GB Always Free Object Storage -> check Limits, Quotas and Usage in the Console during 1.8.2
-- x86_64 vs arm64 -> only if A1 is pursued (1.8.7)
-- Exposure -> decided (SSH-only); verify with an external port scan in 1.8.5
-- Idle reclamation, Pay as You Go and the A1 retry -> 1.8.7 (optional)
+
+1.8.1 to 1.8.5 are done (study, lab, build, build, test). 1.8.6 (review) is in progress: this file, the README "Deploying to OCI" section, the CHANGELOG, `docs/portfolio-highlights.md` and `notes/capstone-progress-log.md` are being closed out, and the final checks are still to run. 1.8.7 (rest and buffer) is to do.
+
+Carried into 1.8.7:
+- Full redeployment on a second VM using only documented commands, after checking what Always Free allows.
+- Scripting or documenting the hand-made setup (Cloudflare token and `~/eai/.env`, results folder `chown`, `HF_HUB_OFFLINE` timing).
+- Optional: A1.Flex retry, idle-reclamation and Pay as You Go check from Oracle's documentation, OCIR, readable errors, partial-index recovery.
