@@ -16,7 +16,7 @@ on Oracle Cloud.
 | 1 | Foundations (Python, Git/GitHub, AI/ML fundamentals, local dev env) | ✅ Done |
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
-| 4 | Enterprise RAG (hybrid search, reranking, evaluation, containerization) | 🔄 In progress (hybrid search, reranking and evaluation done) |
+| 4 | Enterprise RAG (hybrid search, reranking, evaluation, containerization) | ✅ Done |
 | 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
