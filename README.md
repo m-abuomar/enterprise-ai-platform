@@ -607,11 +607,11 @@ gotchas encountered, and testing summary.
 
 ## Deploying to OCI
 
-This section deploys the production image to the Always Free VM from Cloud Foundations (OCI). It is written from the commands actually run in Story 1.8; a clean redeployment on a second VM using only these commands is planned for Story 1.8.7, so until then it is proven once, not from scratch.
+This section deploys the production image to the Always Free VM from Cloud Foundations (OCI). It is written from the commands actually run in Story 1.8. Story 1.8.7 repeated the deployment on a second, freshly launched VM. The deploy-stack, index, smoke-check and eval steps were run there as written below; `vm-env` and the extended smoke check were tested on that VM, but `vm-env init` was run there only as the one-off command it wraps, not through the script.
 
 The VM runs Chroma as a permanent container. The app is a CLI image, so each command starts a one-off container that exits. No ports are published and the only way in is SSH. The LLM is Cloudflare Workers AI, not the VM.
 
-Run every `make` command below from a host terminal at the repo root. `VM_IP` is read from `terraform output` in `infra/oci`, so the Terraform state must be present; to override it, add `VM_IP=<ip>` to the command.
+Run every `make` command below from a host terminal at the repo root. By default the `deploy-*` targets act on the Terraform-managed first VM: `VM_IP` is read from `terraform output` in `infra/oci`, so the Terraform state must be present. To act on another VM, add `VM_NAME=<instance name>`; the IP is looked up from OCI and never needs to be copied. `VM_IP=<ip>` still overrides both.
 
 | Command | What it does |
 |---|---|
@@ -622,43 +622,54 @@ Run every `make` command below from a host terminal at the repo root. `VM_IP` is
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
 | `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
 | `make deploy-status` | shows containers, memory, swap and disk |
-| `make deploy-smoke` | runs `scripts/vm-smoke.sh` and exits non-zero on failure |
+| `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, memory) and exits non-zero on failure |
 | `make deploy-down` | stops the stack and keeps the data volumes |
 | `make deploy-stack` | runs `deploy-bootstrap`, `deploy-image` and `deploy-up`; it does not create `.env` and does not index |
+| `make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]` | launches one more instance (default shape `VM.Standard.E2.1.Micro`) in the same subnet and availability domain as the first VM, retrying on "out of capacity", and prints the new IP; refuses a name already in use and suggests the next free one |
+| `make vm-terminate VM_NAME=<name>` | terminates one extra instance and deletes its boot volume after you type its name; refuses the Terraform-managed first VM |
+| `make vm-ip [VM_NAME=<name>]` | prints the public IP of a running instance (the first VM without a name) |
+| `make vm-env VM_ACTION=init\|offline-on\|offline-off\|keys [VM_NAME=<name>]` | manages `~/eai/.env` on the VM without showing secrets: `init` prompts for the Cloudflare account ID and token (hidden) and refuses if `.env` exists; `offline-on` adds `HF_HUB_OFFLINE=1` and refuses unless both models are cached; `offline-off` removes it; `keys` prints key names only |
 
-First deployment order: `make deploy-stack`, then the one-time setup by hand (next part), then `make deploy-index`, then `make deploy-smoke`.
+Order for a new VM: `make vm-launch VM_NAME=<name>` (only for a VM other than the first), `make deploy-stack VM_NAME=<name>`, `make vm-env VM_ACTION=init VM_NAME=<name>` (one-time setup, next part), `make deploy-index VM_NAME=<name>`, one `make deploy-query VM_NAME=<name> QUESTION='...'` while offline mode is still off so the reranker model is cached, `make vm-env VM_ACTION=offline-on VM_NAME=<name>`, then `make deploy-smoke VM_NAME=<name>`. For the first VM, leave out `VM_NAME`.
 
 `config.yml` and `notes/` are baked into the image, so a change to either needs `make deploy-image` before it reaches the VM.
 
 ### One-time setup on the VM
 
-These steps are done by hand. Run `make deploy-stack` first, then do them in this order. The Cloudflare steps are written from the end result; the exact dashboard clicks and the method used to write `.env` were not recorded.
+The Cloudflare token is created by hand; everything else below uses `make` targets. Run `make deploy-stack` first, then do these in order. Add `VM_NAME=<name>` to every `make` command for a VM other than the first.
 
-**1. Create a Cloudflare API token and find your account ID.** Follow the [Workers AI REST API quick-start](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) and use its Workers AI token template. Keep the token out of notes, PRs and Jira.
+**1. Create a Cloudflare API token and find your account ID.** In the Cloudflare dashboard open [Workers AI](https://dash.cloudflare.com/?to=/:account/ai/workers-ai), select **Use REST API**, select **Create a Workers AI API Token**, review the prefilled information, select **Create API Token**, then **Copy API Token**. Copy the **Account ID** shown under **Get Account ID** on the same page. These clicks are taken from Cloudflare's [Workers AI REST API quick-start](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) as it read on 1 November 2026, not recorded from the Story 1.8 run. Keep the token out of notes, PRs and Jira.
 
-**2. Write `~/eai/.env` on the VM** (`make compute-ssh`, then edit the file with any editor) with four keys at first:
+**2. Write `~/eai/.env`.** Run `make vm-env VM_ACTION=init` (with `VM_NAME=<name>` if needed). It asks for the account ID and the token at hidden prompts and writes four keys with mode 600: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EAI_LLM_PROVIDER=cloudflare` and `EAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct`. It refuses if `.env` already exists. `make vm-env VM_ACTION=keys` prints the key names only. `make deploy-sync` never overwrites this file, and Compose reads it because every command runs from `~/eai`.
 
+**3. Index, cache the reranker, then switch to offline mode.** Run `make deploy-index` with `HF_HUB_OFFLINE` unset, so the models download into the `hf-cache` volume (7m39s on the second VM, cold). Then run one `make deploy-query QUESTION='...'` while offline mode is still off. Only then run `make vm-env VM_ACTION=offline-on`, which adds `HF_HUB_OFFLINE=1` and refuses unless both models are in `hf-cache` (`FORCE=1` overrides). Offline mode cannot download models, so setting it earlier makes model loads fail.
+
+What was observed on the second VM: right after indexing, with offline mode on, a query failed loading the reranker model (`cross-encoder/ms-marco-MiniLM-L-6-v2`); after one query with offline mode off, the same query passed and both models were in `hf-cache`. The cache was not listed before that query, so whether indexing alone caches the reranker was not checked. `make deploy-smoke` now loads both models, so it fails in this situation.
+
+**Eval on the VM (optional).** Create the results folder once, owned by the container user (uid 1000; the login user is uid 1001, so `sudo` is needed):
+
+```bash
+mkdir -p ~/eai/results && sudo chown 1000:1000 ~/eai/results
 ```
-CLOUDFLARE_ACCOUNT_ID=<your account id>
-CLOUDFLARE_API_TOKEN=<your token>
-EAI_LLM_PROVIDER=cloudflare
-EAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct
+
+Then run the eval detached from `~/eai`, mounting that folder over the image's `eval/results`:
+
+```bash
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T -v "$HOME/eai/results:/app/eval/results" app python -m eai.scripts.rag_eval --repeats 3 --tag <label> < /dev/null > eval.log 2>&1 &
 ```
 
-Set the mode to 600 with `chmod 600 ~/eai/.env`. `make deploy-sync` never overwrites this file, and Compose reads it because every command runs from `~/eai`.
-
-**3. Index, then switch to offline mode.** Run `make deploy-index` with `HF_HUB_OFFLINE` unset, so the models download into the `hf-cache` volume. Only after that run finishes, add `HF_HUB_OFFLINE=1` as a fifth line in `.env`. Offline mode cannot download models, so setting it earlier makes the first index run fail.
-
-**Eval results folder (not needed for routine use).** The eval runs on the VM wrote JSON into `~/eai/results`, which was owned by uid 1000 so the container could write to it. The mount used was not recorded and `docker-compose.prod.yml` has none, so this is not documented as a command yet.
+It writes `~/eai/results/<timestamp>-<label>.json`. The 3-run golden set took about 9 minutes on the second VM (Cloudflare Llama 3.2 3B) and matched the first VM's baseline: 6 pass, 1 fail (`git-files-owned-by-root`), 1 xfail, 1 xpass, keyphrase 0.86, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. `eval/golden_set.yaml` is baked into the image; `--dataset` also accepts a path under the mounted folder. To keep a result as a baseline, copy it to `eval/baselines/` with `scp`, and check the file for IPs, OCIDs and account IDs before committing.
 
 ### Troubleshooting the VM
 
-**SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead (`make compute-ssh`, then from `~/eai`). This command is derived from the Makefile and the Compose file, not copied from a recorded run:
+**SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead: SSH to the VM and `cd ~/eai` (for a VM other than the first, `ssh -i ~/.ssh/oci_capstone_compute ubuntu@"$(./scripts/vm-ip.sh <name>)"`). This command was derived from the Makefile and the Compose file and then run once on the second VM, where it produced the same output as the foreground run:
 
 ```bash
 nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag_pipeline < /dev/null > index.log 2>&1 &
 tail -f index.log
 ```
+
+On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 UTC; the container was gone between the 06:51:55 and 06:54:13 checks), against 7m39s for the foreground run. `index.log` held only the container start-up lines at the 06:36 check and was last written at 06:42:31, about 21m40s in; the container kept running, with disk I/O still rising, until after 06:51:55. The collection stayed at 886 chunks after the second run. The cause of the longer run was not found. Differences from the foreground run were offline mode on, output redirected to a file, swap in use (765 MB at one check) and an index that already held the chunks. Check progress with `docker stats --no-stream` on the VM, not with the log.
 
 **Where the logs are.** Chroma's log is `docker logs eai-prod-chroma-1`. One-off app containers are started with `--rm`, so they leave no log afterwards; capture the output to a file as above.
 
@@ -668,9 +679,11 @@ tail -f index.log
 
 **An index run fails part way.** In the simulated disk-full test the run ended with exit 1 and a compaction error that did not mention disk space, and the index held 600 of 819 chunks. Check `df -h /` with `make deploy-status`. Recovery from a partial index was not tested.
 
-**`make deploy-image` fails with `error getting credentials`.** Seen once, on the local machine, while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. The cause was not found; if it returns, restart Docker Desktop. If `docker` prints the WSL integration warning, turn on the distro under Docker Desktop, Settings, Resources, WSL Integration, then Apply & Restart.
+**`make deploy-image` fails with `error getting credentials`.** Seen once, on the local machine, while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. The cause was not found; if it returns, restart Docker Desktop. It did not appear during the second VM's `make deploy-stack`. If `docker` prints the WSL integration warning, turn on the distro under Docker Desktop, Settings, Resources, WSL Integration, then Apply & Restart.
 
-**The image send is slow.** Three sends took 4m24s, 5m39s and 10m32s for about 660 MB. The cause of the slower runs was not found.
+**The image send is slow.** Three sends took 4m24s, 5m39s and 10m32s for about 660 MB. The cause of the slower runs was not found. A full `make deploy-stack` on the second VM took 16m43s (the steps were not timed separately).
+
+**`make deploy-smoke` prints `FAIL reranker model` or `FAIL embedding model`.** The message is an `OSError` about huggingface.co: offline mode is on and that model is not in `hf-cache`. On the second VM the same error from a query was cleared by running `make vm-env VM_ACTION=offline-off`, one `make deploy-query`, then `make vm-env VM_ACTION=offline-on`.
 
 **`make deploy-smoke` fails with a `ValueError` and no message.** The smoke check prints nothing useful for this case. Run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
 
