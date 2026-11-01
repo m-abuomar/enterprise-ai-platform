@@ -151,6 +151,11 @@ All notable changes to this project will be documented in this file.
 - `eval/baselines/vm-cloudflare-llama32-3b.json`: VM golden-set baseline over 3 runs with `@cf/meta/llama-3.2-3b-instruct` (6 pass, 1 fail, 1 xfail, 1 xpass; hit 1.00, recall 1.00, MRR 0.81) (1.8.4)
 - README "Deploying to OCI" section: command table, one-time setup by hand and VM troubleshooting, written from the commands actually run and not yet proven on a clean second VM (1.8.6)
 - `scripts/vm-smoke.sh` and `make deploy-smoke`: a health check run over SSH that exits non-zero on failure (1.8.4)
+- `scripts/launch-oci-instance.sh`, `scripts/terminate-oci-instance.sh` and `scripts/vm-ip.sh`, with `make vm-launch`, `vm-terminate` and `vm-ip`: launch and terminate extra OCI instances by name and look up a VM's IP by name; the launch script reads the compartment, subnet, availability domain and image from the existing setup, suggests the next free name when one is taken, and reuses the retry loop for "out of capacity". Tested on `VM.Standard.E2.1.Micro`; the A1 path is untested
+- `VM_NAME=<name>` for the `deploy-*` targets, so any VM can be targeted without copying its IP; without it the first VM is used as before
+- `scripts/vm-env.sh` and `make vm-env`: create `~/eai/.env` from hidden prompts, switch `HF_HUB_OFFLINE` on and off (refusing unless both models are cached) and list key names, without showing secrets
+- `scripts/vm-smoke.sh` now also loads the reranker and the embedding provider, so a model missing from the offline cache fails the check
+- `eval/baselines/vm2-cloudflare-llama32-3b.json`: golden-set baseline from the second VM over 3 runs, matching the first VM's counts and metrics
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -202,6 +207,7 @@ All notable changes to this project will be documented in this file.
 - `llm/prompts.py` merged into `llm/base.py`: `build_grounded_prompt` is now the private helper `_build_grounded_prompt`, called by the new `LLMProvider.answer_from_context(question, documents, metadatas)`, which `answer_question` uses instead of building the prompt and calling `generate` itself; `tests/test_prompts.py` folded into `tests/test_llm.py` (1.9.7)
 - `LLMProvider.answer_from_context()` takes the prompt settings, and `answer_question` passes `config.llm.prompt`; `AppConfig.load()` reads `config.yml` as UTF-8 so the em dash in the prompt cannot be mangled (1.9.7)
 - `scripts/wait-for-a1-capacity.sh` now targets the A1 configuration with the Ubuntu 24.04 aarch64 image dated 2026.09.18 and an instance named `capstone-compute-a1` (1.8.7)
+- `scripts/wait-for-a1-capacity.sh` removed: `scripts/launch-oci-instance.sh` has the same retry loop with the instance name and shape as parameters. The A1 path through the new script has not been run
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -281,6 +287,7 @@ All notable changes to this project will be documented in this file.
 - `make deploy-smoke` started the services it was meant to check, so a stopped Chroma was not caught; it now runs the app with `--no-deps` and the stopped-Chroma case fails the check (1.8.5)
 - Four stale cross-references in `notes/oci-deployment-overview.md` and the image-transfer timing note corrected, and the Decisions rows for image delivery, exposure and the Chroma memory limit brought up to date (1.8.6)
 - `scripts/wait-for-a1-capacity.sh` reset its unknown-error streak on every pass, so the stop after 3 unrecognised errors in a row never triggered (1.8.7)
+- The README told you to switch to offline mode right after indexing; on a freshly deployed VM a query then failed loading the reranker model until one query had run with offline mode off. The README now documents that order
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
@@ -295,3 +302,4 @@ All notable changes to this project will be documented in this file.
 - The Cloudflare free plan allows 10,000 Neurons a day and then returns HTTP 429 (error 3036); that error is the only signal that the allowance is used up (1.8.4)
 - A failed indexing run leaves a partial index (600 of 819 chunks in the simulated disk-full test) and the compaction error does not mention disk space; recovery was not tested (1.8.5)
 - Host memory exhaustion on the VM is untested: the container limits add up to 1,212 MB on 952 MB of RAM, and the 256 MB kill test proved the per-container cap, not the 700 MB app limit (1.8.5)
+- The generation-quality test that pins the unassisted weakness with the reranker off (the `primacy-bias` case in `tests/test_generation_quality.py`) now XPASSes: the full suite was 375 passed, 1 xfailed, 1 xpassed, against 375 passed and 2 xfailed at 1.8.6. Three runs of that test file passed it; with the `notes/` folder from before the 1.8.7 branch it XFAILed in 3 of 3 runs. Which notes edit changed it was not isolated. The xfail is not strict, so the suite passes either way.

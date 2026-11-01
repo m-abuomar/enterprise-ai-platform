@@ -1,0 +1,657 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-11-01T06:00:51.814849+00:00",
+  "finished_at": "2026-11-01T06:09:58.881878+00:00",
+  "dataset": "eval/golden_set.yaml",
+  "k": 5,
+  "repeats": 3,
+  "config": {
+    "vector_db": "chroma",
+    "chunking": {
+      "strategy": "recursive",
+      "chunk_size": 500,
+      "chunk_overlap": 50
+    },
+    "embedding": {
+      "provider": "sentence_transformers",
+      "model_name": null
+    },
+    "llm": {
+      "provider": "cloudflare",
+      "model_name": "@cf/meta/llama-3.2-3b-instruct",
+      "temperature": 0.0,
+      "keep_alive": "2m",
+      "prompt": {
+        "template": "You are answering questions using only the provided context.\nCite the source filename for any claim you make. If the context doesn't\ncontain the answer, say so — do not guess.\n\nContext:\n{context}\n\nQuestion: {question}\nAnswer:",
+        "source_format": "[Source: {source}]\n{text}",
+        "context_separator": "\n\n"
+      }
+    },
+    "retrieval": {
+      "top_k": 5,
+      "doc_type": "primary",
+      "mode": "vector"
+    },
+    "hybrid_search": {
+      "rrf_k": 60,
+      "candidate_depth": 50
+    },
+    "reranker": {
+      "enabled": true,
+      "model_name": "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    },
+    "evaluation": {
+      "dataset": "eval/golden_set.yaml",
+      "repeats": 3,
+      "k": null
+    }
+  },
+  "skipped": [],
+  "runs": [
+    {
+      "combination": {
+        "mode": "vector",
+        "reranker": true,
+        "label": "vector/rerank"
+      },
+      "ok": false,
+      "counts": {
+        "pass": 6,
+        "fail": 1,
+        "xfail": 1,
+        "xpass": 1,
+        "error": 0
+      },
+      "summary": {
+        "cases": 7.0,
+        "keyphrase_pass_rate": 0.8571428571428571,
+        "abstain_rate": 0.0,
+        "hit_rate": 1.0,
+        "mean_recall": 1.0,
+        "mrr": 0.8095238095238095
+      },
+      "inconsistent_cases": [],
+      "repeats": [
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xpass",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need the extra_hosts host-gateway entry in docker-compose.yml because the host.docker.internal resolution is required for the container to reach the host's Ollama service.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "The source of the claim is dev-environment.md. According to the context, running git commands from inside the Dev Container (which runs as root) can leave files under .git/ owned by root on the WSL2 host filesystem, blocking later host-side git operations with \"Permission denied\".",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, the difference between supervised and unsupervised learning is:\n\n- Supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers.\n- Unsupervised learning gets no labels at all, and has to find structure on its own, typically by grouping similar points together.\n\n(Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, RAG exists because we can't retrain an LLM to know our own documents. This is stated in the following sentence:\n\n\"RAG exists because we can't retrain. Since we can't practically retrain an LLM to know our own documents, Retrieval-Augmented Generation instead retrieves relevant text at request time and stuffs it into the prompt as context — letting the already-trained model reason over content it never saw during training.\" (Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, self-attention in a transformer \"lets the model weigh relevant context regardless of how far apart words are in the sentence — unlike older architectures that processed text strictly left-to-right and struggled with long-range relationships.\"",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape of the OCI compute instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the context, the compute shape provisioned for the OCI instance is \"VM.Standard.E2.1.Micro\". This is specified in the following line of code:\n\n[Source: oci-compute.md]\n--shape \"VM.Standard.E2.1.Micro\"",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify the Python version used for local development.",
+              "sources": [
+                "dev-environment.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        },
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xpass",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need the extra_hosts host-gateway entry in docker-compose.yml because the host.docker.internal resolution is required for the container to reach the host's Ollama service.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "The source of the claim is dev-environment.md. According to the context, running git commands from inside the Dev Container (which runs as root) can leave files under .git/ owned by root on the WSL2 host filesystem, blocking later host-side git operations with \"Permission denied\".",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, the difference between supervised and unsupervised learning is:\n\n- Supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers.\n- Unsupervised learning gets no labels at all, and has to find structure on its own, typically by grouping similar points together.\n\n(Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, RAG exists because we can't retrain an LLM to know our own documents. This is stated in the following sentence:\n\n\"RAG exists because we can't retrain. Since we can't practically retrain an LLM to know our own documents, Retrieval-Augmented Generation instead retrieves relevant text at request time and stuffs it into the prompt as context — letting the already-trained model reason over content it never saw during training.\" (Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, self-attention in a transformer \"lets the model weigh relevant context regardless of how far apart words are in the sentence — unlike older architectures that processed text strictly left-to-right and struggled with long-range relationships.\"",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape of the OCI compute instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the context, the compute shape provisioned for the OCI instance is \"VM.Standard.E2.1.Micro\". This is specified in the following line of code:\n\n[Source: oci-compute.md]\n--shape \"VM.Standard.E2.1.Micro\"",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify the Python version used for local development.",
+              "sources": [
+                "dev-environment.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        },
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xpass",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need the extra_hosts host-gateway entry in docker-compose.yml because the host.docker.internal resolution is required for the container to reach the host's Ollama service.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "The source of the claim is dev-environment.md. According to the context, running git commands from inside the Dev Container (which runs as root) can leave files under .git/ owned by root on the WSL2 host filesystem, blocking later host-side git operations with \"Permission denied\".",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, the difference between supervised and unsupervised learning is:\n\n- Supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers.\n- Unsupervised learning gets no labels at all, and has to find structure on its own, typically by grouping similar points together.\n\n(Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, RAG exists because we can't retrain an LLM to know our own documents. This is stated in the following sentence:\n\n\"RAG exists because we can't retrain. Since we can't practically retrain an LLM to know our own documents, Retrieval-Augmented Generation instead retrieves relevant text at request time and stuffs it into the prompt as context — letting the already-trained model reason over content it never saw during training.\" (Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, self-attention in a transformer lets the model weigh relevant context regardless of how far apart words are in the sentence.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape of the OCI compute instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the context, the compute shape provisioned for the OCI instance is \"VM.Standard.E2.1.Micro\". This is specified in the following line of code:\n\n[Source: oci-compute.md]\n--shape \"VM.Standard.E2.1.Micro\"",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify the Python version used for local development.",
+              "sources": [
+                "dev-environment.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

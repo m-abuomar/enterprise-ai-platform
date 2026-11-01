@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -44,6 +44,11 @@ help:
 	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, memory"
 	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
 	@echo "  deploy-stack  - Bootstrap, send the image and start Chroma on a clean VM"
+	@echo "                  deploy-* targets take VM_NAME=<name> (default: the first VM) or VM_IP=<ip>"
+	@echo "  vm-launch     - Launch an extra OCI instance (usage: make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>])"
+	@echo "  vm-terminate  - Terminate an extra instance and delete its boot volume (usage: make vm-terminate VM_NAME=<name>)"
+	@echo "  vm-ip         - Print the public IP of a running instance (usage: make vm-ip [VM_NAME=<name>])"
+	@echo "  vm-env        - Manage .env on a VM (usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>])"
 build:
 	docker compose build
 up:
@@ -150,12 +155,17 @@ azure-output:
 	cd infra/azure && terraform output
 
 # ---- Production deployment to the OCI VM (Story 1.8.3) ----
-# VM_IP comes from Terraform; override with: make deploy-status VM_IP=1.2.3.4
+# VM_IP defaults to the first VM (Terraform). Pick another VM with VM_NAME=<name>, or override with VM_IP=1.2.3.4
 VM_USER ?= ubuntu
 VM_KEY ?= $(HOME)/.ssh/oci_capstone_compute
 VM_DIR ?= eai
-VM_IP ?= $(shell cd infra/oci && terraform output -raw instance_public_ip 2>/dev/null)
-VM_SSH = ssh -i $(VM_KEY) -o IdentitiesOnly=yes -o ServerAliveInterval=30 $(VM_USER)@$(VM_IP)
+ifneq ($(filter deploy-%,$(MAKECMDGOALS)),)
+ifndef VM_IP
+VM_IP := $(shell ./scripts/vm-ip.sh "$(VM_NAME)")
+endif
+endif
+VM_HOST = $(VM_USER)@$(or $(VM_IP),$(error No VM IP found: pass VM_NAME=<name> or VM_IP=<ip>))
+VM_SSH = ssh -i $(VM_KEY) -o IdentitiesOnly=yes -o ServerAliveInterval=30 $(VM_HOST)
 VM_COMPOSE = cd $(VM_DIR) && docker compose -f docker-compose.prod.yml
 
 deploy-bootstrap:
@@ -168,7 +178,7 @@ deploy-image:
 
 deploy-sync:
 	$(VM_SSH) 'mkdir -p $(VM_DIR)'
-	scp -i $(VM_KEY) -o IdentitiesOnly=yes docker-compose.prod.yml $(VM_USER)@$(VM_IP):$(VM_DIR)/docker-compose.prod.yml
+	scp -i $(VM_KEY) -o IdentitiesOnly=yes docker-compose.prod.yml $(VM_HOST):$(VM_DIR)/docker-compose.prod.yml
 
 deploy-up: deploy-sync
 	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
@@ -190,3 +200,21 @@ deploy-down:
 	$(VM_SSH) '$(VM_COMPOSE) down'
 
 deploy-stack: deploy-bootstrap deploy-image deploy-up
+
+# Launch / terminate an extra OCI instance (name required). The first VM is Terraform-managed.
+vm-launch:
+	@test -n "$(VM_NAME)" || { echo "Usage: make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]" >&2; exit 2; }
+	./scripts/launch-oci-instance.sh "$(VM_NAME)" $(VM_SHAPE)
+
+vm-terminate:
+	@test -n "$(VM_NAME)" || { echo "Usage: make vm-terminate VM_NAME=<name>" >&2; exit 2; }
+	./scripts/terminate-oci-instance.sh "$(VM_NAME)"
+
+# Print a VM's public IP (first VM by default).
+vm-ip:
+	@./scripts/vm-ip.sh "$(VM_NAME)"
+
+# Manage ~/eai/.env on a VM (secrets never shown). See scripts/vm-env.sh.
+vm-env:
+	@test -n "$(VM_ACTION)" || { echo "Usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>]" >&2; exit 2; }
+	./scripts/vm-env.sh "$(VM_ACTION)" $(VM_NAME)

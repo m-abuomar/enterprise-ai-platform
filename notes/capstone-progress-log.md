@@ -74,7 +74,7 @@ venv paths (different absolute paths) — fixed by hashing filename only.
   VM.Standard.E2.1.Micro instead, Terraform kept A1-ready
   (commented-out config) for later. `scripts/wait-for-a1-capacity.sh`
   retry-loop launcher built for the capacity/rate-limit/timeout
-  failures hit along the way. Dedicated SSH key pair, separate from the
+  failures hit along the way (retired in Story 1.8.7; `scripts/launch-oci-instance.sh` replaced it). Dedicated SSH key pair, separate from the
   IAM signing key.
 - **Story 8 (Azure, comparative/learning only)**: AZ-900 completed;
   `infra/azure/` — single tagged resource group via personal CLI auth
@@ -538,7 +538,7 @@ write-up in `notes/containerization-overview.md`.
 - **1.8.4 (Build)**: `cloudflare` LLM provider and the `EAI_LLM_PROVIDER` / `EAI_LLM_MODEL_NAME` override; VM golden-set baseline over 3 runs (6 pass, 1 fail, 1 xfail, 1 xpass; hit and recall 1.00, mrr 0.81); `scripts/vm-smoke.sh` (PR #130, CI 371 passed, 5 skipped, 1 xfailed).
 - **1.8.5 (Test)**: reboot passed (Docker, Chroma and swap came back, 819 chunks); the smoke check now catches a stopped Chroma; only port 22 answered from outside; a 256 MB container kill ended with exit 137; a simulated disk-full run left a partial index (600 of 819) (PR #131).
 - **1.8.6 (Review)**: notes close-out (summary, known limitations, open questions, status), README "Deploying to OCI" section, CHANGELOG and portfolio entries, Jira and PR description corrections. Final checks: `make test` 375 passed, 2 xfailed (13m10s); `make rag-eval` 7/0/2, hit and recall 1.00, mrr 0.81, 0 flaky; `ruff check` and `ruff format --check` clean.
-- **1.8.7 (Rest/buffer)**: to do. The A1 retry script fix was merged early (PR #128).
+- **1.8.7 (Rest/buffer)**: in progress. The A1 retry script fix was merged early (PR #128). A second VM was launched with the new `launch-oci-instance.sh`, `terminate-oci-instance.sh` and `vm-ip.sh` scripts and `make vm-*` targets; stack, index, smoke check and eval ran on it and matched the first VM; `make vm-env` added; the smoke check now loads both models; the offline-mode order was found and documented; README, CHANGELOG and notes updated; the old A1 retry script retired. Still open: A1.Flex retry, OCIR, readable errors, partial-index recovery, close-out checks.
 
 **Outcome (so far):** the RAG app runs on one Always Free VM as a CLI over SSH, with Chroma as the only permanent container and generation on Cloudflare Workers AI. Retrieval matches local; generation is weaker (6 pass, 1 fail against 7 pass, 0 fail). A clean redeployment on a second VM is not done and is planned for 1.8.7.
 **Lessons:** notes under `notes/` are part of the indexed corpus, so quoting a known-answer query word for word, or repeating one topic heavily, can outrank the real answer document (this failed CI in 1.8.4); a smoke check that starts what it checks hides the failure it exists to find (fixed with `--no-deps`); check what a test actually exercises before repeating its result (the 256 MB kill proved the per-container cap, not the 700 MB limit); do not state a cause that was not observed (the slow image send and the one Docker credentials error). **Deferred:** see the carried-forward table in `notes/oci-deployment-overview.md`.
@@ -703,3 +703,4 @@ list in `notes/package-layout-overview.md`.
 - **Check what a figure measures before repeating it** - per-image size (`docker image ls`) and
   host-wide `docker system df` differ, and `capstone_docs` chunk counts (607, 609, 634, 660, 676)
   are different index states. Found in Story 1.7.6.
+- **A smoke check that never loads a model can pass while a real query fails** - the VM check passed with offline mode on, but the first query failed loading the reranker, which had not been cached. The check now loads the reranker and builds the embedding provider, and was shown to fail with a model name that is not cached. Found in Story 1.8.7.

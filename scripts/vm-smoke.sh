@@ -74,11 +74,37 @@ try:
 except Exception as exc:
     print(f"FAIL llm: {type(exc).__name__}: {exc}")
     bad += 1
+try:
+    import yaml
+    from sentence_transformers import CrossEncoder
+
+    with open("config.yml") as fh:
+        model = os.environ.get("SMOKE_RERANKER") or yaml.safe_load(fh)["reranker"]["model_name"]
+    CrossEncoder(model)
+    print(f"ok   reranker model loads: {model}")
+except Exception as exc:
+    print(f"FAIL reranker model: {type(exc).__name__}: {str(exc)[:120]}")
+    bad += 1
+try:
+    import eai.embeddings.providers.ollama  # noqa: F401
+    import eai.embeddings.providers.sentence_transformers  # noqa: F401
+    from eai.embeddings.base import get_embedding_provider, get_embedding_provider_from_config
+
+    override = os.environ.get("SMOKE_EMBEDDING")
+    if override:
+        emb = get_embedding_provider("sentence_transformers", model_name=override)
+    else:
+        emb = get_embedding_provider_from_config()
+    name = getattr(emb, "model_name", "?")
+    print(f"ok   embedding provider builds: {type(emb).__name__} model={name} dim={emb.dimension}")
+except Exception as exc:
+    print(f"FAIL embedding model: {type(exc).__name__}: {str(exc)[:120]}")
+    bad += 1
 sys.exit(1 if bad else 0)
 '
 if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T --no-deps \
-  -e SMOKE_COLLECTION="$COLLECTION" app python -c "$PY" < /dev/null; then
-  fail "index/LLM check did not pass"
+  -e SMOKE_COLLECTION="$COLLECTION" -e SMOKE_RERANKER="${SMOKE_RERANKER:-}" -e SMOKE_EMBEDDING="${SMOKE_EMBEDDING:-}" app python -c "$PY" < /dev/null; then
+  fail "index/LLM/reranker/embedding check did not pass"
 fi
 
 echo "== Host =="

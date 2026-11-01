@@ -115,7 +115,7 @@ Not yet proven: a full redeployment on a clean second VM using only the document
 - At the end of 1.8.2 the lab containers, volumes, network, swapfile and images were removed from the VM. Docker stays installed.
 
 ### A1.Flex retry (2026-10-27, run early; belongs to 1.8.7)
-- `scripts/wait-for-a1-capacity.sh` now has the A1 config active: newest Ubuntu 24.04 aarch64 image (2026.09.18), display name `capstone-compute-a1` (the E2 instance keeps `capstone-compute-01`), `OCPUS` and `MEMORY_GB` overridable (defaults 2 and 12). The script launches with the OCI CLI directly, so a created instance would not be in Terraform's state.
+- `scripts/wait-for-a1-capacity.sh` now has the A1 config active: newest Ubuntu 24.04 aarch64 image (2026.09.18), display name `capstone-compute-a1` (the E2 instance keeps `capstone-compute-01`), `OCPUS` and `MEMORY_GB` overridable (defaults 2 and 12). The script launches with the OCI CLI directly, so a created instance would not be in Terraform's state. This script was retired in 1.8.7; `scripts/launch-oci-instance.sh` replaces it (its A1 path is untested).
 - Bug fixed: the unknown-error streak was reset to 0 on every pass, so the stop after 3 unrecognised errors in a row could never trigger. It is now reset only after a recognised retryable error.
 - Quota check before the run: 2 A1 cores and 12 GB available, 0 used, so the limit was not the blocker.
 - Run: 15 attempts over about 2.5 hours (local time 17:38 to 20:10): 7 "Out of capacity", 6 "Rate limited", 1 network error, attempt 15 interrupted by Ctrl+C. No instance was created (`oci compute instance list` shows only the E2). There was a gap of about 1.5 hours between attempts 8 and 9, probably the laptop sleeping (not confirmed).
@@ -189,6 +189,41 @@ Not yet proven: a full redeployment on a clean second VM using only the document
 
 (1.8.5 closed; the clean-VM rebuild moves to 1.8.7.)
 
+### 1.8.7: second VM (2026-10-31 to 2026-11-01, Sydney time; UTC where marked)
+
+Everything here was run on a second VM, `capstone-compute-02`, launched with the new scripts. It was not a redeployment from the README alone: the launch scripts, the `VM_NAME` lookup and `vm-env` were written during the run, and `.env` was written with the one-off command that `vm-env init` now wraps.
+
+**What Always Free allows (Oracle's page, last modified 2026-06-12, read 2026-10-31).**
+
+- Up to two `VM.Standard.E2.1.Micro` instances, which can only be created in one availability domain. Ampere A1 is 2 OCPUs and 12 GB in total.
+- 200 GB of block volume in total, shared by boot and block volumes. The page gives the minimum boot volume as 47 GB in one section and 50 GB in another, so it is inconsistent.
+- An instance counts as idle if, over 7 days, CPU at the 95th percentile is under 20% and network is under 20% (and memory under 20%, for A1 shapes only). The section as read does not mention paid accounts, so the third-party claim about Pay as You Go stays unconfirmed. The page says an upgrade is charged only for usage above the Always Free limits.
+- The page describes out-of-capacity errors as a temporary lack of Always Free shapes in the home region, so a second micro VM is not guaranteed.
+
+**Launch and terminate scripts (measured).**
+
+- `scripts/launch-oci-instance.sh` launched `capstone-compute-02` on attempt 1 both times (before and after terminating it). Rerunning with a name already in use refused and suggested the next free name, for the first VM's name and for `-02`.
+- `scripts/terminate-oci-instance.sh` refused the first VM before any prompt. Its first run on `-02` failed because `--wait-for-state` on `terminate` takes work-request states (`SUCCEEDED`), not `TERMINATED`; the CLI rejected it before sending anything. After the fix the instance and its boot volume both showed TERMINATED, and only the first VM's boot volume was AVAILABLE.
+- Not exercised: the launch script's A1 path, and its retry loop (attempt 1 succeeded every time, so out-of-capacity handling did not run).
+
+**Deployment on the clean VM (measured, single runs).**
+
+- Ubuntu 24.04.4, x86_64, 954 MB RAM, 45 GB disk with 43 GB free before anything was installed.
+- `make deploy-stack` took 16m43s in total (steps not timed separately). Chroma was healthy at 51.8 MiB of its 512 MiB. The Docker `error getting credentials` message did not appear in the log (0 matches).
+- `.env` was written from hidden prompts: mode 600, four keys. `HF_HUB_OFFLINE=1` was added after indexing.
+- Foreground `make deploy-index`, cold, offline mode off: 7m39s; 17 files loaded, 1 skipped, 886 chunks.
+- The first smoke check passed in 15.9s (before the model checks existed); the LLM call returned `OK`.
+
+**Offline mode and the reranker (observed).** With offline mode on, right after indexing, a query failed loading the reranker `cross-encoder/ms-marco-MiniLM-L-6-v2` (an `OSError` saying huggingface.co could not be reached and the files were not in the cache). With offline mode removed, the same query passed (2m44s); with it on again, it passed (2m07s). `hf-cache` then held the reranker and the embedding model `sentence-transformers/all-MiniLM-L6-v2`. The cache was not listed before the online query, so "indexing does not cache the reranker" is a hypothesis, not a finding. The smoke check had passed because it did not load models. It now loads the reranker and builds the embedding provider: it passes on the second VM (58s, then 1m05s; 614 and 600 MB available) and fails with exit 1 when a model name that is not cached is supplied through `SMOKE_RERANKER` or `SMOKE_EMBEDDING`.
+
+**Eval on the VM (measured).**
+
+- The results folder recipe worked: `mkdir -p ~/eai/results`, `sudo chown 1000:1000` on it, and `-v "$HOME/eai/results:/app/eval/results"` on the `run` command. The container user is `app` (uid 1000). The first VM's original mount could not be recovered: its shell history had no matching lines.
+- A one-case run through `--dataset` passed in 2m14s.
+- The full 3-run golden set, run detached, took about 9 minutes (started 06:00:47 UTC, result file written 06:09:58 UTC): 6 pass, 1 fail (`git-files-owned-by-root`), 1 xfail, 1 xpass, keyphrase 0.86, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. These are the same counts and metrics as the first VM. Saved as `eval/baselines/vm2-cloudflare-llama32-3b.json`.
+
+**Detached indexing (measured, one run).** The README's detached command, run against an index that already held 886 chunks, took about 31 to 33 minutes (started 06:20:51 UTC; the container was gone between the 06:51:55 and 06:54:13 checks), against 7m39s for the foreground run. The log held only start-up lines at 06:36 and was last written at 06:42:31. The container kept running, with rising disk I/O, until after 06:51:55. The collection was still 886 chunks. Swap use was 764 MB at one check. The cause of the longer run was not found.
+
 ## Known Limitations
 
 Each item is tagged by how well it is known: **measured** (observed directly), **single run**, **estimate**, **untested**, or **third-party** (not checked against the vendor's own documentation).
@@ -213,6 +248,9 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 - **Only port 22 answers from outside (measured with a bash TCP probe, not a full port scan).** `rpcbind` listens on port 111 on the host; the probe did not show it answering from outside, but it was not a full scan.
 - **The setup is partly hand-made.** The Cloudflare token, `~/eai/.env`, the ownership of the results folder (container uid 1000, VM user uid 1001) and `HF_HUB_OFFLINE=1` (set only after the first online run) are all done by hand. Scripting or documenting them is planned for 1.8.7.
 - **There is one VM and one index, so there is no redundancy.**
+- **A model missing from the offline cache fails only when a model is loaded (measured on the second VM).** The smoke check now loads the reranker and builds the embedding provider, so it catches this; before that it passed while a real query failed.
+- **The detached indexing run took about 31 to 33 minutes against 7m39s in the foreground (single run).** The cause was not found; see the 1.8.7 section for what differed.
+- **The second VM was launched with scripts written during the run, so the README alone has not been shown to reproduce the deployment.** The launch script's A1 path and its retry loop were not exercised.
 - **The claim that Pay as You Go accounts avoid idle reclamation is third-party (not checked against Oracle's documentation).**
 - **Image sends took 4m24s, 5m39s and 10m32s for about 660 MB (measured).** The cause of the slower third run was not found.
 
@@ -220,9 +258,9 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 
 | Item | Where |
 |---|---|
-| Full redeployment on a second VM using only documented commands | 1.8.7 |
-| Check what Always Free allows for a second VM (instance count, capacity) | 1.8.7 |
-| Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | 1.8.7 |
+| Full redeployment on a second VM using only documented commands | Done in 1.8.7 with scripts added during the run; the README alone is not yet shown to work (see the 1.8.7 section) |
+| Check what Always Free allows for a second VM (instance count, capacity) | Done in 1.8.7 from Oracle's page |
+| Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | Done in 1.8.7: README steps, `make vm-env`, results recipe (`vm-env init` was tested only through its refusal path) |
 | OCIR as an image path (IAM statement, storage allowance) | Optional, 1.8.7 |
 | Idle reclamation and Pay as You Go check from Oracle's own documentation | Optional, 1.8.7 |
 | A1.Flex retry (smaller request or longer interval) | Optional, 1.8.7 |
@@ -239,16 +277,13 @@ Answered from the Story 1.8 results, or marked as carried forward.
 - **Where does the LLM run?** On Cloudflare Workers AI (`@cf/meta/llama-3.2-3b-instruct`) through the `cloudflare` provider, not on the VM. Groq is the fallback. Settled in 1.8.4.
 - **How does the image reach the VM?** Saved, compressed and loaded over SSH with `make deploy-image`: about 660 MB, 4m24s to 10m32s over three runs. OCIR is not adopted; checking it is optional in 1.8.7.
 - **x86_64 (E2) vs arm64 (A1): any wheel or image problems?** Not answered. The VM in use is x86_64, and arm64 only matters if A1.Flex is pursued. Carried forward (optional, 1.8.7).
-- **Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?** Not answered. The claim that Pay as You Go accounts avoid reclamation is third-party. Carried forward: check Oracle's own documentation (optional, 1.8.7).
+- **Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?** Partly answered. Oracle's own page (read 2026-10-31) gives the rule: an instance is idle if, over 7 days, CPU at the 95th percentile is under 20% and network is under 20% (memory under 20% as well for A1 shapes only). Whether a Pay as You Go account avoids reclamation is not stated in the section as read, and the third-party claim stays unconfirmed. Not tested against this VM's actual usage.
 - **Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?** Not answered. 15 earlier attempts found no capacity. Carried forward: retry with a smaller request or a longer interval (optional, 1.8.7). No paid resources are planned.
 - **How is the app exposed, and who can reach it?** It is not exposed. It is an SSH-only CLI with no new ingress, and every port stays on 127.0.0.1. From outside, only port 22 answered in a bash TCP probe (not a full scan). Settled in 1.8.5.
 - **Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?** No. The `dbs` profile is not started on the VM, and a real `PGVECTOR_PASSWORD` is set first if it ever is. The `production` entrypoint runs as a CLI image over SSH, and the HTTP API stays a later story. Client-only Chroma is not adopted (see Decisions). The placeholder password and unauthenticated HTTP API go to the auth and security Story.
 
 ## Status
 
-1.8.1 to 1.8.5 are done (study, lab, build, build, test). 1.8.6 (review) is in progress: this file, the README "Deploying to OCI" section, the CHANGELOG, `docs/portfolio-highlights.md` and `notes/capstone-progress-log.md` are being closed out, and the final checks are still to run. 1.8.7 (rest and buffer) is to do.
+1.8.1 to 1.8.6 are done and merged (study, lab, build, build, test, review).
 
-Carried into 1.8.7:
-- Full redeployment on a second VM using only documented commands, after checking what Always Free allows.
-- Scripting or documenting the hand-made setup (Cloudflare token and `~/eai/.env`, results folder `chown`, `HF_HUB_OFFLINE` timing).
-- Optional: A1.Flex retry, idle-reclamation and Pay as You Go check from Oracle's documentation, OCIR, readable errors, partial-index recovery.
+1.8.7 (rest/buffer) is in progress. Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Still open: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery.
