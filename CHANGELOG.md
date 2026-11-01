@@ -151,6 +151,11 @@ All notable changes to this project will be documented in this file.
 - `eval/baselines/vm-cloudflare-llama32-3b.json`: VM golden-set baseline over 3 runs with `@cf/meta/llama-3.2-3b-instruct` (6 pass, 1 fail, 1 xfail, 1 xpass; hit 1.00, recall 1.00, MRR 0.81) (1.8.4)
 - README "Deploying to OCI" section: command table, one-time setup by hand and VM troubleshooting, written from the commands actually run and not yet proven on a clean second VM (1.8.6)
 - `scripts/vm-smoke.sh` and `make deploy-smoke`: a health check run over SSH that exits non-zero on failure (1.8.4)
+- `scripts/launch-oci-instance.sh`, `scripts/terminate-oci-instance.sh` and `scripts/vm-ip.sh`, with `make vm-launch`, `vm-terminate` and `vm-ip`: launch and terminate extra OCI instances by name and look up a VM's IP by name; the launch script reads the compartment, subnet, availability domain and image from the existing setup, suggests the next free name when one is taken, and reuses the retry loop for "out of capacity". Tested on `VM.Standard.E2.1.Micro`; the A1 path is untested
+- `VM_NAME=<name>` for the `deploy-*` targets, so any VM can be targeted without copying its IP; without it the first VM is used as before
+- `scripts/vm-env.sh` and `make vm-env`: create `~/eai/.env` from hidden prompts, switch `HF_HUB_OFFLINE` on and off (refusing unless both models are cached) and list key names, without showing secrets
+- `scripts/vm-smoke.sh` now also loads the reranker and the embedding provider, so a model missing from the offline cache fails the check
+- `eval/baselines/vm2-cloudflare-llama32-3b.json`: golden-set baseline from the second VM over 3 runs, matching the first VM's counts and metrics
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -281,6 +286,7 @@ All notable changes to this project will be documented in this file.
 - `make deploy-smoke` started the services it was meant to check, so a stopped Chroma was not caught; it now runs the app with `--no-deps` and the stopped-Chroma case fails the check (1.8.5)
 - Four stale cross-references in `notes/oci-deployment-overview.md` and the image-transfer timing note corrected, and the Decisions rows for image delivery, exposure and the Chroma memory limit brought up to date (1.8.6)
 - `scripts/wait-for-a1-capacity.sh` reset its unknown-error streak on every pass, so the stop after 3 unrecognised errors in a row never triggered (1.8.7)
+- The README told you to switch to offline mode right after indexing; on a freshly deployed VM a query then failed loading the reranker model until one query had run with offline mode off. The README now documents that order
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
