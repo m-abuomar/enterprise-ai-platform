@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -44,6 +44,8 @@ help:
 	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, memory"
 	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
 	@echo "  deploy-stack  - Bootstrap, send the image and start Chroma on a clean VM"
+	@echo "  vm-launch     - Launch an extra OCI instance (usage: make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>])"
+	@echo "  vm-terminate  - Terminate an extra instance and delete its boot volume (usage: make vm-terminate VM_NAME=<name>)"
 build:
 	docker compose build
 up:
@@ -190,3 +192,12 @@ deploy-down:
 	$(VM_SSH) '$(VM_COMPOSE) down'
 
 deploy-stack: deploy-bootstrap deploy-image deploy-up
+
+# Launch / terminate an extra OCI instance (name required). The first VM is Terraform-managed.
+vm-launch:
+	@test -n "$(VM_NAME)" || { echo "Usage: make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]" >&2; exit 2; }
+	./scripts/launch-oci-instance.sh "$(VM_NAME)" $(VM_SHAPE)
+
+vm-terminate:
+	@test -n "$(VM_NAME)" || { echo "Usage: make vm-terminate VM_NAME=<name>" >&2; exit 2; }
+	./scripts/terminate-oci-instance.sh "$(VM_NAME)"
