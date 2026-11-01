@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -48,6 +48,7 @@ help:
 	@echo "  vm-launch     - Launch an extra OCI instance (usage: make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>])"
 	@echo "  vm-terminate  - Terminate an extra instance and delete its boot volume (usage: make vm-terminate VM_NAME=<name>)"
 	@echo "  vm-ip         - Print the public IP of a running instance (usage: make vm-ip [VM_NAME=<name>])"
+	@echo "  vm-env        - Manage .env on a VM (usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>])"
 build:
 	docker compose build
 up:
@@ -212,3 +213,8 @@ vm-terminate:
 # Print a VM's public IP (first VM by default).
 vm-ip:
 	@./scripts/vm-ip.sh "$(VM_NAME)"
+
+# Manage ~/eai/.env on a VM (secrets never shown). See scripts/vm-env.sh.
+vm-env:
+	@test -n "$(VM_ACTION)" || { echo "Usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>]" >&2; exit 2; }
+	./scripts/vm-env.sh "$(VM_ACTION)" $(VM_NAME)
