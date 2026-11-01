@@ -74,11 +74,22 @@ try:
 except Exception as exc:
     print(f"FAIL llm: {type(exc).__name__}: {exc}")
     bad += 1
+try:
+    import yaml
+    from sentence_transformers import CrossEncoder
+
+    with open("config.yml") as fh:
+        model = os.environ.get("SMOKE_RERANKER") or yaml.safe_load(fh)["reranker"]["model_name"]
+    CrossEncoder(model)
+    print(f"ok   reranker model loads: {model}")
+except Exception as exc:
+    print(f"FAIL reranker model: {type(exc).__name__}: {str(exc)[:120]}")
+    bad += 1
 sys.exit(1 if bad else 0)
 '
 if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T --no-deps \
-  -e SMOKE_COLLECTION="$COLLECTION" app python -c "$PY" < /dev/null; then
-  fail "index/LLM check did not pass"
+  -e SMOKE_COLLECTION="$COLLECTION" -e SMOKE_RERANKER="${SMOKE_RERANKER:-}" app python -c "$PY" < /dev/null; then
+  fail "index/LLM/reranker check did not pass"
 fi
 
 echo "== Host =="
