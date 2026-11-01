@@ -778,7 +778,7 @@ enterprise-ai-platform/
 │                            # retrieval_eval/ (small corpus for the retrieval-only CI check)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
 │   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
-│   │   wait-for-a1-capacity.sh, launch-oci-instance.sh, terminate-oci-instance.sh,
+│   │   launch-oci-instance.sh, terminate-oci-instance.sh,
 │   │   vm-bootstrap.sh, vm-smoke.sh, vm-ip.sh, vm-env.sh
 ├── notes/                      # working notes and design decisions
 ├── infra/                      # Terraform IaC (oci/, azure/)

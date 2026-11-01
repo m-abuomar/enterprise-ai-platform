@@ -87,7 +87,7 @@ oci compute instance launch \
 ```
 
 ### Retry-loop launcher (for A1 capacity, or any future retry need)
-`scripts/wait-for-a1-capacity.sh` — configurable shape/image via labeled ACTIVE/DISABLED blocks (comment/uncomment to switch target shape). Handles three transient, retryable failure modes with distinct backoffs: "Out of host capacity" (60s), `TooManyRequests`/429 (120s), network timeout/`RequestException` (30s). Falls back to retrying unknown errors up to 3 times before stopping for manual review.
+(Retired in 1.8.7; `scripts/launch-oci-instance.sh` has the same retry loop.) `scripts/wait-for-a1-capacity.sh` — configurable shape/image via labeled ACTIVE/DISABLED blocks (comment/uncomment to switch target shape). Handles three transient, retryable failure modes with distinct backoffs: "Out of host capacity" (60s), `TooManyRequests`/429 (120s), network timeout/`RequestException` (30s). Falls back to retrying unknown errors up to 3 times before stopping for manual review.
 
 ### Second E2.1.Micro (prepared, not launched)
 ```bash
@@ -135,7 +135,7 @@ oci compute instance terminate --instance-id <instance_ocid> --preserve-boot-vol
 
 ## Known Limitations (accepted, not resolved)
 
-- **A1.Flex Always Free capacity unavailable** in ap-sydney-1 throughout this Story. Final decision: not pursued further. `scripts/wait-for-a1-capacity.sh` remains available if this is ever revisited.
+- **A1.Flex Always Free capacity unavailable** in ap-sydney-1 throughout this Story. Final decision: not pursued further. The retry-loop launcher `scripts/wait-for-a1-capacity.sh` was retired in 1.8.7; `scripts/launch-oci-instance.sh` does the same job if this is ever revisited (its A1 path is untested).
 - **No automated SSH-in-CI test** — would require exposing a live public IP/port to a CI runner; out of scope for this stage of the capstone.
 - Instance accumulates routine OS updates between test sessions (e.g. 70 pending updates observed at one point) — expected staleness for an intermittently-used instance, not a defect.
 - Minor housekeeping item, not blocking: `oci` CLI recommends appending an `OCI_API_KEY` label line to `~/.oci/oci_api_key.pem` for a minor security/labeling improvement — not yet done.

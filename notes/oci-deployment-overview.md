@@ -115,7 +115,7 @@ Not yet proven: a full redeployment on a clean second VM using only the document
 - At the end of 1.8.2 the lab containers, volumes, network, swapfile and images were removed from the VM. Docker stays installed.
 
 ### A1.Flex retry (2026-10-27, run early; belongs to 1.8.7)
-- `scripts/wait-for-a1-capacity.sh` now has the A1 config active: newest Ubuntu 24.04 aarch64 image (2026.09.18), display name `capstone-compute-a1` (the E2 instance keeps `capstone-compute-01`), `OCPUS` and `MEMORY_GB` overridable (defaults 2 and 12). The script launches with the OCI CLI directly, so a created instance would not be in Terraform's state.
+- `scripts/wait-for-a1-capacity.sh` now has the A1 config active: newest Ubuntu 24.04 aarch64 image (2026.09.18), display name `capstone-compute-a1` (the E2 instance keeps `capstone-compute-01`), `OCPUS` and `MEMORY_GB` overridable (defaults 2 and 12). The script launches with the OCI CLI directly, so a created instance would not be in Terraform's state. This script was retired in 1.8.7; `scripts/launch-oci-instance.sh` replaces it (its A1 path is untested).
 - Bug fixed: the unknown-error streak was reset to 0 on every pass, so the stop after 3 unrecognised errors in a row could never trigger. It is now reset only after a recognised retryable error.
 - Quota check before the run: 2 A1 cores and 12 GB available, 0 used, so the limit was not the blocker.
 - Run: 15 attempts over about 2.5 hours (local time 17:38 to 20:10): 7 "Out of capacity", 6 "Rate limited", 1 network error, attempt 15 interrupted by Ctrl+C. No instance was created (`oci compute instance list` shows only the E2). There was a gap of about 1.5 hours between attempts 8 and 9, probably the laptop sleeping (not confirmed).
@@ -286,4 +286,4 @@ Answered from the Story 1.8 results, or marked as carried forward.
 
 1.8.1 to 1.8.6 are done and merged (study, lab, build, build, test, review).
 
-1.8.7 (rest/buffer) is in progress. Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates. Still open: the A1.Flex retry, the OCIR check, readable errors, partial-index recovery, and retiring `scripts/wait-for-a1-capacity.sh`.
+1.8.7 (rest/buffer) is in progress. Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Still open: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery.

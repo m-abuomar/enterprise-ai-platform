@@ -207,6 +207,7 @@ All notable changes to this project will be documented in this file.
 - `llm/prompts.py` merged into `llm/base.py`: `build_grounded_prompt` is now the private helper `_build_grounded_prompt`, called by the new `LLMProvider.answer_from_context(question, documents, metadatas)`, which `answer_question` uses instead of building the prompt and calling `generate` itself; `tests/test_prompts.py` folded into `tests/test_llm.py` (1.9.7)
 - `LLMProvider.answer_from_context()` takes the prompt settings, and `answer_question` passes `config.llm.prompt`; `AppConfig.load()` reads `config.yml` as UTF-8 so the em dash in the prompt cannot be mangled (1.9.7)
 - `scripts/wait-for-a1-capacity.sh` now targets the A1 configuration with the Ubuntu 24.04 aarch64 image dated 2026.09.18 and an instance named `capstone-compute-a1` (1.8.7)
+- `scripts/wait-for-a1-capacity.sh` removed: `scripts/launch-oci-instance.sh` has the same retry loop with the instance name and shape as parameters. The A1 path through the new script has not been run
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
