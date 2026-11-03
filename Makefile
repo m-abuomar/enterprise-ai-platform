@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -51,6 +51,7 @@ help:
 	@echo "  vm-env        - Manage .env on a VM (usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>])"
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
+	@echo "  mcp-inspect   - Open the MCP Inspector on the hello server (needs Node 22.19+; loads nvm if node is not on PATH)"
 build:
 	docker compose build
 up:
@@ -231,3 +232,7 @@ mcp-hello-server:
 mcp-hello-client:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
 	python -m labs.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
+
+# MCP Inspector on the hello server (host venv). It prints a session URL with a token: do not share it.
+mcp-inspect:
+	./scripts/mcp-inspect.sh
