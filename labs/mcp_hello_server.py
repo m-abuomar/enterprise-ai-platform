@@ -40,10 +40,13 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=3001)
     args = parser.parse_args()
     log.info("starting transport=%s", args.transport)
-    if args.transport == "stdio":
-        mcp.run()
-    else:
-        mcp.run(transport="streamable-http", port=args.port)
+    try:
+        if args.transport == "stdio":
+            mcp.run()
+        else:
+            mcp.run(transport="streamable-http", port=args.port)
+    except KeyboardInterrupt:
+        log.info("stopped by Ctrl+C")
 
 
 if __name__ == "__main__":
