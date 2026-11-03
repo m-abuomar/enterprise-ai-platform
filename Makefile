@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -49,6 +49,8 @@ help:
 	@echo "  vm-terminate  - Terminate an extra instance and delete its boot volume (usage: make vm-terminate VM_NAME=<name>)"
 	@echo "  vm-ip         - Print the public IP of a running instance (usage: make vm-ip [VM_NAME=<name>])"
 	@echo "  vm-env        - Manage .env on a VM (usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>])"
+	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
+	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 build:
 	docker compose build
 up:
@@ -218,3 +220,14 @@ vm-ip:
 vm-env:
 	@test -n "$(VM_ACTION)" || { echo "Usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>]" >&2; exit 2; }
 	./scripts/vm-env.sh "$(VM_ACTION)" $(VM_NAME)
+
+# Hello MCP server over Streamable HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it).
+# Port 3001 because 8000 (app) and 8001 (Chroma) are in use.
+mcp-hello-server:
+	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
+	python -m labs.mcp_hello_server --transport streamable-http --port 3001
+
+# Hello MCP client. stdio starts its own server; url needs make mcp-hello-server running.
+mcp-hello-client:
+	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
+	python -m labs.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
