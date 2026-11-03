@@ -46,12 +46,31 @@
 3. The client sends `tools/call` with the tool name and arguments.
 4. The server replies with the tool result.
 
+## Lab results (2.1.2)
+Full record: notebooks/07_mcp_fundamentals.ipynb (observed 2026-11-03, throwaway environment, project requirements unchanged).
+
+- Environment: Python 3.12.13, mcp 2.3.0 (SDK v2) in a throwaway venv, Node v24.22.2 (installed with nvm because Node was missing), uv 0.13.7, MCP Inspector 2.13.0.
+- Dependency check: in a clean venv, `pip check` passed. A dry-run install into the project venv resolved without conflicts, would add 10 packages (cryptography, httpcore2, httpx2, mcp, mcp-types, pyjwt, python-multipart, sse-starlette, starlette, truststore) and would not change any package already installed.
+- Inspector over stdio (`mcp dev`): the first message carried protocolVersion 2025-11-25 and the server replied with that version and its capabilities, which is the old handshake style. The server accepted it.
+- Streamable HTTP with curl, version 2026-07-28: `server/discover` returned 200 with resultType complete, supportedVersions [2026-07-28], ttlMs 0, cacheScope private and listChanged true for tools, resources and prompts; `tools/call` on `add` returned 200 with isError false and structuredContent {"result": 3}; a request for version 2099-01-01 returned HTTP 400 with error -32022. No session header was present in the responses.
+- SDK Client in memory, over stdio and over a URL gave identical results for five calls (list tools, add, fail, read a resource, read an unknown resource).
+- A tool that raises returns isError true with a generic message; the detail stays in the server log. An unknown resource returns error -32602. A resource template accepted an empty value. serverInfo.version was empty.
+- `mcp run` has no port option (only `--transport`). The port is set in the file with `mcp.run(transport="streamable-http", port=...)`; the default is 8000.
+- In this environment port 8000 is used by the app container and 8001 by the Chroma container; the lab server used 3001.
+- The Inspector needed Node 22.19 or newer. With no OS keychain in WSL it stored its secrets in an unencrypted file under the home directory.
+- Answered from the 2.1.1 questions: the SDK reports a failing tool as an error result (see above); Node is now available in WSL; `pip check` passed in a clean venv and a dry-run into the project venv showed no conflicts.
+
 ## Decisions
 Provisional; each is confirmed or changed in 2.1.2.
 - SDK: the v2 line, because it targets the current spec and Python 3.12 meets its 3.11 minimum.
 - Transports: stdio for local development and tests; Streamable HTTP later for the OCI VM; HTTP+SSE not used.
 - Not used: Roots, Sampling and Logging (deprecated).
 - Candidates to expose in Story 2.2 (not decided): a tool that answers a question through the existing pipeline, a retrieval-only search tool, and a resource describing the index.
+
+### Update after 2.1.2
+- Go on the SDK v2 line (2.3.0 resolved in the lab). Conditions: a real install from the requirements file in a fresh venv, the image size and CI are checked in 2.1.3.
+- Provisional placement: the runtime requirements file, because the Story 2.2 server will run inside the app image. Confirm in 2.1.3.
+- The HTTP server in 2.2 must not use ports 8000 or 8001 in this setup.
 
 ## Open Questions
 - Does the installed SDK version support everything read here?
@@ -60,6 +79,14 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Which hosts already speak 2026-07-28, and does the legacy-client path matter?
 - Is Node 22.19 or newer available in WSL for the Inspector?
 
+- Why the Inspector used the old handshake was not determined; the Inspector docs have a page on legacy versus modern operation that was not read.
+- Which wire format the SDK Client used in each mode was not captured.
+- Why listChanged was false in the handshake reply and true in the discover reply was not determined.
+- Whether the runtime image needs the `cli` extra or plain `mcp` was not tested.
+- What happens when the Mcp-Method or Mcp-Name header is omitted was not tested.
+- How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
-- Next: 2.1.2 Lab (install in a throwaway environment, inspect a reference server).
+- 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
+- Next: 2.1.3 Build (add the SDK to the project and container).
