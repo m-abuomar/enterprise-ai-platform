@@ -116,3 +116,13 @@ def test_registrations_populate_all_five_swap_points():
     assert set(counts) == set(SWAP_POINTS)
     empty = [label for label, size in counts.items() if size == 0]
     assert not empty, counts
+
+
+def test_mcp_sdk_is_importable():
+    """The MCP SDK is pinned in requirements.txt (2.1.3), but no module in src/ imports it yet,
+    so the scan above cannot see it. Remove this test once src/ imports mcp (Story 2.2)."""
+    mcp = importlib.import_module("mcp")
+    server = importlib.import_module("mcp.server")
+
+    assert hasattr(mcp, "Client")
+    assert hasattr(server, "MCPServer")

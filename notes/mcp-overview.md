@@ -60,6 +60,16 @@ Full record: notebooks/07_mcp_fundamentals.ipynb (observed 2026-11-03, throwaway
 - The Inspector needed Node 22.19 or newer. With no OS keychain in WSL it stored its secrets in an unencrypted file under the home directory.
 - Answered from the 2.1.1 questions: the SDK reports a failing tool as an error result (see above); Node is now available in WSL; `pip check` passed in a clean venv and a dry-run into the project venv showed no conflicts.
 
+## Dependency (2.1.3)
+- Pinned in requirements.txt (the runtime file): mcp 2.3.0 plus 11 packages: mcp-types 2.3.0, starlette 1.10.0, cffi 2.1.0, pycparser 3.0, cryptography 50.0.2, httpcore2 2.16.0, httpx2 2.16.0, PyJWT 2.15.1, python-multipart 0.0.33, sse-starlette 3.6.0, truststore 0.10.5. The file is ordered by whole line, case-insensitively, and the new lines sit in place.
+- cffi and pycparser use the same versions as requirements-notebooks.txt; a dry run of the notebooks file reported no conflict.
+- Plain `mcp` is enough for the runtime image: dry runs for `mcp` and `mcp[cli]` listed the same 12 packages, because the extra's dependencies were already pinned. The `mcp` command file exists in the production image; `mcp dev` and `mcp run` were not run there.
+- Checks that passed: throwaway container install (pip check, import); dev image rebuilt (SDK 2.3.0, pip check, imports); production image built under a temporary tag (SDK 2.3.0, pip check, imports); fresh venv from requirements-notebooks.txt (286 s, pip check, imports); host venv updated from the same file (pip check).
+- Image size, `docker image ls`: dev 3.3GB to 3.33GB, production 3.17GB to 3.2GB. `docker image inspect` size: production 695,883,299 to 703,379,506 bytes (+7,496,207, about 1.1%). The two measures differ; what the inspect figure counts was not checked.
+- Tests: make test-fast 363 passed, 15 deselected (362 before, plus the new test_mcp_sdk_is_importable in tests/test_import_smoke.py). make rag-eval unchanged: 7 pass, 0 fail, 2 xfail, 0 xpass, hit and recall 1.00, MRR 0.81, 0 flaky. The index held 886 chunks, 98 primary, before and after.
+- One image build failed once at the spaCy model download and passed on the retry; the error text was not captured and the cause was not isolated. GitHub answered with a 200 afterwards.
+- A first fresh-venv attempt ran in the background and was discarded because the shell's job numbers looked inconsistent; the check was repeated in the foreground.
+
 ## Decisions
 Provisional; each is confirmed or changed in 2.1.2.
 - SDK: the v2 line, because it targets the current spec and Python 3.12 meets its 3.11 minimum.
@@ -68,8 +78,8 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Candidates to expose in Story 2.2 (not decided): a tool that answers a question through the existing pipeline, a retrieval-only search tool, and a resource describing the index.
 
 ### Update after 2.1.2
-- Go on the SDK v2 line (2.3.0 resolved in the lab). Conditions: a real install from the requirements file in a fresh venv, the image size and CI are checked in 2.1.3.
-- Provisional placement: the runtime requirements file, because the Story 2.2 server will run inside the app image. Confirm in 2.1.3.
+- Go on the SDK v2 line, pinned at 2.3.0. The conditions set in 2.1.2 (a real install from the requirements file in a fresh venv, the image size) were checked in 2.1.3; see the Dependency section.
+- Placement confirmed in 2.1.3: the runtime requirements file (requirements.txt), because the Story 2.2 server will run inside the app image.
 - The HTTP server in 2.2 must not use ports 8000 or 8001 in this setup.
 
 ## Open Questions
@@ -82,11 +92,12 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Why the Inspector used the old handshake was not determined; the Inspector docs have a page on legacy versus modern operation that was not read.
 - Which wire format the SDK Client used in each mode was not captured.
 - Why listChanged was false in the handshake reply and true in the discover reply was not determined.
-- Whether the runtime image needs the `cli` extra or plain `mcp` was not tested.
+- Whether `mcp dev` or `mcp run` work inside the runtime image was not tested (only the `mcp` command file was seen there).
 - What happens when the Mcp-Method or Mcp-Name header is omitted was not tested.
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
 
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
-- Next: 2.1.3 Build (add the SDK to the project and container).
+- 2.1.3 Build done: SDK pinned in requirements.txt, image and fresh-venv checks passed, import smoke test added.
+- Next: 2.1.4 Build (hello server, hello client, make targets).
