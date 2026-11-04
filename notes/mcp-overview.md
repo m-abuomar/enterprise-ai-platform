@@ -96,8 +96,41 @@ Provisional; each is confirmed or changed in 2.1.2.
 - What happens when the Mcp-Method or Mcp-Name header is omitted was not tested.
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
 
+## Hello server and client (2.1.4)
+- Files: labs/mcp_hello_server.py (tools `add` and `fail`, resource `greeting://{name}`; stdio by default, `--transport streamable-http --port 3001`) and labs/mcp_hello_client.py (`--mode stdio|url`). Make targets: `mcp-hello-server`, `mcp-hello-client` (`MCP_MODE=stdio|url`), `mcp-inspect` (scripts/mcp-inspect.sh). They run in the host venv, because the compose file has no port 3001 mapping.
+- Observed: stdio and URL mode gave the same four results. In stdio mode the server's stderr (log lines and the `fail` traceback) reached the client's terminal. The HTTP server logged 5 `POST /mcp` lines for 4 client calls; the fifth was not explained.
+- `mcp.run()` let a KeyboardInterrupt traceback through after a clean shutdown; `main()` now catches it and logs "stopped by Ctrl+C".
+- `node` was not on PATH in the shell used, although Node v24.22.2 is installed under ~/.nvm and ~/.bashrc loads nvm. The cause was not determined. scripts/mcp-inspect.sh loads nvm itself and checks for Node 22.19 or newer. The Inspector page was reported (by the user, not independently seen) to list `add`, `fail` and `greeting://{name}`.
+- Error behavior through the in-memory client (mcp 2.3.0): a wrong argument type or a missing argument returns `is_error` true with the validation text; an unknown tool returns `is_error` true with "Unknown tool: nope"; `fail` returns only "Error executing tool fail"; an unknown resource raises `MCPError` with code -32602; an empty template value and a non-ASCII name are accepted.
+- An exception that left `async with Client(mcp)` reached pytest wrapped in nested ExceptionGroups, so `pytest.raises(MCPError)` did not match; catching it inside the block gave a bare `MCPError`. Observed for the unknown-resource case only.
+- Tests: tests/test_mcp_hello.py, 10 tests with the in-memory client (no subprocess, no port). `make test-fast` 373 passed, 15 deselected (166.22 s); `make rag-eval` unchanged (7 pass, 0 fail, 2 xfail, MRR 0.81); the index still held 886 chunks, 98 primary.
+
+## Design input for 2.2
+Read from src/eai in 2.1.4 (signatures only; nothing was run).
+
+| Candidate | Inputs | Output | Wraps |
+|---|---|---|---|
+| Tool: ask | question; optional k, doc_type, mode, use_reranker | answer, sources, contexts | `eai.rag_pipeline.answer_question(adapter, llm_provider, question, k, doc_type, mode, use_reranker, config)`, which returns a dict with `answer`, `sources`, `contexts` |
+| Tool: search (retrieval only) | query, k, doc_type | chunks | `adapter.query(query_text, k, doc_type)`; its return shape was not seen. There is no public hybrid or reranked retrieval function (`_resolve_candidates` is private) |
+| Resource: index description | none | known sources, chunk counts | `adapter.get_all_known_sources()` (set of str) and `adapter.get_all_chunks(doc_type)`; the adapter base has no count method |
+
+Setup the server needs, as `eai.scripts.rag_query` does it: `import eai.registrations`, `AppConfig.load()`, `get_embedding_provider_from_config`, `get_adapter(config.vector_db, embedder)`, `adapter.connect()`, `get_llm_provider_from_config`.
+
+Provisional decisions (design judgment, not yet confirmed in 2.2):
+- One MCP server for the whole app. The plugin domains (vector DB, LLM, embeddings, chunking, loaders) are internal swap points chosen by config, so tools describe what the app does, not how it is built. A server per domain would need its own process and port, and `answer_question` needs the adapter and the LLM together.
+- stdio for local use and tests; Streamable HTTP later for the OCI VM; not port 8000 or 8001.
+
+Open questions for 2.2:
+- Does the index have to exist first, and what should a tool return when it is missing or empty?
+- What does `answer_question` do when Ollama is unreachable, and how does that appear to the client (the SDK shows only a generic message for an unhandled exception)?
+- How should mode `all` without the reranker (a ValueError in `answer_question`) be reported?
+- Build the embedder, adapter and LLM once at server start or per call? Start-up cost was not measured.
+- What does `adapter.query` return, and do `get_all_chunks` and `doc_type` filtering work beyond Chroma (the 1.5 notes say Qdrant and pgvector raise NotImplementedError)?
+- How to set a real serverInfo version, and whether the unexplained fifth POST matters.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
 - 2.1.3 Build done: SDK pinned in requirements.txt, image and fresh-venv checks passed, import smoke test added.
-- Next: 2.1.4 Build (hello server, hello client, make targets).
+- 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
+- Next: 2.1.5 Test.
