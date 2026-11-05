@@ -6,7 +6,6 @@ In HTTP mode stdout carries uvicorn access-log lines, so these tests do not asse
 """
 
 import asyncio
-import os
 import socket
 import subprocess
 import sys
@@ -17,23 +16,9 @@ from pathlib import Path
 import pytest
 from mcp import Client, MCPError
 
+from tests.mcp_process_helpers import hello_server_processes
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def hello_server_processes():
-    """Return (pid, command line) for every running hello server, except this process."""
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:
-            continue
-        command = raw.replace(b"\0", b" ").decode(errors="replace")
-        if "labs.mcp_hello_server" in command:
-            found.append((entry.name, command))
-    return found
 
 
 def free_port():

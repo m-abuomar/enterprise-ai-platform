@@ -5,11 +5,12 @@ the app image has no pgrep or ps.
 """
 
 import json
-import os
 import subprocess
 import sys
 import threading
 from pathlib import Path
+
+from tests.mcp_process_helpers import hello_server_processes
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,22 +39,6 @@ MESSAGES = [
         "params": {"name": "fail", "arguments": {}},
     },
 ]
-
-
-def hello_server_processes():
-    """Return (pid, command line) for every running hello server, except this process."""
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:
-            continue
-        command = raw.replace(b"\0", b" ").decode(errors="replace")
-        if "labs.mcp_hello_server" in command:
-            found.append((entry.name, command))
-    return found
 
 
 def test_stdio_stdout_carries_only_protocol_messages(tmp_path):
