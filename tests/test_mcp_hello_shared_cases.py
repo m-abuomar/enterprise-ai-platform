@@ -1,38 +1,61 @@
-"""Tests for the hello MCP server through the SDK's stdio client (Story 2.1.5).
+"""The same cases against every way of reaching the hello MCP server (Story 2.1.6).
 
-The client starts the server as a subprocess. Process checks use the shared /proc helper.
+Backends: the server object in memory, a stdio subprocess started by the SDK client, and a
+streamable-http server started by the test. The notes claim the results are the same across
+transports; running one set of cases against all three tests that claim directly.
 """
 
 import asyncio
 import sys
-from pathlib import Path
 
 import pytest
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from tests.mcp_test_helpers import hello_server_processes, leaf_exceptions
+from labs.mcp_hello_server import mcp
+from tests.mcp_test_helpers import (
+    REPO_ROOT,
+    hello_http_server,
+    hello_server_processes,
+    leaf_exceptions,
+)
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
 PARAMS = StdioServerParameters(
     command=sys.executable, args=["-m", "labs.mcp_hello_server"], cwd=REPO_ROOT
 )
 
 
-def call(action):
-    """Run the action in one stdio session; check that no server is left afterwards."""
+@pytest.fixture(scope="module")
+def http_url(tmp_path_factory):
+    before = hello_server_processes()
+    with hello_http_server(tmp_path_factory.mktemp("mcp_http")) as (_proc, port, _stderr):
+        yield f"http://127.0.0.1:{port}/mcp"
+    assert hello_server_processes() == before
 
+
+@pytest.fixture(params=["memory", "stdio", "http"])
+def open_client(request):
+    """A function that returns a new client for the chosen backend."""
+    if request.param == "memory":
+        yield lambda: Client(mcp)
+    elif request.param == "stdio":
+        before = hello_server_processes()
+        yield lambda: Client(stdio_client(PARAMS))
+        assert hello_server_processes() == before
+    else:
+        url = request.getfixturevalue("http_url")  # starts the HTTP server only for this case
+        yield lambda: Client(url)
+
+
+def run(open_client, action):
     async def go():
-        async with Client(stdio_client(PARAMS)) as client:
+        async with open_client() as client:
             return await action(client)
 
-    before = hello_server_processes()
-    result = asyncio.run(asyncio.wait_for(go(), 30))
-    assert hello_server_processes() == before
-    return result
+    return asyncio.run(asyncio.wait_for(go(), 30))
 
 
-def test_stdio_client_tools_and_error_results():
+def test_tools_and_error_results(open_client):
     async def action(client):
         tools = await client.list_tools()
         good = await client.call_tool("add", {"a": 1, "b": 2})
@@ -42,12 +65,13 @@ def test_stdio_client_tools_and_error_results():
         failed = await client.call_tool("fail", {})
         return tools, good, wrong, missing, unknown, failed
 
-    tools, good, wrong, missing, unknown, failed = call(action)
+    tools, good, wrong, missing, unknown, failed = run(open_client, action)
 
     assert {tool.name for tool in tools.tools} == {"add", "fail"}
     assert good.is_error is False
     assert good.structured_content == {"result": 3}
     assert wrong.is_error is True
+    assert "validation error" in wrong.content[0].text
     assert "valid integer" in wrong.content[0].text
     assert missing.is_error is True
     assert "Field required" in missing.content[0].text
@@ -58,7 +82,7 @@ def test_stdio_client_tools_and_error_results():
     assert "deliberate" not in failed.content[0].text
 
 
-def test_stdio_client_resources():
+def test_resources(open_client):
     async def action(client):
         greeting = await client.read_resource("greeting://world")
         try:
@@ -67,27 +91,23 @@ def test_stdio_client_resources():
             return greeting, exc
         return greeting, None
 
-    greeting, error = call(action)
+    greeting, error = run(open_client, action)
 
     assert greeting.contents[0].text == "Hello, world!"
     assert isinstance(error, MCPError)
     assert error.error.code == -32602
 
 
-def test_stdio_unknown_resource_escaping_the_client_block_is_wrapped():
+def test_unknown_resource_escaping_the_client_block_is_wrapped(open_client):
     # Characterization test: records how mcp 2.3.0 behaves, so an SDK change shows up here.
-    before = hello_server_processes()
-
-    async def go():
-        async with Client(stdio_client(PARAMS)) as client:
-            await client.read_resource("nothing://x")
+    async def action(client):
+        await client.read_resource("nothing://x")
 
     with pytest.raises(Exception) as info:
-        asyncio.run(asyncio.wait_for(go(), 30))
+        run(open_client, action)
 
     assert hasattr(info.value, "exceptions")  # a (nested) exception group, not a bare MCPError
     leaves = list(leaf_exceptions(info.value))
     assert len(leaves) == 1
     assert isinstance(leaves[0], MCPError)
     assert leaves[0].error.code == -32602
-    assert hello_server_processes() == before
