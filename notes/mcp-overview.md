@@ -128,9 +128,46 @@ Open questions for 2.2:
 - What does `adapter.query` return, and do `get_all_chunks` and `doc_type` filtering work beyond Chroma (the 1.5 notes say Qdrant and pgvector raise NotImplementedError)?
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
+## Tests of the hello server (2.1.5)
+Observed 2026-11-06 with mcp 2.3.0. The tests run in the app container through `make test-fast`; the 10 in-memory tests from 2.1.4 are unchanged. 15 tests were added in five files.
+
+What each new test file exercises:
+- `tests/test_mcp_hello_transports.py` (1 test): starts the stdio server as a subprocess and sends raw JSON-RPC lines (a legacy-style `initialize`, `notifications/initialized`, `add`, `fail`). It waits for the three replies, then closes stdin and reads stdout to the end. Every stdout line must parse as JSON; the ids are 1, 2 and 3; `add` gives 3; `fail` is an error result; the exit code is 0; the startup log line is on stderr; no hello-server process is left. It does not use the SDK client. A first probe that closed stdin right after sending got no reply for the `fail` call; the cause was not determined, so the test waits for the replies before closing stdin.
+- `tests/test_mcp_hello_http.py` (4 tests): one test starts the server on a free port, calls it through the SDK client, sends SIGTERM, and checks that the process ended, the port closed, no process is left and the log has the shutdown line. Three tests share one server and cover tool results (good call, wrong type, missing argument, unknown tool, `fail`), resources, and the unknown-resource error leaving the client block.
+- `tests/test_mcp_hello_stdio_client.py` (3 tests): the same three cases through the SDK's stdio client, which starts the server itself.
+- `tests/mcp_process_helpers.py` and `tests/test_mcp_process_helpers.py` (1 test): the `/proc` scan the process checks use, because the image has no pgrep or ps. The test starts a dummy process whose command line names the server module and checks that the scan finds it.
+- `tests/test_mcp_inspect_script.py` (6 tests): runs `scripts/mcp-inspect.sh` with fake `node`, `npx` and `mcp` commands on a temporary PATH and HOME pointing nowhere. Cases: no node, no npx, Node 22.18.0 and 20.19.0 rejected, 22.19.0 accepted (the fake `mcp` receives `dev labs/mcp_hello_server.py`), no mcp. The real Inspector and the real nvm loading are not exercised.
+
+Failures seen on purpose (each change was undone and checked with git):
+- A stray `print` in the server: the stdio test failed.
+- `fail` returning normally: the tool-result tests failed.
+- The HTTP branch exiting with code 3: the HTTP tests failed.
+- The stdio branch exiting with code 3: the first stdio-client test failed (run with `-x`, so only that test was seen).
+- A wrong module name in the scan: the scan test failed.
+- The Node version boundary changed from 19 to 18: the v22.18.0 case failed. The node/npx-missing exit code changed from 2 to 1: two tests failed.
+- Not seen failing: the characterization tests (they fail only if the SDK changes), the resource tests, and the leftover-process checks inside the server tests (only the scan test proves that the scan can detect a process).
+
+Observations:
+- Over stdio, over HTTP and in memory the error results are the same. An unknown resource that leaves the `async with Client(...)` block arrives wrapped in two nested ExceptionGroups with one `MCPError` (code -32602) at the bottom, in all three. Seen for this case only.
+- In HTTP mode stdout carries uvicorn access-log lines (three `POST /mcp` lines for two client calls, one more than the calls, as in 2.1.4; not explained), and no POST lines reach stderr. After SIGTERM the log shows a normal shutdown and the exit code is -15 (ended by the signal); the cause was not determined.
+- When a stdio server dies at start-up the SDK client reports `MCPError(-32000, 'Connection closed')` without the exit code; the cause is in the captured stderr.
+- Incident (2026-11-06): after the containers were restarted, `/app` in the app container was an empty tmpfs although the compose file lists a bind mount, and the tests failed with `ModuleNotFoundError` for `labs`. `docker compose up -d --force-recreate --no-deps app` fixed it. Why the mount came up empty was not determined.
+
+Manual checks (hand-run, not covered by a test):
+- App container: `python -m labs.mcp_hello_client --mode stdio` exited 0 with four results. The image has `mcp` but no `node` or `npx`, so `mcp dev` was not tried there. `mcp run labs/mcp_hello_server.py` with stdin closed exited 0 and printed nothing; no request was served.
+- Clean clone: a local clone of the branch with the existing host venv (not a fresh one). `make mcp-hello-client` ran from the clone's files, and the six MCP test files gave 25 passed on the host. The `mcp-hello-server` make target was not re-run.
+
+Numbers: `make test-fast` 388 passed, 15 deselected, 161.73 s (373 and 166.22 s before; one measurement each). The retrieval eval with 3 repeats: 7 pass, 0 fail, 2 xfail, 0 xpass, hit and recall 1.00, MRR 0.81, 0 flaky. The corpus count was 886 total, 98 primary, as before.
+
+Open after 2.1.5:
+- The first test of a pytest run shows 1.5 s to 5 s of setup; the cause was not investigated. It may relate to the `make test-fast` time question.
+- The container incident above was not explained.
+- Whether the exit code -15 after SIGTERM is expected was not checked against the SDK or uvicorn docs.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
 - 2.1.3 Build done: SDK pinned in requirements.txt, image and fresh-venv checks passed, import smoke test added.
 - 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
-- Next: 2.1.5 Test.
+- 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
+- Next: 2.1.6 Review.
