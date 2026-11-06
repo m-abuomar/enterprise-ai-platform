@@ -11,7 +11,7 @@ import pytest
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from tests.mcp_process_helpers import hello_server_processes
+from tests.mcp_test_helpers import hello_server_processes, leaf_exceptions
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PARAMS = StdioServerParameters(
@@ -30,14 +30,6 @@ def call(action):
     result = asyncio.run(asyncio.wait_for(go(), 30))
     assert hello_server_processes() == before
     return result
-
-
-def leaf_exceptions(exc):
-    if hasattr(exc, "exceptions"):  # an exception group; the built-in name needs ruff target 3.11
-        for sub in exc.exceptions:
-            yield from leaf_exceptions(sub)
-    else:
-        yield exc
 
 
 def test_stdio_client_tools_and_error_results():

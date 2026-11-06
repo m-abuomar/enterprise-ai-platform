@@ -10,7 +10,7 @@ import sys
 import threading
 from pathlib import Path
 
-from tests.mcp_process_helpers import hello_server_processes
+from tests.mcp_test_helpers import hello_server_processes
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

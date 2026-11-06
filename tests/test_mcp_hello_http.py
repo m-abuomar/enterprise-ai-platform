@@ -6,82 +6,16 @@ In HTTP mode stdout carries uvicorn access-log lines, so these tests do not asse
 """
 
 import asyncio
-import socket
-import subprocess
-import sys
-import time
-from contextlib import contextmanager
-from pathlib import Path
 
 import pytest
 from mcp import Client, MCPError
 
-from tests.mcp_process_helpers import hello_server_processes
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def free_port():
-    """Ask the OS for a free port. Another process could take it before the server does."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-def port_is_open(port):
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-def wait_for_port(port, proc, stderr_path, timeout=15):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            pytest.fail(f"server exited early with {proc.returncode}: {stderr_path.read_text()}")
-        if port_is_open(port):
-            return
-        time.sleep(0.2)
-    pytest.fail(f"port {port} did not open within {timeout} s: {stderr_path.read_text()}")
-
-
-def stop(proc):
-    if proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-
-
-@contextmanager
-def hello_http_server(tmp_path):
-    """Run the server on a free port; yield (process, port, stderr file); always stop it."""
-    port = free_port()
-    stderr_path = tmp_path / f"server_{port}_stderr.txt"
-    with stderr_path.open("w") as stderr_file:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "labs.mcp_hello_server",
-                "--transport",
-                "streamable-http",
-                "--port",
-                str(port),
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=stderr_file,
-            cwd=REPO_ROOT,
-        )
-        try:
-            wait_for_port(port, proc, stderr_path)
-            yield proc, port, stderr_path
-        finally:
-            stop(proc)
+from tests.mcp_test_helpers import (
+    hello_http_server,
+    hello_server_processes,
+    leaf_exceptions,
+    port_is_open,
+)
 
 
 def call(url, action):
@@ -90,14 +24,6 @@ def call(url, action):
             return await action(client)
 
     return asyncio.run(asyncio.wait_for(go(), 30))
-
-
-def leaf_exceptions(exc):
-    if hasattr(exc, "exceptions"):  # an exception group; the built-in name needs ruff target 3.11
-        for sub in exc.exceptions:
-            yield from leaf_exceptions(sub)
-    else:
-        yield exc
 
 
 @pytest.fixture(scope="module")
