@@ -596,7 +596,7 @@ list in `notes/package-layout-overview.md`.
 - **2.1.7 (Rest)**: added a raw HTTP case for an omitted `Mcp-Name` header and a smoke test for the hello client (`make test-fast` 387 passed; `capstone_docs` 886 total, 98 primary); closed or accepted the MCP open items (exit code -15 read in the installed uvicorn source, first-test setup traced to the production guard's `chromadb` import); wrote the 2.2 design in `notes/mcp-overview.md` (two tools and three resources); fixed the stale Story 1.8 status text and retargeted its open items to 2.2.7.
 
 **Outcome:** the hello server is covered over in-memory, stdio and HTTP transports, with raw JSON-RPC tests on two of them, and the 2.2 server design is written down as provisional.
-**Deferred to 2.2.7:** see the carried-forward table in `notes/oci-deployment-overview.md` and the deferred list in `notes/mcp-overview.md`.
+**Deferred to 2.2.7:** see the carried-forward table in `notes/oci-deployment-overview.md` and the deferred list in `notes/mcp-overview.md`. Finding which notes edit flipped the primacy-bias xpass was not isolated in 2.1.7; it is deferred to 2.2.7 (it needs a bisect of notes edits, about 10 minutes per eval run).
 
 ## Workflow patterns established (apply going forward)
 
