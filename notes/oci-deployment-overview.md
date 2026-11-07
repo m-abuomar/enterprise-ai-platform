@@ -6,7 +6,7 @@ Story 1.8 put the platform on one Oracle Cloud VM (`VM.Standard.E2.1.Micro`, 952
 
 Retrieval on the VM matches local (hit 1.00, recall 1.00, MRR 0.81). Generation is weaker: 6 pass, 1 fail, 1 xfail, 1 xpass against 7 pass, 0 fail, 2 xfail locally (measured, 3 runs, 0 flaky). After a reboot, Docker, Chroma and swap came back by themselves with the 819-chunk index intact. Only port 22 answered from outside (bash TCP probe, not a full scan).
 
-Not yet proven: a full redeployment on a clean second VM using only the documented commands. That moved to 1.8.7, so the README is written from the commands actually run and is proven there. Known limits, how well each is known, and the items carried forward are under Known Limitations.
+A full redeployment on a clean second VM was run in 1.8.7, with scripts written during the run; the README alone has not been shown to reproduce it (see the 1.8.7 section). Known limits, how well each is known, and the items carried forward are under Known Limitations.
 
 ## Concepts
 ### Always Free compute (Oracle docs, page last modified 2026-06-12)
@@ -246,8 +246,8 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 ### Security and setup
 
 - **Only port 22 answers from outside (measured with a bash TCP probe, not a full port scan).** `rpcbind` listens on port 111 on the host; the probe did not show it answering from outside, but it was not a full scan.
-- **The setup is partly hand-made.** The Cloudflare token, `~/eai/.env`, the ownership of the results folder (container uid 1000, VM user uid 1001) and `HF_HUB_OFFLINE=1` (set only after the first online run) are all done by hand. Scripting or documenting them is planned for 1.8.7.
-- **There is one VM and one index, so there is no redundancy.**
+- **The setup is partly hand-made.** The Cloudflare token, `~/eai/.env`, the ownership of the results folder (container uid 1000, VM user uid 1001) and `HF_HUB_OFFLINE=1` (set only after the first online run) are all done by hand. Scripting or documenting them was done in 1.8.7 (README steps, `make vm-env`, results recipe); `vm-env init` was tested only through its refusal path.
+- **Two VMs exist (the second was launched in 1.8.7), each with its own index; nothing was set up to switch between them.**
 - **A model missing from the offline cache fails only when a model is loaded (measured on the second VM).** The smoke check now loads the reranker and builds the embedding provider, so it catches this; before that it passed while a real query failed.
 - **The detached indexing run took about 31 to 33 minutes against 7m39s in the foreground (single run).** The cause was not found; see the 1.8.7 section for what differed.
 - **The second VM was launched with scripts written during the run, so the README alone has not been shown to reproduce the deployment.** The launch script's A1 path and its retry loop were not exercised.
@@ -261,11 +261,17 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 | Full redeployment on a second VM using only documented commands | Done in 1.8.7 with scripts added during the run; the README alone is not yet shown to work (see the 1.8.7 section) |
 | Check what Always Free allows for a second VM (instance count, capacity) | Done in 1.8.7 from Oracle's page |
 | Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | Done in 1.8.7: README steps, `make vm-env`, results recipe (`vm-env init` was tested only through its refusal path) |
-| OCIR as an image path (IAM statement, storage allowance) | Optional, 1.8.7 |
-| Idle reclamation and Pay as You Go check from Oracle's own documentation | Optional, 1.8.7 |
-| A1.Flex retry (smaller request or longer interval) | Optional, 1.8.7 |
-| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | Optional, 1.8.7 |
-| Partial-index recovery, and indexing with host swap off | Optional, 1.8.7 |
+| OCIR as an image path (IAM statement, storage allowance) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Idle reclamation and Pay as You Go check from Oracle's own documentation | Deferred to 2.2.7 (decided in 2.1.7) |
+| A1.Flex retry (smaller request or longer interval) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Partial-index recovery, and indexing with host swap off | Deferred to 2.2.7 (decided in 2.1.7) |
+| Second VM keep or terminate | Kept running; decide in 2.2.7 |
+| Foreground `deploy-index` rerun with offline mode on (also bears on the 31 to 33 minute detached run) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Refresh both VMs (image and index) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Bounded A1.Flex launch test | Deferred to 2.2.7 (decided in 2.1.7) |
+| Cloudflare model comparison on the golden set (measurement only) | Deferred to 2.2.7 (decided in 2.1.7) |
+| Isolate which notes edit flipped the primacy-bias xpass | 2.1.7 if time allows, else 2.2.7 |
 | Per-provider golden-set expectations | Later |
 | Placeholder database password and HTTP API without auth | Auth and security Story |
 
@@ -275,10 +281,10 @@ Answered from the Story 1.8 results, or marked as carried forward.
 
 - **Does the full stack fit in 1 GB RAM on VM.Standard.E2.1.Micro?** Yes for indexing and querying in RAM-capped containers with 2 GB swap (measured: 819 chunks indexed, Chroma peak 71 MiB). Host memory exhaustion is untested; the container limits add up to 1,212 MB on 952 MB RAM.
 - **Where does the LLM run?** On Cloudflare Workers AI (`@cf/meta/llama-3.2-3b-instruct`) through the `cloudflare` provider, not on the VM. Groq is the fallback. Settled in 1.8.4.
-- **How does the image reach the VM?** Saved, compressed and loaded over SSH with `make deploy-image`: about 660 MB, 4m24s to 10m32s over three runs. OCIR is not adopted; checking it is optional in 1.8.7.
-- **x86_64 (E2) vs arm64 (A1): any wheel or image problems?** Not answered. The VM in use is x86_64, and arm64 only matters if A1.Flex is pursued. Carried forward (optional, 1.8.7).
+- **How does the image reach the VM?** Saved, compressed and loaded over SSH with `make deploy-image`: about 660 MB, 4m24s to 10m32s over three runs. OCIR is not adopted; checking it is deferred to 2.2.7.
+- **x86_64 (E2) vs arm64 (A1): any wheel or image problems?** Not answered. The VM in use is x86_64, and arm64 only matters if A1.Flex is pursued. Carried forward (deferred to 2.2.7).
 - **Would a mostly idle demo be reclaimed under the 7-day idle rule, and is a Pay as You Go upgrade worth it?** Partly answered. Oracle's own page (read 2026-10-31) gives the rule: an instance is idle if, over 7 days, CPU at the 95th percentile is under 20% and network is under 20% (memory under 20% as well for A1 shapes only). Whether a Pay as You Go account avoids reclamation is not stated in the section as read, and the third-party claim stays unconfirmed. Not tested against this VM's actual usage.
-- **Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?** Not answered. 15 earlier attempts found no capacity. Carried forward: retry with a smaller request or a longer interval (optional, 1.8.7). No paid resources are planned.
+- **Is retrying A1.Flex (12 GB) worth it, on the free account or after a PAYG upgrade?** Not answered. 15 earlier attempts found no capacity. Carried forward: retry with a smaller request or a longer interval (deferred to 2.2.7). No paid resources are planned.
 - **How is the app exposed, and who can reach it?** It is not exposed. It is an SSH-only CLI with no new ingress, and every port stays on 127.0.0.1. From outside, only port 22 answered in a bash TCP probe (not a full scan). Settled in 1.8.5.
 - **Placeholder DB password, `production` entrypoint, client-only Chroma: needed for deployment?** No. The `dbs` profile is not started on the VM, and a real `PGVECTOR_PASSWORD` is set first if it ever is. The `production` entrypoint runs as a CLI image over SSH, and the HTTP API stays a later story. Client-only Chroma is not adopted (see Decisions). The placeholder password and unauthenticated HTTP API go to the auth and security Story.
 
@@ -286,4 +292,4 @@ Answered from the Story 1.8 results, or marked as carried forward.
 
 1.8.1 to 1.8.6 are done and merged (study, lab, build, build, test, review).
 
-1.8.7 (rest/buffer) is in progress. Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Still open: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery.
+1.8.7 (rest/buffer) is closed (decided in 2.1.7). Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Not done, deferred to 2.2.7: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery (see the carried-forward table).
