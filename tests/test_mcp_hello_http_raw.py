@@ -82,6 +82,7 @@ def test_correct_requests_succeed_without_a_session(raw_url):
     [
         pytest.param(META, None, "add", -32020, id="mcp-method-omitted"),
         pytest.param(META, "tools/call", "fail", -32020, id="mcp-name-wrong"),
+        pytest.param(META, "tools/call", None, -32020, id="mcp-name-omitted"),
         pytest.param(None, "tools/call", "add", -32602, id="no-meta"),
     ],
 )
