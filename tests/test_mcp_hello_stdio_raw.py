@@ -1,7 +1,8 @@
-"""Subprocess tests for the hello MCP server over real transports (Story 2.1.5).
+"""Raw JSON-RPC over stdio for the hello MCP server: no SDK client in between (Story 2.1.5).
 
-The server runs as a child process. Process checks read /proc (Linux only), because
-the app image has no pgrep or ps.
+The server runs as a child process and the test writes the requests itself. Process checks
+read /proc (Linux only), because the app image has no pgrep or ps. The HTTP counterpart is
+test_mcp_hello_http_raw.py.
 """
 
 import json
@@ -10,11 +11,12 @@ import sys
 import threading
 from pathlib import Path
 
-from tests.mcp_process_helpers import hello_server_processes
+from tests.mcp_test_helpers import hello_server_processes, tool_call
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-MESSAGES = [
+# Legacy-style handshake: the stdio test uses it, the stateless HTTP path does not.
+HANDSHAKE = [
     {
         "jsonrpc": "2.0",
         "id": 1,
@@ -26,18 +28,10 @@ MESSAGES = [
         },
     },
     {"jsonrpc": "2.0", "method": "notifications/initialized"},
-    {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "tools/call",
-        "params": {"name": "add", "arguments": {"a": 1, "b": 2}},
-    },
-    {
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/call",
-        "params": {"name": "fail", "arguments": {}},
-    },
+]
+MESSAGES = HANDSHAKE + [
+    tool_call(2, "add", {"a": 1, "b": 2}),
+    tool_call(3, "fail", {}),
 ]
 
 

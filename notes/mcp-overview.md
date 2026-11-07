@@ -83,18 +83,22 @@ Provisional; each is confirmed or changed in 2.1.2.
 - The HTTP server in 2.2 must not use ports 8000 or 8001 in this setup.
 
 ## Open Questions
-- Does the installed SDK version support everything read here?
-- How does the SDK report a failing tool (error result or protocol error)?
-- Does `pip check` pass next to the current pinned packages?
 - Which hosts already speak 2026-07-28, and does the legacy-client path matter?
-- Is Node 22.19 or newer available in WSL for the Inspector?
+- Does the installed SDK support what was not exercised (Roots, Sampling and Logging are deprecated and were never run)?
 
 - Why the Inspector used the old handshake was not determined; the Inspector docs have a page on legacy versus modern operation that was not read.
 - Which wire format the SDK Client used in each mode was not captured.
 - Why listChanged was false in the handshake reply and true in the discover reply was not determined.
 - Whether `mcp dev` or `mcp run` work inside the runtime image was not tested (only the `mcp` command file was seen there).
-- What happens when the Mcp-Method or Mcp-Name header is omitted was not tested.
+- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section).
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
+
+### Closed after 2.1.6
+- SDK support: discover, tools, resources and error results were exercised on mcp 2.3.0 (2.1.2, 2.1.4, 2.1.5, 2.1.6).
+- Failing tool: the SDK returns an error result (`is_error` true, a generic message), observed in memory, over stdio and over HTTP (2.1.2, 2.1.6).
+- `pip check`: passed in a clean venv and after the pin in the project images (2.1.2, 2.1.3).
+- Node for the Inspector: v24.22.2 installed with nvm in WSL (2.1.2).
+- Omitted `Mcp-Method`: rejected with HTTP 400 and error -32020 (2.1.6).
 
 ## Hello server and client (2.1.4)
 - Files: labs/mcp_hello_server.py (tools `add` and `fail`, resource `greeting://{name}`; stdio by default, `--transport streamable-http --port 3001`) and labs/mcp_hello_client.py (`--mode stdio|url`). Make targets: `mcp-hello-server`, `mcp-hello-client` (`MCP_MODE=stdio|url`), `mcp-inspect` (scripts/mcp-inspect.sh). They run in the host venv, because the compose file has no port 3001 mapping.
@@ -129,13 +133,14 @@ Open questions for 2.2:
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
 ## Tests of the hello server (2.1.5)
+Layout as of 2.1.5; the files and counts were changed in 2.1.6 (see the section below).
 Observed 2026-11-06 with mcp 2.3.0. The tests run in the app container through `make test-fast`; the 10 in-memory tests from 2.1.4 are unchanged. 15 tests were added in five files.
 
 What each new test file exercises:
-- `tests/test_mcp_hello_transports.py` (1 test): starts the stdio server as a subprocess and sends raw JSON-RPC lines (a legacy-style `initialize`, `notifications/initialized`, `add`, `fail`). It waits for the three replies, then closes stdin and reads stdout to the end. Every stdout line must parse as JSON; the ids are 1, 2 and 3; `add` gives 3; `fail` is an error result; the exit code is 0; the startup log line is on stderr; no hello-server process is left. It does not use the SDK client. A first probe that closed stdin right after sending got no reply for the `fail` call; the cause was not determined, so the test waits for the replies before closing stdin.
+- `tests/test_mcp_hello_transports.py` (renamed `tests/test_mcp_hello_stdio_raw.py` in 2.1.6) (1 test): starts the stdio server as a subprocess and sends raw JSON-RPC lines (a legacy-style `initialize`, `notifications/initialized`, `add`, `fail`). It waits for the three replies, then closes stdin and reads stdout to the end. Every stdout line must parse as JSON; the ids are 1, 2 and 3; `add` gives 3; `fail` is an error result; the exit code is 0; the startup log line is on stderr; no hello-server process is left. It does not use the SDK client. A first probe that closed stdin right after sending got no reply for the `fail` call; the cause was not determined, so the test waits for the replies before closing stdin.
 - `tests/test_mcp_hello_http.py` (4 tests): one test starts the server on a free port, calls it through the SDK client, sends SIGTERM, and checks that the process ended, the port closed, no process is left and the log has the shutdown line. Three tests share one server and cover tool results (good call, wrong type, missing argument, unknown tool, `fail`), resources, and the unknown-resource error leaving the client block.
 - `tests/test_mcp_hello_stdio_client.py` (3 tests): the same three cases through the SDK's stdio client, which starts the server itself.
-- `tests/mcp_process_helpers.py` and `tests/test_mcp_process_helpers.py` (1 test): the `/proc` scan the process checks use, because the image has no pgrep or ps. The test starts a dummy process whose command line names the server module and checks that the scan finds it.
+- `tests/mcp_process_helpers.py` (moved into `tests/mcp_test_helpers.py` in 2.1.6) and `tests/test_mcp_process_helpers.py` (1 test): the `/proc` scan the process checks use, because the image has no pgrep or ps. The test starts a dummy process whose command line names the server module and checks that the scan finds it.
 - `tests/test_mcp_inspect_script.py` (6 tests): runs `scripts/mcp-inspect.sh` with fake `node`, `npx` and `mcp` commands on a temporary PATH and HOME pointing nowhere. Cases: no node, no npx, Node 22.18.0 and 20.19.0 rejected, 22.19.0 accepted (the fake `mcp` receives `dev labs/mcp_hello_server.py`), no mcp. The real Inspector and the real nvm loading are not exercised.
 
 Failures seen on purpose (each change was undone and checked with git):
@@ -148,7 +153,7 @@ Failures seen on purpose (each change was undone and checked with git):
 - Not seen failing: the characterization tests (they fail only if the SDK changes), the resource tests, and the leftover-process checks inside the server tests (only the scan test proves that the scan can detect a process).
 
 Observations:
-- Over stdio, over HTTP and in memory the error results are the same. An unknown resource that leaves the `async with Client(...)` block arrives wrapped in two nested ExceptionGroups with one `MCPError` (code -32602) at the bottom, in all three. Seen for this case only.
+- Over stdio, over HTTP and in memory the error results are the same. An unknown resource that leaves the `async with Client(...)` block arrives wrapped in two nested ExceptionGroups with one `MCPError` (code -32602) at the bottom, in all three (tested on all three from 2.1.6). Seen for this case only.
 - In HTTP mode stdout carries uvicorn access-log lines (three `POST /mcp` lines for two client calls, one more than the calls, as in 2.1.4; not explained), and no POST lines reach stderr. After SIGTERM the log shows a normal shutdown and the exit code is -15 (ended by the signal); the cause was not determined.
 - When a stdio server dies at start-up the SDK client reports `MCPError(-32000, 'Connection closed')` without the exit code; the cause is in the captured stderr.
 - Incident (2026-11-06): after the containers were restarted, `/app` in the app container was an empty tmpfs although the compose file lists a bind mount, and the tests failed with `ModuleNotFoundError` for `labs`. `docker compose up -d --force-recreate --no-deps app` fixed it. Why the mount came up empty was not determined.
@@ -164,10 +169,62 @@ Open after 2.1.5:
 - The container incident above was not explained.
 - Whether the exit code -15 after SIGTERM is expected was not checked against the SDK or uvicorn docs.
 
+## Test consolidation (2.1.6)
+Observed 2026-11-07 with mcp 2.3.0. The 2.1.5 section above is the record of that sub-task; its file layout and counts were changed here.
+
+Layout now:
+- `tests/mcp_test_helpers.py`: the `/proc` scan, `free_port`, `port_is_open`, `wait_for_port`, `stop`, `hello_http_server` and `leaf_exceptions` (one definition; there were two copies). It replaces `tests/mcp_process_helpers.py`.
+- `tests/test_mcp_hello_shared_cases.py`: three test functions run against three backends, 9 runs with the ids `memory`, `stdio` and `http`. Memory is the server object in the same process; stdio is a subprocess started by the SDK client; http is a server started by the test, one per module. Cases: tool and error results; resources (a greeting, an empty template value, a non-ASCII name, and an unknown resource caught inside the client block); an unknown resource left to escape the client block. Every run has a 30 s timeout. Leftover-process checks run for stdio and http.
+- Removed: `tests/test_mcp_hello.py` (10 in-memory tests) and `tests/test_mcp_hello_stdio_client.py`. Their cases moved into the shared file. `tests/test_mcp_hello_http.py` now holds only the start, SIGTERM and stop test.
+- Renamed: the raw stdio test file is now `tests/test_mcp_hello_stdio_raw.py`; its request bodies come from `tool_call` in `tests/mcp_test_helpers.py` and the handshake is the constant `HANDSHAKE` in that file.
+- Unchanged: the scan test and the Inspector script tests.
+
+Counts: 22 MCP tests (1 http, 9 shared, 1 raw stdio, 4 raw http, 6 Inspector, 1 scan). `make test-fast` 385 passed, 15 deselected, 156.86 s. The same command gave 143.29 s before the refactor, 161.83 s after the first two commits (391 tests) and 150.68 s with 381 tests; one measurement each, and no conclusion is drawn from the differences. Corpus count 886 total, 98 primary at the start of 2.1.6.
+
+Findings:
+- The wrapped exception group for an unknown resource that leaves the client block is now tested on all three backends. The test checks that the exception has `.exceptions`, that there is one leaf, and that the leaf is an `MCPError` with code -32602. It does not check how deeply the groups are nested; "two nested groups" remains an observation from 2.1.4 and 2.1.5.
+- The wrong-type case was checked more strictly in memory ("validation error" and "valid integer") than over stdio and http ("valid integer" only). It now uses the stricter check on all three and passed.
+- An empty template value and a non-ASCII name were read successfully on all three backends. Before this, only memory was tested.
+
+Failures seen on purpose (single runs without `-x`; each change was undone and `git status` was empty afterwards):
+
+| Change | Tests that failed |
+|---|---|
+| Stray `print` in the server | Raw stdio test only; the three stdio shared runs passed |
+| `fail` returns normally | Tool and error results on memory, stdio and http; raw stdio test |
+| HTTP branch exits with code 3 | Start and stop test; the three http shared runs, as setup errors ("server exited early with 3") |
+| Stdio branch exits with code 3 | The three stdio shared runs (`MCPError(-32000, 'Connection closed')`); raw stdio test |
+| Wrong module name in the scan | Scan test only |
+
+- The stdio client did not fail on the stray `print` line; why was not determined.
+- With the scan broken, the server tests still passed, because their leftover checks compared two empty lists. Only the scan test shows that the scan can find a process.
+- After the in-memory file was removed, the `fail` break was run again and the memory run still caught it.
+
+Not covered by a test: `labs/mcp_hello_client.py`.
+
+### Raw HTTP tests (2.1.6)
+`tests/test_mcp_hello_http_raw.py` (4 tests) posts JSON-RPC to the streamable-http server with the standard library, with no SDK client. It starts the server with `hello_http_server`, one per module.
+
+Observed 2026-11-07 with a probe script (one run each, mcp 2.3.0, version 2026-07-28); the tests assert the status and the error code, not the message text or the Content-Type header:
+
+| Request | HTTP status | Result |
+|---|---|---|
+| Correct `tools/call` on `add` | 200 | `isError` false, `structuredContent` result 3 |
+| Correct `resources/read` of `greeting://world` | 200 | text "Hello, world!" |
+| `Mcp-Method` header omitted | 400 | error -32020 |
+| `Mcp-Name` header different from the body's name | 400 | error -32020 |
+| No `params._meta` | 400 | error -32602 |
+
+- A request needs `params._meta` with the protocol version and the client capabilities, and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must match the body. This was read in `mcp/shared/inbound.py` and then observed in the probe. No `Mcp-Session-Id` header was in any response.
+- This answers the earlier open question about an omitted `Mcp-Method`: it is rejected with 400 and -32020. An omitted `Mcp-Name` was not run; only a wrong one was.
+- A request without `_meta` was rejected and not routed to a legacy path, for this server version and request shape only.
+- Break check: the omitted-method case was changed to send the correct header and the test failed with `200 == 400`. This shows that the assertion can fail; it does not test the server's own header rule, which is in the installed SDK.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
 - 2.1.3 Build done: SDK pinned in requirements.txt, image and fresh-venv checks passed, import smoke test added.
 - 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
-- Next: 2.1.6 Review.
+- 2.1.6 Review in progress: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log still to do.
+- Next: finish 2.1.6, then 2.1.7 Rest.

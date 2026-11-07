@@ -699,3 +699,20 @@ it is still part of what the evaluation measures, so any edit to it needs a re-r
 piloting before committing to the full change, isolating a failure by experiment instead of
 accepting the first plausible cause, writing checks that fail loudly, and verifying from a clean
 clone.
+
+## Story 2.1 — MCP Fundamentals: Learning a Protocol by Testing It Three Ways (in progress)
+
+**What was built.** A small hello MCP server (two tools, one resource template) and a client, written against the Python SDK v2 (`mcp` 2.3.0, spec revision 2026-07-28) to learn the protocol before the real server in Story 2.2. The server runs over stdio or Streamable HTTP. The SDK was first tried in a throwaway environment, then pinned in the runtime requirements, then covered by tests over real subprocess transports. The closing review merged the test files: one set of cases now runs against the in-memory, stdio and HTTP clients, and two raw JSON-RPC test files talk to the server with no SDK in between.
+
+**Results.** `make test-fast` ended at 385 passed (388 before the review, with fewer duplicated cases and four new raw HTTP tests); the MCP files hold 22 tests. The retrieval baselines and the corpus count were unchanged by this Story. Single timing runs of `make test-fast` ranged from 143 s to 162 s, and no trend is claimed.
+
+**Real findings:**
+- **A test can only be trusted once it has been seen failing.** Five deliberate breaks (a stray `print`, a tool that stops failing, either transport exiting with code 3, a wrong process-scan name) were run against every backend and undone. Each was caught, but not where expected: the SDK stdio client tolerated a stray stdout line, and only the raw stdio test caught it.
+- **A check can pass because it checks nothing.** With the process scan broken, the server tests still passed, because their leftover-process checks compared two empty lists. Only the scan's own test showed the scan could find a process.
+- **The raw HTTP contract was read, then observed.** The SDK source says a request needs `params._meta` and matching `Mcp-Method` and `Mcp-Name` headers; a probe then showed 200 for correct requests and 400 with -32020 or -32602 for the rest, with no session header.
+- **Sharing code is worth it only where payloads are really shared.** The raw stdio and HTTP tests share the request body builder but not the handshake or framing, so they stayed two files.
+- **A guard in my own edit scripts hid failures twice.** A guard that matched text already present stopped a script silently while later commands still printed green. Scripts now use `set -e` and a final marker line.
+
+**Honest limits.** The server's own header rule lives in the installed SDK, so the break check on the HTTP raw tests shows the assertion can fail, not that the rule is enforced. `labs/mcp_hello_client.py` has no test. Several observations are unexplained and recorded as such in `notes/mcp-overview.md`. This entry will be amended when 2.1.7 closes the Story.
+
+**Skills demonstrated:** protocol study followed by hands-on verification, consolidating tests without losing detection, proving checks fail, and keeping unexplained observations labelled as unexplained.

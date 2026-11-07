@@ -585,6 +585,16 @@ aliases and monkeypatch targets are invisible to dotted-path greps; parse notebo
 `ast`; stop a clean-clone stack with `docker compose --profile dbs down`. **Deferred:** see the
 list in `notes/package-layout-overview.md`.
 
+## Story 2.1 (MCP protocol fundamentals) - IN PROGRESS
+
+- **2.1.1 (Study)**: spec revision 2026-07-28 and Python SDK v2 documentation read; notes in `notes/mcp-overview.md` (PR #134).
+- **2.1.2 (Lab)**: SDK exercised in a throwaway environment (in-memory, stdio and URL clients, the Inspector, curl); `notebooks/07_mcp_fundamentals.ipynb` (PR #135).
+- **2.1.3 (Build)**: `mcp` 2.3.0 and 11 packages pinned in `requirements.txt`; import smoke test (PR #136).
+- **2.1.4 (Build)**: `labs/mcp_hello_server.py`, `labs/mcp_hello_client.py`, `scripts/mcp-inspect.sh`, make targets (PR #137).
+- **2.1.5 (Test)**: tests over real stdio and HTTP subprocesses, error paths, `/proc` leftover checks, Inspector script tests; `make test-fast` 388 passed (PR #138).
+- **2.1.6 (Review)**: test files consolidated (`tests/mcp_test_helpers.py`, `tests/test_mcp_hello_shared_cases.py`, raw stdio and raw HTTP files); five deliberate breaks re-run per backend; README, CHANGELOG, portfolio and notes updated. `make test-fast` 385 passed; 22 MCP tests.
+- **2.1.7 (Rest)**: not started. Carries the Story 1.8 list, the open items in `notes/mcp-overview.md` and the optional items from the Jira description.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
