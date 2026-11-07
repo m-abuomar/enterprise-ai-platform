@@ -156,6 +156,12 @@ All notable changes to this project will be documented in this file.
 - `scripts/vm-env.sh` and `make vm-env`: create `~/eai/.env` from hidden prompts, switch `HF_HUB_OFFLINE` on and off (refusing unless both models are cached) and list key names, without showing secrets
 - `scripts/vm-smoke.sh` now also loads the reranker and the embedding provider, so a model missing from the offline cache fails the check
 - `eval/baselines/vm2-cloudflare-llama32-3b.json`: golden-set baseline from the second VM over 3 runs, matching the first VM's counts and metrics
+- `notes/mcp-overview.md`: MCP protocol fundamentals from the spec revision 2026-07-28 and the Python SDK v2 documentation (stateless requests with `_meta`, `server/discover`, stdio and Streamable HTTP, tools, resources and prompts) (2.1.1)
+- `notebooks/07_mcp_fundamentals.ipynb`: lab record of the SDK exercised in a throwaway environment (in-memory, stdio and URL clients, the Inspector, curl against Streamable HTTP); project requirements unchanged (2.1.2)
+- `mcp` 2.3.0 and 11 supporting packages pinned in `requirements.txt` (the runtime file), and `test_mcp_sdk_is_importable` in `tests/test_import_smoke.py`; checked with a throwaway container, both images and a fresh venv (2.1.3)
+- `labs/mcp_hello_server.py` (tools `add` and `fail`, resource `greeting://{name}`; stdio by default, `--transport streamable-http --port <n>`), `labs/mcp_hello_client.py` (`--mode stdio|url`), `scripts/mcp-inspect.sh` (needs Node 22.19 or newer) and the make targets `mcp-hello-server`, `mcp-hello-client` and `mcp-inspect` (2.1.4)
+- Tests of the hello server over real stdio and Streamable HTTP subprocesses, error paths, leftover-process checks that read `/proc`, and tests of `scripts/mcp-inspect.sh` with fake `node`, `npx` and `mcp` commands (2.1.5)
+- MCP test files consolidated: shared helpers in `tests/mcp_test_helpers.py`, one set of cases run against the in-memory, stdio and HTTP clients in `tests/test_mcp_hello_shared_cases.py`, raw JSON-RPC tests over stdio (`tests/test_mcp_hello_stdio_raw.py`) and over HTTP (`tests/test_mcp_hello_http_raw.py`, which covers the required `_meta` and the `Mcp-Method` and `Mcp-Name` header checks); 22 MCP tests, and `make test-fast` went from 388 to 385 passed (2.1.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
