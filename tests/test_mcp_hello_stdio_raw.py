@@ -1,7 +1,8 @@
-"""Subprocess tests for the hello MCP server over real transports (Story 2.1.5).
+"""Raw JSON-RPC over stdio for the hello MCP server: no SDK client in between (Story 2.1.5).
 
-The server runs as a child process. Process checks read /proc (Linux only), because
-the app image has no pgrep or ps.
+The server runs as a child process and the test writes the requests itself. Process checks
+read /proc (Linux only), because the app image has no pgrep or ps. The HTTP counterpart is
+test_mcp_hello_http_raw.py.
 """
 
 import json
