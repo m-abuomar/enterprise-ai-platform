@@ -139,7 +139,7 @@ Read from `src/eai/rag_pipeline.py` and `src/eai/scripts/rag_query.py` in 2.1.7 
 |---|---|---|---|
 | Tool `ask` | `question` (required); optional `k`, `doc_type` | `answer`, `sources`, `contexts` | `answer_question(adapter, llm_provider, question, k, doc_type, mode, use_reranker, config)` |
 | Tool `search` | `query` (required); optional `k`, `doc_type` | one entry per chunk: text, source, chunk_index, doc_type, distance | `adapter.query(query_text, k, doc_type)`, flattened from Chroma's nested lists |
-| Resource, index sources | none | the distinct source names | `adapter.get_all_known_sources()` |
+| Resources for browsing the index | see the next section | sources and chunks | see the next section |
 
 Observed:
 - `answer_question` returns a dict with `answer`, `sources` (one per retrieved chunk, same order as `contexts`, not deduplicated) and `contexts`.
@@ -153,12 +153,37 @@ Observed:
 Provisional (design judgment):
 - Expose only `question`, `k` and `doc_type` in the first version of `ask`; `mode` and `use_reranker` stay in config.
 - Build the embedder, adapter and LLM provider once at server start; start-up cost was not measured locally (on the VM a fresh process loaded both models on every call).
-- A resource URI for the index description is not chosen yet.
+- Resource URIs are proposed in the next section, not confirmed.
 
 Still open for 2.2:
 - What an invalid `mode` string raises (not run).
 - How a client should see a configuration or provider error, since the generic message hides it.
 - What the tools return when the collection is missing or empty.
+
+### Resources for 2.2 (2.1.7)
+Discussed 2026-11-07. This is design judgment; no URI below was tried in the SDK.
+
+| Resource | Provisional URI | Backed by |
+|---|---|---|
+| Sources by type | `eai://sources/{doc_type}` with `primary`, `meta` or `all` | `get_all_chunks(doc_type)` (no filter for `all`), deduplicated on `source_id`; each entry carries its `doc_type` |
+| Chunks of one source | `eai://chunks/{source}` | a per-source lookup ordered by `chunk_index` (Chroma `get` with a `where` on `source`) |
+| One chunk | `eai://chunks/{source}/{chunk_index}` | the same lookup, one chunk; the URI is chosen, whether to build it is not decided |
+
+Decided:
+- The type filter is a path segment, `{doc_type}` directly. A query-parameter form was not chosen because it is not known whether the SDK's URI templates support one.
+- The chunk resources start with `chunks`, so they cannot overlap the `sources/{doc_type}` template.
+- The one-chunk resource stays optional: no caller need is established. It would matter only if a host lets a person attach one exact chunk, or a citation has to point at one.
+
+Open:
+- Whether `{source}` can match a value containing a slash, which would make the chunk list and the one-chunk URI ambiguous (source names are bare filenames, so none is expected; not run).
+- Whether template values with dots and hyphens (source names such as `dev-environment.md`) match in the SDK; the hello tests covered an empty value and a non-ASCII name only. Both points are to probe first in 2.2.1.
+- An unknown `doc_type`: provisionally an error (-32602), not an empty list.
+- Every chunk of a source is assumed to share one `doc_type`; this was not checked on the index.
+- How Chroma combines a `source` filter with a `doc_type` filter in one `where` was not run.
+- `chunk_index` could collide if one source held chunks from two strategies (`strategy` is stored per chunk); not observed.
+- The size of a long chunk list, pagination and cache hints were not measured.
+- `ask` returns source names and texts but no chunk indices, so linking an answer to a chunk resource would change its return value (its own decision).
+- The backend limits stay: `doc_type` filtering and `get_all_chunks` are Chroma-only.
 
 ## Tests of the hello server (2.1.5)
 Layout as of 2.1.5; the files and counts were changed in 2.1.6 (see the section below).
