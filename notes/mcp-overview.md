@@ -83,18 +83,22 @@ Provisional; each is confirmed or changed in 2.1.2.
 - The HTTP server in 2.2 must not use ports 8000 or 8001 in this setup.
 
 ## Open Questions
-- Does the installed SDK version support everything read here?
-- How does the SDK report a failing tool (error result or protocol error)?
-- Does `pip check` pass next to the current pinned packages?
 - Which hosts already speak 2026-07-28, and does the legacy-client path matter?
-- Is Node 22.19 or newer available in WSL for the Inspector?
+- Does the installed SDK support what was not exercised (Roots, Sampling and Logging are deprecated and were never run)?
 
 - Why the Inspector used the old handshake was not determined; the Inspector docs have a page on legacy versus modern operation that was not read.
 - Which wire format the SDK Client used in each mode was not captured.
 - Why listChanged was false in the handshake reply and true in the discover reply was not determined.
 - Whether `mcp dev` or `mcp run` work inside the runtime image was not tested (only the `mcp` command file was seen there).
-- What happens when the Mcp-Method or Mcp-Name header is omitted was not tested.
+- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section).
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
+
+### Closed after 2.1.6
+- SDK support: discover, tools, resources and error results were exercised on mcp 2.3.0 (2.1.2, 2.1.4, 2.1.5, 2.1.6).
+- Failing tool: the SDK returns an error result (`is_error` true, a generic message), observed in memory, over stdio and over HTTP (2.1.2, 2.1.6).
+- `pip check`: passed in a clean venv and after the pin in the project images (2.1.2, 2.1.3).
+- Node for the Inspector: v24.22.2 installed with nvm in WSL (2.1.2).
+- Omitted `Mcp-Method`: rejected with HTTP 400 and error -32020 (2.1.6).
 
 ## Hello server and client (2.1.4)
 - Files: labs/mcp_hello_server.py (tools `add` and `fail`, resource `greeting://{name}`; stdio by default, `--transport streamable-http --port 3001`) and labs/mcp_hello_client.py (`--mode stdio|url`). Make targets: `mcp-hello-server`, `mcp-hello-client` (`MCP_MODE=stdio|url`), `mcp-inspect` (scripts/mcp-inspect.sh). They run in the host venv, because the compose file has no port 3001 mapping.
