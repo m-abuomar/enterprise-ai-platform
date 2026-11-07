@@ -17,7 +17,7 @@ on Oracle Cloud.
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
 | 4 | Enterprise RAG (hybrid search, reranking, evaluation, containerization) | ✅ Done |
-| 5 | MCP (Model Context Protocol servers) | ⬜ Not started |
+| 5 | MCP (Model Context Protocol servers) | 🟡 In progress |
 | 6 | Multi-Agent Orchestration | ⬜ Not started |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
 | 8 | API Gateway & Microservices | ⬜ Not started |
@@ -687,6 +687,17 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 **`make deploy-smoke` fails with a `ValueError` and no message.** The smoke check prints nothing useful for this case. Run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
 
+## MCP hello server (Story 2.1)
+
+Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and client to learn the protocol and the Python SDK (`mcp` 2.3.0, spec revision 2026-07-28) before the real server in Story 2.2. They are learning scripts in `labs/`, not part of the production package.
+
+- **Server:** `labs/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
+- **Client:** `labs/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
+- **Make targets** (run in the host venv, because the compose file does not map port 3001): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector, which needs Node 22.19 or newer).
+- **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP and the Inspector script.
+
+Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
+
 ## Azure Foundations
 
 > **Note:** Azure work is for multi-cloud literacy (AZ-900/AI-102 exam
@@ -767,9 +778,10 @@ enterprise-ai-platform/
 │           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py, rag_eval.py
 │           ├── persistence_check.py  # make persistence-check
 ├── eval/                       # golden_set.yaml, baselines/ (committed), results/ (git-ignored)
-├── labs/                       # Story 2-4 learning scripts — historical/portfolio value,
+├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
+│   ├── mcp_hello_server.py, mcp_hello_client.py  # Story 2.1 (see "MCP hello server")
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds
@@ -779,7 +791,7 @@ enterprise-ai-platform/
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
 │   ├── setup-venv.sh, verify-oci-infra.sh, verify-azure-infra.sh,
 │   │   launch-oci-instance.sh, terminate-oci-instance.sh,
-│   │   vm-bootstrap.sh, vm-smoke.sh, vm-ip.sh, vm-env.sh
+│   │   vm-bootstrap.sh, vm-smoke.sh, vm-ip.sh, vm-env.sh, mcp-inspect.sh
 ├── notes/                      # working notes and design decisions
 ├── infra/                      # Terraform IaC (oci/, azure/)
 ├── .devcontainer/              # Dev Container configuration
