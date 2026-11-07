@@ -85,15 +85,19 @@ def test_tools_and_error_results(open_client):
 def test_resources(open_client):
     async def action(client):
         greeting = await client.read_resource("greeting://world")
+        empty = await client.read_resource("greeting://")
+        non_ascii = await client.read_resource("greeting://Zoë")
         try:
             await client.read_resource("nothing://x")
         except MCPError as exc:
-            return greeting, exc
-        return greeting, None
+            return greeting, empty, non_ascii, exc
+        return greeting, empty, non_ascii, None
 
-    greeting, error = run(open_client, action)
+    greeting, empty, non_ascii, error = run(open_client, action)
 
     assert greeting.contents[0].text == "Hello, world!"
+    assert empty.contents[0].text == "Hello, !"
+    assert non_ascii.contents[0].text == "Hello, Zoë!"
     assert isinstance(error, MCPError)
     assert error.error.code == -32602
 
