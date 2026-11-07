@@ -115,7 +115,7 @@ Read from src/eai in 2.1.4 (signatures only; nothing was run).
 | Candidate | Inputs | Output | Wraps |
 |---|---|---|---|
 | Tool: ask | question; optional k, doc_type, mode, use_reranker | answer, sources, contexts | `eai.rag_pipeline.answer_question(adapter, llm_provider, question, k, doc_type, mode, use_reranker, config)`, which returns a dict with `answer`, `sources`, `contexts` |
-| Tool: search (retrieval only) | query, k, doc_type | chunks | `adapter.query(query_text, k, doc_type)`; its return shape was not seen. There is no public hybrid or reranked retrieval function (`_resolve_candidates` is private) |
+| Tool: search (retrieval only) | query, k, doc_type | chunks | `adapter.query(query_text, k, doc_type)`, which returns Chroma's own result dict (see the 2.1.7 section), so the tool must flatten it. There is no public hybrid or reranked retrieval function (`_resolve_candidates` is private) |
 | Resource: index description | none | known sources, chunk counts | `adapter.get_all_known_sources()` (set of str) and `adapter.get_all_chunks(doc_type)`; the adapter base has no count method |
 
 Setup the server needs, as `eai.scripts.rag_query` does it: `import eai.registrations`, `AppConfig.load()`, `get_embedding_provider_from_config`, `get_adapter(config.vector_db, embedder)`, `adapter.connect()`, `get_llm_provider_from_config`.
@@ -129,7 +129,7 @@ Open questions for 2.2:
 - What does `answer_question` do when Ollama is unreachable, and how does that appear to the client (the SDK shows only a generic message for an unhandled exception)?
 - How should mode `all` without the reranker (a ValueError in `answer_question`) be reported?
 - Build the embedder, adapter and LLM once at server start or per call? Start-up cost was not measured.
-- What does `adapter.query` return, and do `get_all_chunks` and `doc_type` filtering work beyond Chroma (the 1.5 notes say Qdrant and pgvector raise NotImplementedError)?
+- (Answered in the 2.1.7 section: what `adapter.query` returns, and that `doc_type` filtering and `get_all_chunks` do not work beyond Chroma.)
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
 ## Tests of the hello server (2.1.5)
@@ -220,11 +220,34 @@ Observed 2026-11-07 with a probe script (one run each, mcp 2.3.0, version 2026-0
 - A request without `_meta` was rejected and not routed to a legacy path, for this server version and request shape only.
 - Break check: the omitted-method case was changed to send the correct header and the test failed with `200 == 400`. This shows that the assertion can fail; it does not test the server's own header rule, which is in the installed SDK.
 
+## Open items review (2.1.7)
+Observed 2026-11-07 with mcp 2.3.0 and uvicorn 0.52.1. Single runs unless stated.
+
+### Closed
+- Omitted `Mcp-Name`: a probe against the HTTP server got HTTP 400 and error -32020, the same as the omitted `Mcp-Method` case. One case added to `tests/test_mcp_hello_http_raw.py` (id `mcp-name-omitted`, 5 tests in that file).
+- Exit code -15 after SIGTERM: the hello server has no SIGTERM handler. In the installed uvicorn, `capture_signals` restores the previous handlers after a graceful shutdown and re-raises each captured signal, which ends the process with the default action. This was read in the installed source, not shown by an experiment; the shutdown log line is consistent with it.
+- First-test setup of 1.5 s to 3.5 s: one MCP test run alone showed 1.54 s of setup and 0.02 s of call. Timed separately in the app container: `import chromadb` 1.61 s, `HttpClient` 0.32 s, snapshot 0.03 s. This fits the production guard's first Chroma import and connection running in the first test's setup (an inference: `_baseline()` was not timed inside pytest). It is not MCP-related. The 3.5 s end of the range was not reproduced.
+- Client script: `tests/test_mcp_hello_client_script.py` runs `labs/mcp_hello_client.py --mode stdio` as a subprocess and checks exit 0, the exact four stdout lines and no leftover server process. It was shown to fail when a printed label was changed. URL mode is not covered (it needs a running server); stderr is not asserted.
+- Greeting URI and text, error codes, tool names: considered and kept as literals in the tests, so a change in the server fails loudly. `UNKNOWN_URI` stays (an input used twice, not an expectation).
+- `/app` mount incident: accepted as not reproducible; the cause was not determined.
+- The SDK stdio client tolerating a stray stdout line: accepted as observed SDK behaviour; the cause was not determined. The raw stdio test is the only guard against stdout pollution.
+
+### Findings for 2.2
+- `adapter.query` returns a dict, which is Chroma's own result. Keys seen: `data`, `distances`, `documents`, `embeddings`, `ids`, `included`, `metadatas`, `uris`. `distances`, `documents`, `ids` and `metadatas` have one inner list per query text. Metadata of a hit has `chunk_index`, `doc_type`, `source` and `strategy`. For one query with k=2 the distances were 0.4407843 and 0.9947977. What `data`, `embeddings` and `uris` hold was not printed.
+- Default k: 5 for Chroma, 3 for Qdrant, pgvector and the base class.
+- `doc_type` filtering is Chroma-only: Qdrant and pgvector `query` raise `NotImplementedError` when it is given, and their `get_all_chunks` raises it in every case.
+- A retrieval-only tool must flatten the nested lists into one entry per chunk, and must decide how a `NotImplementedError` from a non-Chroma backend reaches the client.
+
+### Deferred or dropped (decided 2026-11-07)
+- Moved to the 2.2 design: how to return a readable tool error, how to set a real serverInfo version, what happens when Ollama is unreachable.
+- Deferred to 2.2.7: the extra POST line in HTTP mode (3 lines for 2 calls); the Inspector's legacy handshake; which hosts speak 2026-07-28; the wire format per mode; listChanged false versus true; `mcp dev` and `mcp run` in the runtime image.
+- Dropped: SDK support for Roots, Sampling and Logging (deprecated, not used here).
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
 - 2.1.3 Build done: SDK pinned in requirements.txt, image and fresh-venv checks passed, import smoke test added.
 - 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
-- 2.1.6 Review in progress: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log still to do.
-- Next: finish 2.1.6, then 2.1.7 Rest.
+- 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
+- 2.1.7 Rest in progress: see the 2.1.7 section.
