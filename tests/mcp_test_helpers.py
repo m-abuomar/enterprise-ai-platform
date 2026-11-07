@@ -102,3 +102,14 @@ def leaf_exceptions(exc):
             yield from leaf_exceptions(sub)
     else:
         yield exc
+
+
+def tool_call(request_id, name, arguments, meta=None):
+    """The JSON-RPC body of a tools/call request; each transport adds its own envelope.
+
+    meta goes into params._meta, which the HTTP transport requires on every request.
+    """
+    params = {"name": name, "arguments": arguments}
+    if meta is not None:
+        params["_meta"] = meta
+    return {"jsonrpc": "2.0", "id": request_id, "method": "tools/call", "params": params}
