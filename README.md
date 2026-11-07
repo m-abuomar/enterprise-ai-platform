@@ -694,7 +694,7 @@ Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and clien
 - **Server:** `labs/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
 - **Client:** `labs/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
 - **Make targets** (run in the host venv, because the compose file does not map port 3001): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector, which needs Node 22.19 or newer).
-- **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP and the Inspector script.
+- **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP, the Inspector script and a smoke test of the hello client in stdio mode.
 
 Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 

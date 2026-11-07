@@ -540,7 +540,7 @@ write-up in `notes/containerization-overview.md`.
 - **1.8.6 (Review)**: notes close-out (summary, known limitations, open questions, status), README "Deploying to OCI" section, CHANGELOG and portfolio entries, Jira and PR description corrections. Final checks: `make test` 375 passed, 2 xfailed (13m10s); `make rag-eval` 7/0/2, hit and recall 1.00, mrr 0.81, 0 flaky; `ruff check` and `ruff format --check` clean.
 - **1.8.7 (Rest/buffer)**: closed. The A1 retry script fix was merged early (PR #128). A second VM was launched with the new `launch-oci-instance.sh`, `terminate-oci-instance.sh` and `vm-ip.sh` scripts and `make vm-*` targets; stack, index, smoke check and eval ran on it and matched the first VM; `make vm-env` added; the smoke check now loads both models; the offline-mode order was found and documented; README, CHANGELOG and notes updated; the old A1 retry script retired. Open at close, deferred to 2.2.7 (decided in 2.1.7): A1.Flex retry, OCIR, readable errors, partial-index recovery, close-out checks.
 
-**Outcome (so far):** the RAG app runs on one Always Free VM as a CLI over SSH, with Chroma as the only permanent container and generation on Cloudflare Workers AI. Retrieval matches local; generation is weaker (6 pass, 1 fail against 7 pass, 0 fail). A clean redeployment on a second VM was run in 1.8.7 with scripts written during the run; the README alone is not yet shown to reproduce it.
+**Outcome:** the RAG app runs on Always Free VMs (two exist) as a CLI over SSH, with Chroma as the only permanent container and generation on Cloudflare Workers AI. Retrieval matches local; generation is weaker (6 pass, 1 fail against 7 pass, 0 fail). A clean redeployment on a second VM was run in 1.8.7 with scripts written during the run; the README alone is not yet shown to reproduce it.
 **Lessons:** notes under `notes/` are part of the indexed corpus, so quoting a known-answer query word for word, or repeating one topic heavily, can outrank the real answer document (this failed CI in 1.8.4); a smoke check that starts what it checks hides the failure it exists to find (fixed with `--no-deps`); check what a test actually exercises before repeating its result (the 256 MB kill proved the per-container cap, not the 700 MB limit); do not state a cause that was not observed (the slow image send and the one Docker credentials error). **Deferred:** see the carried-forward table in `notes/oci-deployment-overview.md`.
 
 ## Story 1.9 (Package layout: plugin domains and module grouping) - COMPLETE
@@ -585,7 +585,7 @@ aliases and monkeypatch targets are invisible to dotted-path greps; parse notebo
 `ast`; stop a clean-clone stack with `docker compose --profile dbs down`. **Deferred:** see the
 list in `notes/package-layout-overview.md`.
 
-## Story 2.1 (MCP protocol fundamentals) - IN PROGRESS
+## Story 2.1 (MCP protocol fundamentals) - COMPLETE
 
 - **2.1.1 (Study)**: spec revision 2026-07-28 and Python SDK v2 documentation read; notes in `notes/mcp-overview.md` (PR #134).
 - **2.1.2 (Lab)**: SDK exercised in a throwaway environment (in-memory, stdio and URL clients, the Inspector, curl); `notebooks/07_mcp_fundamentals.ipynb` (PR #135).
@@ -593,7 +593,10 @@ list in `notes/package-layout-overview.md`.
 - **2.1.4 (Build)**: `labs/mcp_hello_server.py`, `labs/mcp_hello_client.py`, `scripts/mcp-inspect.sh`, make targets (PR #137).
 - **2.1.5 (Test)**: tests over real stdio and HTTP subprocesses, error paths, `/proc` leftover checks, Inspector script tests; `make test-fast` 388 passed (PR #138).
 - **2.1.6 (Review)**: test files consolidated (`tests/mcp_test_helpers.py`, `tests/test_mcp_hello_shared_cases.py`, raw stdio and raw HTTP files); five deliberate breaks re-run per backend; README, CHANGELOG, portfolio and notes updated. `make test-fast` 385 passed; 22 MCP tests.
-- **2.1.7 (Rest)**: in progress (branch `build/2.1.7-open-items`). Carries the Story 1.8 list, the open items in `notes/mcp-overview.md` and the optional items from the Jira description.
+- **2.1.7 (Rest)**: added a raw HTTP case for an omitted `Mcp-Name` header and a smoke test for the hello client (`make test-fast` 387 passed; `capstone_docs` 886 total, 98 primary); closed or accepted the MCP open items (exit code -15 read in the installed uvicorn source, first-test setup traced to the production guard's `chromadb` import); wrote the 2.2 design in `notes/mcp-overview.md` (two tools and three resources); fixed the stale Story 1.8 status text and retargeted its open items to 2.2.7.
+
+**Outcome:** the hello server is covered over in-memory, stdio and HTTP transports, with raw JSON-RPC tests on two of them, and the 2.2 server design is written down as provisional.
+**Deferred to 2.2.7:** see the carried-forward table in `notes/oci-deployment-overview.md` and the deferred list in `notes/mcp-overview.md`.
 
 ## Workflow patterns established (apply going forward)
 
