@@ -25,6 +25,10 @@ PARAMS = StdioServerParameters(
 )
 
 
+# A URI that matches no resource and no template of the hello server.
+UNKNOWN_URI = "nothing://x"
+
+
 @pytest.fixture(scope="module")
 def http_url(tmp_path_factory):
     before = hello_server_processes()
@@ -88,7 +92,7 @@ def test_resources(open_client):
         empty = await client.read_resource("greeting://")
         non_ascii = await client.read_resource("greeting://Zoë")
         try:
-            await client.read_resource("nothing://x")
+            await client.read_resource(UNKNOWN_URI)
         except MCPError as exc:
             return greeting, empty, non_ascii, exc
         return greeting, empty, non_ascii, None
@@ -105,7 +109,7 @@ def test_resources(open_client):
 def test_unknown_resource_escaping_the_client_block_is_wrapped(open_client):
     # Characterization test: records how mcp 2.3.0 behaves, so an SDK change shows up here.
     async def action(client):
-        await client.read_resource("nothing://x")
+        await client.read_resource(UNKNOWN_URI)
 
     with pytest.raises(Exception) as info:
         run(open_client, action)
