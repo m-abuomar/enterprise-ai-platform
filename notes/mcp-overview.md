@@ -132,6 +132,34 @@ Open questions for 2.2:
 - (Answered in the 2.1.7 section: what `adapter.query` returns, and that `doc_type` filtering and `get_all_chunks` do not work beyond Chroma.)
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
+### Design table for 2.2 (2.1.7)
+Read from `src/eai/rag_pipeline.py` and `src/eai/scripts/rag_query.py` in 2.1.7 (nothing was run for the answer path). "Observed" means read in the source; "Provisional" is design judgment, to be confirmed in 2.2.
+
+| Item | Inputs | Output | Wraps |
+|---|---|---|---|
+| Tool `ask` | `question` (required); optional `k`, `doc_type` | `answer`, `sources`, `contexts` | `answer_question(adapter, llm_provider, question, k, doc_type, mode, use_reranker, config)` |
+| Tool `search` | `query` (required); optional `k`, `doc_type` | one entry per chunk: text, source, chunk_index, doc_type, distance | `adapter.query(query_text, k, doc_type)`, flattened from Chroma's nested lists |
+| Resource, index sources | none | the distinct source names | `adapter.get_all_known_sources()` |
+
+Observed:
+- `answer_question` returns a dict with `answer`, `sources` (one per retrieved chunk, same order as `contexts`, not deduplicated) and `contexts`.
+- A parameter left as `None` resolves from config at call time. Config is loaded only when `k`, `doc_type` or `mode` is `None` and no `config` was passed.
+- Mode `all` without the reranker raises `ValueError`. Keyword, hybrid and `all` need `get_all_chunks`, which is Chroma-only.
+- The LLM call is not wrapped, so provider exceptions propagate (the Ollama `ConnectionError` seen on the VM in 1.8.2).
+- Setup in `rag_query`: `import eai.registrations`, `AppConfig.load()`, `with_overrides`, the embedder, `get_adapter(config.vector_db, embedder)`, `adapter.connect()`, then the LLM provider.
+- An unhandled exception in an SDK tool reaches the client as an error result with a generic message; the detail stays in the server log (observed with `fail`, 2.1.2 and 2.1.6).
+- `get_all_known_sources()` on Chroma reads every stored metadata entry and dedupes the `source` field. The adapter base has no chunk-count method.
+
+Provisional (design judgment):
+- Expose only `question`, `k` and `doc_type` in the first version of `ask`; `mode` and `use_reranker` stay in config.
+- Build the embedder, adapter and LLM provider once at server start; start-up cost was not measured locally (on the VM a fresh process loaded both models on every call).
+- A resource URI for the index description is not chosen yet.
+
+Still open for 2.2:
+- What an invalid `mode` string raises (not run).
+- How a client should see a configuration or provider error, since the generic message hides it.
+- What the tools return when the collection is missing or empty.
+
 ## Tests of the hello server (2.1.5)
 Layout as of 2.1.5; the files and counts were changed in 2.1.6 (see the section below).
 Observed 2026-11-06 with mcp 2.3.0. The tests run in the app container through `make test-fast`; the 10 in-memory tests from 2.1.4 are unchanged. 15 tests were added in five files.
