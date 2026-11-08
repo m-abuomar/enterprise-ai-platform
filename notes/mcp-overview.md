@@ -349,11 +349,26 @@ Design (not yet built): an unknown `doc_type` raises `MCPError` with -32602 (con
 ### Closed from the 2.1.7 open list
 Dots and hyphens in `{source}`; a slash in `{source}` (raw no, percent-encoded yes); the unknown `doc_type` code; how a readable tool error reaches the client; how to set a real server version.
 
-### Still open for 2.2.1
-- How Chroma combines a `source` and a `doc_type` filter in one `where`; whether all chunks of a source share one `doc_type`; what `data`, `embeddings` and `uris` hold in a query result.
-- Which adapter lookups exist or must be added for reads by type, by source and by id (the notes list only `get_all_chunks` and `get_all_known_sources`).
-- Whether `search` entries carry the chunk id (the query result already has `ids`).
-- Behaviour over stdio and HTTP; size and pagination of `eai://chunks` (2.2.2).
+### Index probes (2.2.1)
+Observed 2026-11-08, read-only, against the production collection (`capstone_docs`, 886 chunks, 17 sources) from the app container, with a throwaway script in /tmp. The client was built with `get_collection`, which fails and creates nothing if the collection is missing.
+- A query result has `ids`, `distances`, `metadatas` and `documents` filled; `embeddings`, `uris` and `data` are `None`, and `included` lists metadatas, documents and distances. So `search` can return the chunk id, source, chunk_index, doc_type, text and distance without an extra call.
+- A `get()` with no limit returned all 886 ids, equal to the count, so no default cap showed up at this size.
+- doc_type totals: 788 meta, 98 primary (matches the guard line). Every source has one doc_type, one strategy and no repeated chunk_index on this index (checked on all 17 sources). This is an observation of this index; the code does not enforce it (inferred: doc_type is set per source file).
+- All 886 ids start with `<source>::`, so an id carries its source. All 17 source names use only letters, digits, dot, underscore and hyphen.
+- One source (25 chunks) read back with chunk_index 0 to 11 in sequence (first 12 printed). The adapter does not sort, so a list should be sorted by chunk_index (design).
+- Chroma `where`: two keys in one dict raise `ValueError: Expected where to have exactly one operator`. A `$and` list works: source plus doc_type primary returned 25, the same source with doc_type meta returned 0, source plus chunk_index 0 returned 1, source alone returned 25.
+- `get(ids=[...])` returned the chunk metadata for a real id and an empty list for an unknown id (no error), so a by-id read must turn an empty result into -32602 itself (design).
+
+### Adapter lookups (read in source)
+- Defined on all three adapters: `get_ids_for_source` (ids only), `get_all_known_sources` (no type filter), `get_all_chunks(doc_type)` and `query`. Qdrant and pgvector raise `NotImplementedError` in `get_all_chunks`, and in `query` when a doc_type is given; their other bodies were not read.
+- Not present: a read that returns the chunks of one source, and a read by id. Both are new Chroma-side work for 2.2.4 (design). `eai://sources/{doc_type}` can be built from `get_all_chunks(doc_type)` deduplicated on source.
+
+### Still open after the probes
+- Behaviour of these URIs over stdio and HTTP, and the size of `eai://chunks` (2.2.2).
+- Whether the new lookups go on the base class with the usual `NotImplementedError` default or only on Chroma (design; leaning towards the base class, matching the existing pattern).
+- Where the server module lives in `src/eai/`.
+- Whether `search` entries carry the chunk id (the data is available; decision pending).
+- What a missing or empty collection looks like to a tool (2.2.2).
 
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
