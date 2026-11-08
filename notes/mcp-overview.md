@@ -296,6 +296,65 @@ Observed 2026-11-07 with mcp 2.3.0 and uvicorn 0.52.1. Single runs unless stated
 - Deferred to 2.2.7: the extra POST line in HTTP mode (3 lines for 2 calls); the Inspector's legacy handshake; which hosts speak 2026-07-28; the wire format per mode; listChanged false versus true; `mcp dev` and `mcp run` in the runtime image.
 - Dropped: SDK support for Roots, Sampling and Logging (deprecated, not used here).
 
+## Server probes (2.2.1)
+Observed 2026-11-08 with mcp 2.3.0 through the in-memory SDK client, on a throwaway server with stub data (the probe script lived in /tmp and is not in the repo). "Read in source" means read in the installed package and not run. Nothing was tried over stdio or HTTP, and the index was not touched.
+
+### Resource design (final, decided 2026-11-08; replaces the URI table in "Resources for 2.2 (2.1.7)")
+| URI | Returns |
+|---|---|
+| `eai://sources` | all sources (static) |
+| `eai://sources/{doc_type}` | sources under one type |
+| `eai://chunks` | all chunks (static) |
+| `eai://chunks/type/{doc_type}` | chunks under one type |
+| `eai://chunks/source/{source}` | chunks of one source |
+| `eai://chunks/source/{source}/{chunk_index}` | one chunk, by source and index |
+| `eai://chunks/chunk/{chunk_id}` | one chunk, by id |
+
+Both single-chunk forms stay. The source and index form suits walking one source in order; the id form suits picking chunks from different sources (for example search hits).
+
+### Matching (observed unless marked)
+- Static URIs and templates coexist: the resource list held the two static URIs and the template list held the five templates. The three overlapping URIs reached the expected handler with the design registration order and with the reverse order.
+- A plain `{source}` matched `dev-environment.md` (dots and hyphens are fine). `a%2Fb.md` arrived as `a/b.md`. A raw slash (`a/b.md`) did not reach the source-only template; the result was -32603, which fits the two-segment template failing its integer cast (the matched handler was not printed).
+- A comma or an ampersand in a value (`a,b.md`, `a&b.md`) gave -32602 "Unknown resource". Read in source: a plain variable stops at `/ ? # & ,`. Percent-encoded forms were not tried.
+- `..` and `%2E%2E` gave -32602 "Unknown resource". Read in source: the SDK rejects a value with a `..` component, a leading slash or backslash, a NUL, or a letter followed by a colon (`x:y`). A rejected value looks the same as a missing one to the client. `x:y` was rejected; `1:2` and `abc123` were read.
+- `chunk_index` annotated as int: `3` arrived as the integer 3 (read in source: the SDK validates arguments with pydantic). `abc` and an empty index gave -32603 "Error creating resource from template ...", not -32602.
+- Chunk ids: `make_chunk_id` in `src/eai/chunking/base.py` returns `<source_id>::<first 16 hex characters of a sha256>` (read in source). The id has no slash. Inferred from the check above and not run with a real id: it passes unless the source id is one character long. Per its docstring, changed content gives a new id, so an id taken from a search result can stop resolving after the source is edited (a chunk index can also point at different text after a re-index; inferred).
+- The 19 file names in `notes/` use only letters, digits, dot, underscore and hyphen (`ls notes` filtered for any other character printed nothing). Other source folders were not checked.
+
+### Errors from a resource (observed)
+| Handler raised | Client saw |
+|---|---|
+| `MCPError(code=-32602, message=...)` | -32602 with the message |
+| `ResourceError(message)` | -32603 with the message |
+| `ValueError` or `NotImplementedError` | -32603 "Error creating resource from template <uri>"; the detail stays in the server log |
+| no template matched, or a value rejected | -32602 "Unknown resource: <uri>" |
+
+Design (not yet built): an unknown `doc_type` raises `MCPError` with -32602 (confirms the provisional choice); a non-Chroma backend raising `NotImplementedError`, and other backend failures, are caught and re-raised as `ResourceError` with a readable message, because the SDK hides the detail of any other exception.
+
+### Errors from a tool (observed)
+- `ToolError(message)` and `ResourceError(message)`: a result with `is_error` true and the text "Error executing tool <name>: <message>".
+- Any other exception: `is_error` true and only "Error executing tool <name>".
+- `MCPError`: raised on the client as a protocol error, not returned as a result.
+- Design: tools raise `ToolError` for expected failures (empty collection, unreachable LLM, invalid mode).
+
+### Server version and capabilities (observed)
+- `MCPServer(name, version="0.0.1")` showed as `server_info.version` on the client. The constructor default is an empty string (read in source), which matches the empty version seen in 2.1.2.
+- In this in-memory run `server_capabilities` showed `list_changed` true for tools, resources and prompts and `subscribe` true for resources. This bears on the deferred listChanged item; not investigated.
+
+### Read in source, not run
+- A concrete resource is matched by exact URI first, then templates in registration order; the first match wins.
+- A synchronous handler runs in a worker thread and an async one on the event loop.
+- The low-level server has hooks for custom resource and template lists; the high-level server lists what is registered. Templates are listed without extra code.
+
+### Closed from the 2.1.7 open list
+Dots and hyphens in `{source}`; a slash in `{source}` (raw no, percent-encoded yes); the unknown `doc_type` code; how a readable tool error reaches the client; how to set a real server version.
+
+### Still open for 2.2.1
+- How Chroma combines a `source` and a `doc_type` filter in one `where`; whether all chunks of a source share one `doc_type`; what `data`, `embeddings` and `uris` hold in a query result.
+- Which adapter lookups exist or must be added for reads by type, by source and by id (the notes list only `get_all_chunks` and `get_all_known_sources`).
+- Whether `search` entries carry the chunk id (the query result already has `ids`).
+- Behaviour over stdio and HTTP; size and pagination of `eai://chunks` (2.2.2).
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -304,3 +363,4 @@ Observed 2026-11-07 with mcp 2.3.0 and uvicorn 0.52.1. Single runs unless stated
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
 - 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
 - 2.1.7 Rest in progress: see the 2.1.7 section.
+- 2.2.1 Study in progress: see the 2.2.1 section.
