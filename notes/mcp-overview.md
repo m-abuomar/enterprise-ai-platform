@@ -363,12 +363,38 @@ Observed 2026-11-08, read-only, against the production collection (`capstone_doc
 - Defined on all three adapters: `get_ids_for_source` (ids only), `get_all_known_sources` (no type filter), `get_all_chunks(doc_type)` and `query`. Qdrant and pgvector raise `NotImplementedError` in `get_all_chunks`, and in `query` when a doc_type is given; their other bodies were not read.
 - Not present: a read that returns the chunks of one source, and a read by id. Both are new Chroma-side work for 2.2.4 (design). `eai://sources/{doc_type}` can be built from `get_all_chunks(doc_type)` deduplicated on source.
 
-### Still open after the probes
-- Behaviour of these URIs over stdio and HTTP, and the size of `eai://chunks` (2.2.2).
-- Whether the new lookups go on the base class with the usual `NotImplementedError` default or only on Chroma (design; leaning towards the base class, matching the existing pattern).
-- Where the server module lives in `src/eai/`.
-- Whether `search` entries carry the chunk id (the data is available; decision pending).
-- What a missing or empty collection looks like to a tool (2.2.2).
+### Decisions (2.2.1, confirmed 2026-11-08)
+1. Module: `src/eai/mcp_server/` as a package (setup, tools, resources), started with `python -m eai.mcp_server`. `eai.mcp` would probably also import fine next to the SDK package `mcp` (absolute imports; not tested); `mcp_server` was chosen so that a search for "mcp" and patch targets stay unambiguous (a readability preference, not a technical need). It is not a plugin domain, so there is no `base.py` plus subpackage, like `settings` and `registrations`.
+2. New adapter lookups on the base class, with the usual `NotImplementedError` default and implemented on Chroma only: `get_chunks_for_source(source_id)` (sorted by chunk_index) and `get_chunk(chunk_id)`. The by-index resource filters the chunks of one source, so no third method is needed. An empty by-id or by-source result becomes -32602 in the server, not in the adapter.
+3. `search` entries carry the chunk `id` together with `source` and `chunk_index`; `ask` is unchanged. Semantics to document: an id identifies content, so changed content gives a new id and the old id stops resolving (a design limitation, accepted). Source plus chunk_index identifies a position in the current index and keeps resolving after an edit, but may then point at different text. Both references are returned so a caller can use either.
+4. `doc_type` accepts `primary` and `meta` only (the only two values in the index, observed). `all` is dropped because `eai://sources` and `eai://chunks` cover it. Any other value raises `MCPError` -32602 in the two type templates and a `ToolError` with the same wording in the tools.
+
+### Final design table (2.2.1)
+| Item | Inputs | Output | Backed by |
+|---|---|---|---|
+| Tool `search` | `query`; optional `k`, `doc_type` | one entry per hit: `id`, `text`, `source`, `chunk_index`, `doc_type`, `distance` | `adapter.query`, flattened from Chroma nested lists |
+| Tool `ask` | `question`; optional `k`, `doc_type` | `answer`, `sources`, `contexts` | `answer_question`; `mode` and `use_reranker` stay in config |
+| `eai://sources` | none | all sources, each with its doc_type | `get_all_chunks()` deduplicated on source |
+| `eai://sources/{doc_type}` | `doc_type` | sources under one type | `get_all_chunks(doc_type)` deduplicated on source |
+| `eai://chunks` | none | all chunks | `get_all_chunks()` |
+| `eai://chunks/type/{doc_type}` | `doc_type` | chunks under one type | `get_all_chunks(doc_type)` |
+| `eai://chunks/source/{source}` | `source` | chunks of one source | new `get_chunks_for_source` |
+| `eai://chunks/source/{source}/{chunk_index}` | `source`, `chunk_index` | one chunk | `get_chunks_for_source`, filtered by index |
+| `eai://chunks/chunk/{chunk_id}` | `chunk_id` | one chunk | new `get_chunk` |
+
+Rules (design):
+- Tools raise `ToolError` for expected failures: empty or missing collection, unreachable LLM, invalid mode or doc_type, a backend without the feature.
+- Resources raise `MCPError` -32602 for an unknown value (doc_type, source, id, or a chunk_index that is not an integer) and `ResourceError` for backend failures, including `NotImplementedError` from a non-Chroma backend. Handlers take `chunk_index` as a string and parse it themselves, because the SDK cast gives -32603 on a bad value (observed).
+- Lists are sorted: chunks by source then chunk_index, sources by name.
+- Handlers are plain synchronous functions; the SDK runs them in a worker thread, so the blocking Chroma client does not stall the event loop (read in source).
+- Embedder, adapter and LLM provider are built once at server start (provisional; start-up cost is measured in 2.2.2).
+
+### Still open after 2.2.1
+- Behaviour of these URIs over stdio and HTTP; size of `eai://chunks` and whether it needs pagination (2.2.2).
+- What a missing or empty collection looks like to a tool, and what an unreachable LLM or an invalid mode looks like through `ask` (2.2.2).
+- Start-up cost of building the embedder, adapter and LLM provider once (2.2.2).
+- Resource payload format and mime type (JSON text is the likely choice; not decided).
+- The server version string (2.2.3).
 
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
@@ -378,4 +404,4 @@ Observed 2026-11-08, read-only, against the production collection (`capstone_doc
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
 - 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
 - 2.1.7 Rest in progress: see the 2.1.7 section.
-- 2.2.1 Study in progress: see the 2.2.1 section.
+- 2.2.1 Study done: probes, decisions and the final design table are in the 2.2.1 section.
