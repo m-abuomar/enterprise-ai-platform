@@ -1,9 +1,10 @@
 """Throwaway MCP server prototype (Story 2.2.2 Lab). Not part of src/.
 
 Serves `search`, `ask` and the seven resources from the 2.2.1 design table on the
-real index. The two lookups the design wants on the adapter (chunks of one source,
-one chunk by id) are done here directly on the Chroma collection, because the Lab
-must not change src/. They become adapter methods in 2.2.4.
+real index. The lookups the design wants on the adapter live in ChromaLookups below,
+with the signatures the adapter methods would have; in 2.2.4 the class body moves into
+ChromaAdapter (with a NotImplementedError default on the base class). Nothing else in
+the server touches the Chroma collection directly.
 
 Setup is built once in create_server() and timed piece by piece (stderr + TIMINGS).
 stdio carries the protocol on stdout, so nothing here may print to stdout.
@@ -34,6 +35,46 @@ def _timed(name, fn):
     TIMINGS[name] = time.perf_counter() - start
     log.info("setup %s: %.2f s", name, TIMINGS[name])
     return value
+
+
+def _to_chunks(result):
+    """Rebuild Chunk objects from a Chroma get() result, as get_all_chunks does."""
+    from eai.chunking.base import Chunk
+
+    chunks = []
+    for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"]):
+        meta = dict(meta or {})
+        source_id = meta.pop("source", "")
+        chunk_index = meta.pop("chunk_index", 0)
+        chunks.append(
+            Chunk(id=cid, text=text, source_id=source_id, chunk_index=chunk_index, metadata=meta)
+        )
+    return chunks
+
+
+class ChromaLookups:
+    """Lab stand-in for the adapter methods 2.2.4 will add (Chroma only)."""
+
+    def __init__(self, adapter):
+        self._collection = adapter.collection
+
+    def count(self) -> int:
+        return self._collection.count()
+
+    def get_chunks_for_source(self, source_id, chunk_index=None):
+        """Chunks of one source sorted by chunk_index; with chunk_index, only that one."""
+        if chunk_index is None:
+            where = {"source": source_id}
+        else:
+            where = {"$and": [{"source": source_id}, {"chunk_index": chunk_index}]}
+        result = self._collection.get(include=["documents", "metadatas"], where=where)
+        return sorted(_to_chunks(result), key=lambda c: c.chunk_index)
+
+    def get_chunk(self, chunk_id):
+        """One chunk by id, or None when the id is unknown."""
+        result = self._collection.get(ids=[chunk_id], include=["documents", "metadatas"])
+        chunks = _to_chunks(result)
+        return chunks[0] if chunks else None
 
 
 def _imports():
@@ -88,6 +129,7 @@ def create_server(collection_name=None, mode=None, reranker=None):
         return a
 
     adapter = _timed("adapter_connect", _adapter)
+    lookups = ChromaLookups(adapter)
     llm = _timed("llm_provider", lambda: m["get_llm_provider_from_config"](config))
     answer_question = m["answer_question"]
 
@@ -120,18 +162,14 @@ def create_server(collection_name=None, mode=None, reranker=None):
     def _sorted(rows):
         return sorted(rows, key=lambda r: (r["source"], r["chunk_index"]))
 
-    def _get(where=None, ids=None):
-        res = adapter.collection.get(include=["documents", "metadatas"], where=where, ids=ids)
-        return [
-            _chunk_dict(i, t, md)
-            for i, t, md in zip(res["ids"], res["documents"], res["metadatas"])
-        ]
-
     def _sources(rows):
         seen = {}
         for r in rows:
-            seen[r["source"]] = r["doc_type"]
-        return [{"source": s, "doc_type": seen[s]} for s in sorted(seen)]
+            entry = seen.setdefault(
+                r["source"], {"source": r["source"], "doc_type": r["doc_type"], "chunk_count": 0}
+            )
+            entry["chunk_count"] += 1
+        return [seen[s] for s in sorted(seen)]
 
     def _check_doc_type_tool(value):
         if value is not None and value not in DOC_TYPES:
@@ -175,7 +213,7 @@ def create_server(collection_name=None, mode=None, reranker=None):
         if k is not None and k < 1:
             raise ToolError("k must be at least 1")
         with _tool_errors():
-            if adapter.collection.count() == 0:
+            if lookups.count() == 0:
                 raise ToolError("the collection is empty")
             result = adapter.query(
                 query, k=config.retrieval.top_k if k is None else k, doc_type=doc_type
@@ -202,13 +240,13 @@ def create_server(collection_name=None, mode=None, reranker=None):
 
     @server.resource("eai://sources")
     def sources_all() -> str:
-        """All sources, each with its doc_type."""
+        """All sources, each with its doc_type and chunk_count."""
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks()]))
 
     @server.resource("eai://sources/{doc_type}")
     def sources_by_type(doc_type: str) -> str:
-        """Sources under one doc_type (primary or meta)."""
+        """Sources under one doc_type (primary or meta), with chunk_count."""
         _check_doc_type_resource(doc_type)
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks(doc_type)]))
@@ -230,10 +268,10 @@ def create_server(collection_name=None, mode=None, reranker=None):
     def chunks_by_source(source: str) -> str:
         """All chunks of one source, in chunk_index order."""
         with _resource_errors():
-            rows = _get(where={"source": source})
+            rows = [_from_chunk(c) for c in lookups.get_chunks_for_source(source)]
             if not rows:
                 raise MCPError(code=INVALID_PARAMS, message=f"unknown source {source!r}")
-            return _json(_sorted(rows))
+            return _json(rows)
 
     @server.resource("eai://chunks/source/{source}/{chunk_index}")
     def chunk_by_index(source: str, chunk_index: str) -> str:
@@ -245,21 +283,21 @@ def create_server(collection_name=None, mode=None, reranker=None):
                 code=INVALID_PARAMS, message=f"chunk_index must be an integer, got {chunk_index!r}"
             ) from None
         with _resource_errors():
-            rows = [r for r in _get(where={"source": source}) if r["chunk_index"] == wanted]
-            if not rows:
+            chunks = lookups.get_chunks_for_source(source, wanted)
+            if not chunks:
                 raise MCPError(
                     code=INVALID_PARAMS, message=f"no chunk {wanted} in source {source!r}"
                 )
-            return _json(rows[0])
+            return _json(_from_chunk(chunks[0]))
 
     @server.resource("eai://chunks/chunk/{chunk_id}")
     def chunk_by_id(chunk_id: str) -> str:
         """One chunk, by its id."""
         with _resource_errors():
-            rows = _get(ids=[chunk_id])
-            if not rows:
+            chunk = lookups.get_chunk(chunk_id)
+            if chunk is None:
                 raise MCPError(code=INVALID_PARAMS, message=f"unknown chunk id {chunk_id!r}")
-            return _json(rows[0])
+            return _json(_from_chunk(chunk))
 
     return server
 
