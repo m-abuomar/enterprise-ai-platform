@@ -396,6 +396,90 @@ Rules (design):
 - Resource payload format and mime type (JSON text is the likely choice; not decided).
 - The server version string (2.2.3).
 
+## Prototype findings (2.2.2)
+Observed 2026-11-09 and 2026-11-10 with mcp 2.3.0, against the real index, with a throwaway prototype in `labs/` (`mcp_server_prototype.py`, `mcp_prototype_probe.py`, `mcp_prototype_errors.py`; branch `lab/2.2.2-mcp-server-prototype`). Nothing under `src/` changed. Single runs unless stated. The production collection was only read: 886 chunks, 98 primary, before and after every run. The error script created a throwaway collection `lab_2_2_2_throwaway` and removed it after each case (checked: removed). Clients used: the SDK in memory, over stdio (SDK starts the server) and over streamable HTTP (the probe starts the server on a free port).
+
+### Design after the Lab (decided 2026-11-10; design judgment unless marked)
+| Item | Inputs | Output | Backed by |
+|---|---|---|---|
+| Tool `search` | `query`; optional `k`, `doc_type` | list of `Hit`: `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance` | `adapter.query`, flattened; raw vector order |
+| Tool `ask` | `question`; optional `k`, `doc_type` | `AskResult`: `answer`, `sources`, `contexts` | `answer_question`; reranked when enabled in config; sources not deduplicated |
+| `eai://sources` | none | all sources: `source`, `doc_type`, `chunk_count` | `get_all_chunks()` grouped by source |
+| `eai://sources/type/{doc_type}` | `doc_type` | sources under one type, same fields | `get_all_chunks(doc_type)` grouped |
+| `eai://sources/source/{source}` | `source` | one source: `source`, `doc_type`, `chunk_count` | new `get_source_info` (metadata only) |
+| `eai://chunks` | none | all chunks | `get_all_chunks()` |
+| `eai://chunks/type/{doc_type}` | `doc_type` | chunks under one type | `get_all_chunks(doc_type)` |
+| `eai://chunks/source/{source}` | `source` | chunks of one source | new `get_chunks_for_source` |
+| `eai://chunks/source/{source}/{chunk_index}` | both | one chunk | `get_chunks_for_source(source, chunk_index)` |
+| `eai://chunks/chunk/{chunk_id}` | `chunk_id` | one chunk | new `get_chunk` |
+
+Changes against the 2.2.1 table: the type resource is renamed from `eai://sources/{doc_type}` to `eai://sources/type/{doc_type}` so every template has a literal segment after `sources` or `chunks`; `eai://sources/source/{source}` is new (eight resources: 2 static, 6 templates); `chunk_count` is added to the sources payloads; all resources carry the mime type `application/json`; both tools return typed results. Adapter lookups for 2.2.4 (base class default `NotImplementedError`, Chroma implementation): `count()`, `get_chunks_for_source(source_id, chunk_index=None)` (filters with `$and` of source and chunk_index, sorted by chunk_index), `get_chunk(chunk_id)` (None when unknown), `get_source_info(source_id)` (None when unknown). Both tools raise a `ToolError` when `count()` is 0. The prototype keeps these in a `ChromaLookups` class that reads the Chroma collection directly; nothing else in the server touches the collection. How a non-Chroma backend behaves was not tested: the prototype would fail on the missing `collection` attribute there (inferred), so the base-class methods are what give the readable error in 2.2.4.
+
+### Start-up cost (observed)
+- `create_server` took 36.14 s and 37.32 s in two in-memory runs. Pieces: `imports` 16.70 to 31.12 s over eight runs (27.87 s in the stdio child, 18.56 s in the HTTP child), `embedder` 5.41 to 6.75 s, everything else (config, production collection check, adapter connect, LLM provider) 0.51 s or less each. A second `create_server` in the same process: `imports` 0.00 s, `embedder` 6.3 to 6.6 s again.
+- Time to the first answered `list_tools`: stdio 36.81 s and 24.56 s; HTTP port open after 26.88 s and 31.08 s. The SDK client waited that long without timing out.
+- Import timing in two fresh processes: `eai.registrations` took 33.45 s, then 17.06 s; the other six imports took 0.01 s or less each. A run with Python's import timing put most of the cumulative time under the chunking strategies (the recursive strategy pulls in `langchain_text_splitters`, which imports `sentence_transformers`: 14.68 s of 25.77 s cumulative in that run; nested times overlap and the timing option adds overhead). Why the time varies between 17 and 33 s was not determined. Inference: the cost sits in the plugin registrations, so reducing it is a change in `src/` and out of scope for this Lab. A server start on the deployed VM was not measured.
+- First `search` after start: 0.964 s and 1.036 s in memory, 1.512 s over stdio, 0.173 s over HTTP, 0.238 s in a later memory run; later calls 0.04 to 0.17 s. The cause of the slower first call was not determined (the embedder is already built at start).
+- `ask` (retrieval, cross-encoder load, local model call): 54.18 s in memory, 44.64 s over stdio, 45.03 s over HTTP, 41.02 s in a later memory run. The first `ask` in a process includes loading the cross-encoder (seen in the log). The time was not split between loading, retrieval and generation. No client timeout was hit on any transport; the SDK's own limit was not looked up.
+
+### Transports (observed)
+- In memory, over stdio and over HTTP the same hits and distances, payload byte counts, error codes and messages came back. This was checked by eye in the printed output, not by an automated comparison.
+- The stdio child was given the full parent environment (`env=dict(os.environ)`); whether the SDK's default reduced environment would also have worked was not tested.
+- HTTP: after SIGTERM the server exit code was -15 and the port was closed, as read from uvicorn in 2.1.7. No server process was left after either transport (scan of `/proc`).
+
+### Payload sizes (observed; identical on all three transports)
+| Read | Bytes | Items | Time |
+|---|---|---|---|
+| `eai://chunks` | 460,136 | 886 | 0.075 to 0.111 s |
+| `eai://chunks/type/primary` | 50,452 | 98 | 0.015 to 0.048 s |
+| `eai://chunks/type/meta` | 409,684 | 788 | 0.069 to 0.108 s |
+| `eai://sources` | 1,389 (1,063 before `chunk_count`) | 17 | 0.073 to 0.666 s |
+| `eai://sources/type/primary` | 377 (282 before) | 5 | 0.017 to 0.044 s |
+| `eai://sources/type/meta` | 1,012 (781 before) | 12 | 0.061 to 0.343 s |
+| `eai://chunks/source/azure-foundations.md` | 12,863 | 25 | 0.015 to 0.017 s |
+| one chunk, by index or id | 612 (index 0), 282 (index 24) | 1 | 0.008 to 0.025 s |
+| `eai://sources/source/azure-foundations.md` | 76 | 1 | 0.010 s |
+
+The `chunk_count` values sum to 886 (all sources) and 98 (primary), and the 25 for `azure-foundations.md` matches the chunk list.
+
+Pagination (spec read live, 2026-07-28 revision and draft, 2026-11-10): the pagination page lists four paginated operations, `resources/list`, `resources/templates/list`, `prompts/list` and `tools/list`. `resources/read` is not among them and the page does not mention it. Decision (design judgment): `eai://chunks` stays unpaginated; a host with a small context window should use the narrower URIs. The lists here are 2 resources, 6 templates and 2 tools. The design never lists chunks one by one; if each chunk were registered as its own resource, `resources/list` would need cursors. SDK support for cursors was not tested.
+
+### Lookups and identifiers (observed)
+- The last chunk of `azure-foundations.md` (index 24) was read by index, by raw id and by percent-encoded id on all three transports. A raw id containing `::` was accepted, so the letter-and-colon rule from 2.2.1 did not reject it; only this source's ids were tried, not all 886.
+- Unknown values give code -32602 with a readable message: unknown `doc_type`, unknown source, a `chunk_index` that is not an integer, an index with no chunk, an unknown id. `eai://sources/bogus` and the bare `eai://sources/source` match no template and give the SDK's "Unknown resource" with -32602.
+- Backend failures from a resource arrive as code -32603 with the message text (`NotFoundError: Collection [<id>] does not exist.`). The message carries Chroma's internal collection id.
+
+### Result forms in SDK 2.3.0 (observed on a stub server, then on the prototype)
+- A bare `-> dict` return gives no output schema, `structured_content` None and one text block with the JSON. `structured_output=True` on a bare `dict` fails at registration (`InvalidSignature`).
+- `-> list[dict]` gives a schema that wraps the list in an object with a `result` property, one text block per item, and `structured_content` as a dict. `structured_output=False` removes the schema and `structured_content` but keeps one text block per item.
+- A TypedDict or a pydantic model gives a real schema. For the `ask` form `answer`, `sources` and `contexts` are required top-level properties and `structured_content` carries them; for the list form the `result` wrapper stays and the item type sits under `$defs`. The two variants behaved identically; TypedDict was chosen (design judgment). On the prototype after the change: `structured_content` was a dict for the four `search` calls and for `ask`, and None for the two error calls.
+- Resources default to `text/plain` (observed); the decorator takes `mime_type`. After setting `application/json` on all eight, the probe showed 11 reads with `application/json` and none with `text/plain`. No real MCP host was used, so how a host treats the schema or the mime type is untested.
+
+### Error cases (observed, in memory; throwaway collection where noted)
+| Case | What the client sees |
+|---|---|
+| Empty collection, `search` | `is_error` true, "the collection is empty" |
+| Empty collection, `ask` before the check | not an error: an answer saying the context holds nothing relevant, empty `sources` and `contexts`, after 32.17 s |
+| Empty collection, `ask` after the check | `is_error` true, same message as `search`, 0.01 s |
+| Empty collection, resources | `[]` for the list resources; -32602 for an unknown source or id |
+| Collection deleted under the running server | tools: `NotFoundError: Collection [<id>] does not exist.`; resources: code -32603 with the same text |
+| Mode `all` with the reranker off (config override) | `ask` `is_error` true in 0.00 s with a readable message that tells the caller to pass `use_reranker=True` or set the config option; `ask` has no such parameter, so only the config option applies |
+| Invalid mode at start-up | a validation error from config naming the four valid modes |
+| Invalid mode inside `answer_question` | `ValueError: 'bogus' is not a valid RetrievalMode` (closes the 2.1.7 open question); a client cannot reach it, because `mode` stays in config |
+| LLM unreachable (`OLLAMA_HOST=http://127.0.0.1:9`) | `ask` `is_error` true after 11.10 s: `ConnectionError: Failed to connect to Ollama...`; retrieval and reranking run first. The Ollama client honoured `OLLAMA_HOST` in this container |
+
+Not tested: a missing production collection at server start (the start-up check uses `get_collection`, which raises and creates nothing), an invalid mode value inside `config.yml`, and non-Chroma backends.
+
+### `ask` against `search` (observed)
+For the probe's query with `doc_type` primary, `search` returned the dev-environment document four times and one other primary document; `ask` returned the dev-environment document five times (not deduplicated). `same set` was False on all three transports and in four runs. The log shows the cross-encoder loading during `ask`; the difference is consistent with reranking, which was not isolated. Design: `search` stays in raw vector order, and both tool descriptions say how the two differ.
+
+### Closed from the 2.2.1 open list
+Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or missing collection through a tool; unreachable LLM and invalid mode through `ask`; start-up cost of building the embedder, adapter and LLM provider once; payload format and mime type. Still open: the real server version string (the prototype used `0.0.0-lab`; decide in 2.2.3).
+
+### Incidents and limits (2.2.2)
+- After a sudden laptop restart `/app` in the app container was empty again (second occurrence, first on 2026-11-06); `docker compose up -d --force-recreate --no-deps app` fixed it. The cause was not determined.
+- Two details of this record: the progress bars from the embedder shared a terminal line with some result lines, so filtered output hid one `ask` timing in the missing-collection case; and one `ask` check was run with a stdout-only redirect by mistake, which did not change its result.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -405,3 +489,4 @@ Rules (design):
 - 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
 - 2.1.7 Rest in progress: see the 2.1.7 section.
 - 2.2.1 Study done: probes, decisions and the final design table are in the 2.2.1 section.
+- 2.2.2 Lab done: prototype server and probes in `labs/`, measurements, the eight-resource design and the error cases are in the 2.2.2 section.
