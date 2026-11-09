@@ -16,6 +16,7 @@ import json
 import logging
 import sys
 import time
+from typing import TypedDict
 
 from mcp import MCPError
 from mcp.server import MCPServer
@@ -27,6 +28,21 @@ log = logging.getLogger("mcp_server_prototype")
 DOC_TYPES = ("primary", "meta")
 INVALID_PARAMS = -32602
 TIMINGS: dict[str, float] = {}
+
+
+class Hit(TypedDict):
+    id: str
+    source: str
+    chunk_index: int
+    doc_type: str | None
+    text: str
+    distance: float
+
+
+class AskResult(TypedDict):
+    answer: str
+    sources: list[str]
+    contexts: list[str]
 
 
 def _timed(name, fn):
@@ -207,8 +223,12 @@ def create_server(collection_name=None, mode=None, reranker=None):
     # ---- tools ---------------------------------------------------------------------
 
     @server.tool()
-    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[dict]:
-        """Retrieve the nearest chunks for a query (no generation)."""
+    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[Hit]:
+        """Nearest chunks for a query, in raw vector-distance order.
+
+        No reranking and no generation; `ask` reranks (when enabled in config), so its
+        sources can differ.
+        """
         _check_doc_type_tool(doc_type)
         if k is not None and k < 1:
             raise ToolError("k must be at least 1")
@@ -229,8 +249,11 @@ def create_server(collection_name=None, mode=None, reranker=None):
             return hits
 
     @server.tool()
-    def ask(question: str, k: int | None = None, doc_type: str | None = None) -> dict:
-        """Answer a question through the RAG pipeline (retrieval, rerank, generation)."""
+    def ask(question: str, k: int | None = None, doc_type: str | None = None) -> AskResult:
+        """Answer a question through the RAG pipeline (retrieval, rerank, generation).
+
+        Sources follow the reranked order and are not deduplicated.
+        """
         _check_doc_type_tool(doc_type)
         with _tool_errors():
             if lookups.count() == 0:
@@ -240,33 +263,33 @@ def create_server(collection_name=None, mode=None, reranker=None):
 
     # ---- resources -----------------------------------------------------------------
 
-    @server.resource("eai://sources")
+    @server.resource("eai://sources", mime_type="application/json")
     def sources_all() -> str:
         """All sources, each with its doc_type and chunk_count."""
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks()]))
 
-    @server.resource("eai://sources/{doc_type}")
+    @server.resource("eai://sources/{doc_type}", mime_type="application/json")
     def sources_by_type(doc_type: str) -> str:
         """Sources under one doc_type (primary or meta), with chunk_count."""
         _check_doc_type_resource(doc_type)
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks(doc_type)]))
 
-    @server.resource("eai://chunks")
+    @server.resource("eai://chunks", mime_type="application/json")
     def chunks_all() -> str:
         """All chunks."""
         with _resource_errors():
             return _json(_sorted([_from_chunk(c) for c in adapter.get_all_chunks()]))
 
-    @server.resource("eai://chunks/type/{doc_type}")
+    @server.resource("eai://chunks/type/{doc_type}", mime_type="application/json")
     def chunks_by_type(doc_type: str) -> str:
         """All chunks under one doc_type (primary or meta)."""
         _check_doc_type_resource(doc_type)
         with _resource_errors():
             return _json(_sorted([_from_chunk(c) for c in adapter.get_all_chunks(doc_type)]))
 
-    @server.resource("eai://chunks/source/{source}")
+    @server.resource("eai://chunks/source/{source}", mime_type="application/json")
     def chunks_by_source(source: str) -> str:
         """All chunks of one source, in chunk_index order."""
         with _resource_errors():
@@ -275,7 +298,7 @@ def create_server(collection_name=None, mode=None, reranker=None):
                 raise MCPError(code=INVALID_PARAMS, message=f"unknown source {source!r}")
             return _json(rows)
 
-    @server.resource("eai://chunks/source/{source}/{chunk_index}")
+    @server.resource("eai://chunks/source/{source}/{chunk_index}", mime_type="application/json")
     def chunk_by_index(source: str, chunk_index: str) -> str:
         """One chunk, by source and chunk_index."""
         try:
@@ -292,7 +315,7 @@ def create_server(collection_name=None, mode=None, reranker=None):
                 )
             return _json(_from_chunk(chunks[0]))
 
-    @server.resource("eai://chunks/chunk/{chunk_id}")
+    @server.resource("eai://chunks/chunk/{chunk_id}", mime_type="application/json")
     def chunk_by_id(chunk_id: str) -> str:
         """One chunk, by its id."""
         with _resource_errors():
