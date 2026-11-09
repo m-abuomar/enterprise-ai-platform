@@ -233,6 +233,8 @@ def create_server(collection_name=None, mode=None, reranker=None):
         """Answer a question through the RAG pipeline (retrieval, rerank, generation)."""
         _check_doc_type_tool(doc_type)
         with _tool_errors():
+            if lookups.count() == 0:
+                raise ToolError("the collection is empty")
             result = answer_question(adapter, llm, question, k=k, doc_type=doc_type, config=config)
             return {key: result[key] for key in ("answer", "sources", "contexts")}
 
