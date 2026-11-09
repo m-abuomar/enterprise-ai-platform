@@ -1,6 +1,6 @@
 """Throwaway MCP server prototype (Story 2.2.2 Lab). Not part of src/.
 
-Serves `search`, `ask` and the seven resources from the 2.2.1 design table on the
+Serves `search`, `ask` and the eight resources of the 2.2.2 design table on the
 real index. The lookups the design wants on the adapter live in ChromaLookups below,
 with the signatures the adapter methods would have; in 2.2.4 the class body moves into
 ChromaAdapter (with a NotImplementedError default on the base class). Nothing else in
@@ -91,6 +91,15 @@ class ChromaLookups:
         result = self._collection.get(ids=[chunk_id], include=["documents", "metadatas"])
         chunks = _to_chunks(result)
         return chunks[0] if chunks else None
+
+    def get_source_info(self, source_id):
+        """doc_type and chunk_count of one source (metadata only), or None if unknown."""
+        result = self._collection.get(include=["metadatas"], where={"source": source_id})
+        metas = result["metadatas"]
+        if not metas:
+            return None
+        doc_type = (metas[0] or {}).get("doc_type")
+        return {"source": source_id, "doc_type": doc_type, "chunk_count": len(metas)}
 
 
 def _imports():
@@ -269,12 +278,21 @@ def create_server(collection_name=None, mode=None, reranker=None):
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks()]))
 
-    @server.resource("eai://sources/{doc_type}", mime_type="application/json")
+    @server.resource("eai://sources/type/{doc_type}", mime_type="application/json")
     def sources_by_type(doc_type: str) -> str:
         """Sources under one doc_type (primary or meta), with chunk_count."""
         _check_doc_type_resource(doc_type)
         with _resource_errors():
             return _json(_sources([_from_chunk(c) for c in adapter.get_all_chunks(doc_type)]))
+
+    @server.resource("eai://sources/source/{source}", mime_type="application/json")
+    def source_info(source: str) -> str:
+        """One source: doc_type and chunk_count."""
+        with _resource_errors():
+            info = lookups.get_source_info(source)
+            if info is None:
+                raise MCPError(code=INVALID_PARAMS, message=f"unknown source {source!r}")
+            return _json(info)
 
     @server.resource("eai://chunks", mime_type="application/json")
     def chunks_all() -> str:

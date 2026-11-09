@@ -21,7 +21,8 @@ DEFAULT_CASES = CASES[:-1]
 READS = (
     "eai://sources",
     "eai://chunks",
-    "eai://sources/primary",
+    "eai://sources/type/primary",
+    "eai://sources/source/x.md",
     "eai://chunks/source/x.md",
     "eai://chunks/chunk/nosuchid",
 )

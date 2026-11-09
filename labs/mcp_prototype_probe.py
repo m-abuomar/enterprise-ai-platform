@@ -158,8 +158,8 @@ async def exercise(client, args, started):
 
     print("== resources, real values ==")
     sources_text = await read(client, "eai://sources")
-    await read(client, "eai://sources/primary")
-    await read(client, "eai://sources/meta")
+    await read(client, "eai://sources/type/primary")
+    await read(client, "eai://sources/type/meta")
     chunks_text = await read(client, "eai://chunks")
     primary_text = await read(client, "eai://chunks/type/primary")
     meta_text = await read(client, "eai://chunks/type/meta")
@@ -184,6 +184,11 @@ async def exercise(client, args, started):
             last = rows[-1]
             idx, cid = last["chunk_index"], last["id"]
             print(f"  chunks in source: {len(rows)}; last index={idx}; id={cid}")
+            info_text = await read(client, f"eai://sources/source/{qsrc}")
+            if info_text:
+                info = json.loads(info_text)
+                print("  source info:", info)
+                print("  chunk_count matches the chunk list:", info["chunk_count"] == len(rows))
             t = await read(client, f"eai://chunks/source/{qsrc}/{idx}")
             print("  by-index id matches last row:", bool(t) and json.loads(t)["id"] == cid)
             for label, form in (("raw id", cid), ("percent-encoded id", quote(cid, safe=""))):
@@ -192,7 +197,10 @@ async def exercise(client, args, started):
                 print("    id round trip:", bool(t) and json.loads(t)["id"] == cid)
 
     print("== error cases ==")
+    await read(client, "eai://sources/type/bogus")
     await read(client, "eai://sources/bogus")
+    await read(client, "eai://sources/source")
+    await read(client, "eai://sources/source/no-such-file.md")
     await read(client, "eai://chunks/type/bogus")
     await read(client, "eai://chunks/source/no-such-file.md")
     if qsrc:
