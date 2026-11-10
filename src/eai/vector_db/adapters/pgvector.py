@@ -18,7 +18,7 @@ import psycopg2
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_MAX_K, DeploymentSettings
+from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_TABLE = "capstone_docs"
@@ -30,11 +30,11 @@ class PgvectorAdapter(VectorDBAdapter):
         self,
         embedder: EmbeddingProvider,
         table_name: str = DEFAULT_TABLE,
-        max_k: int = DEFAULT_MAX_K,
+        max_results: int = DEFAULT_MAX_RESULTS,
     ):
         """table_name overridable for test isolation — see
         ChromaAdapter's __init__ docstring for why."""
-        super().__init__(embedder, max_k=max_k)
+        super().__init__(embedder, max_results=max_results)
         self.table_name = table_name
 
     def connect(self) -> None:

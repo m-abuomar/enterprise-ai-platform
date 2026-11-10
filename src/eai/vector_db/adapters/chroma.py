@@ -32,7 +32,7 @@ import chromadb
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_MAX_K, DeploymentSettings
+from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -44,7 +44,7 @@ class ChromaAdapter(VectorDBAdapter):
         self,
         embedder: EmbeddingProvider,
         collection_name: str = DEFAULT_COLLECTION,
-        max_k: int = DEFAULT_MAX_K,
+        max_results: int = DEFAULT_MAX_RESULTS,
     ):
         """collection_name defaults to the production collection, but
         is overridable — needed for test isolation (a dedicated test
@@ -53,7 +53,7 @@ class ChromaAdapter(VectorDBAdapter):
         parameter, lost when 1.2.4 hardcoded connect() to
         DEFAULT_COLLECTION; restored here once test-writing (1.2.5)
         surfaced the regression."""
-        super().__init__(embedder, max_k=max_k)
+        super().__init__(embedder, max_results=max_results)
         self.collection_name = collection_name
 
     def connect(self) -> None:

@@ -1,4 +1,4 @@
-"""max_k on the vector DB adapters: default, constructor, query cap, forwarding (2.2.3)."""
+"""max_results on the vector DB adapters: default, constructor, query cap, forwarding (2.2.3)."""
 
 from unittest.mock import MagicMock
 
@@ -12,31 +12,31 @@ NAMES = ["chroma", "qdrant", "pgvector"]
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_default_max_k_is_50(name):
-    assert get_adapter(name, MagicMock()).max_k == 50
+def test_default_max_results_is_50(name):
+    assert get_adapter(name, MagicMock()).max_results == 50
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_get_adapter_forwards_max_k(name):
-    assert get_adapter(name, MagicMock(), max_k=7).max_k == 7
+def test_get_adapter_forwards_max_results(name):
+    assert get_adapter(name, MagicMock(), max_results=7).max_results == 7
 
 
-def test_get_all_adapters_forwards_max_k():
-    assert [a.max_k for a in get_all_adapters(MagicMock(), max_k=9)] == [9, 9, 9]
-
-
-@pytest.mark.parametrize("name", NAMES)
-def test_max_k_below_one_is_rejected(name):
-    with pytest.raises(ValueError, match="max_k must be at least 1"):
-        get_adapter(name, MagicMock(), max_k=0)
+def test_get_all_adapters_forwards_max_results():
+    assert [a.max_results for a in get_all_adapters(MagicMock(), max_results=9)] == [9, 9, 9]
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_query_above_max_k_raises_before_embedding(name):
+def test_max_results_below_one_is_rejected(name):
+    with pytest.raises(ValueError, match="max_results must be at least 1"):
+        get_adapter(name, MagicMock(), max_results=0)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_query_above_max_results_raises_before_embedding(name):
     embedder = MagicMock()
-    adapter = get_adapter(name, embedder, max_k=10)
+    adapter = get_adapter(name, embedder, max_results=10)
 
-    with pytest.raises(ValueError, match="exceeds max_k"):
+    with pytest.raises(ValueError, match="exceeds max_results"):
         adapter.query("question", k=11)
 
     embedder.embed.assert_not_called()
@@ -49,8 +49,8 @@ def test_query_with_k_below_one_raises(name):
 
 
 def test_constructing_a_subclass_directly_still_enforces_the_cap():
-    adapter = chroma_module.ChromaAdapter(MagicMock(), max_k=3)
-    with pytest.raises(ValueError, match="exceeds max_k"):
+    adapter = chroma_module.ChromaAdapter(MagicMock(), max_results=3)
+    with pytest.raises(ValueError, match="exceeds max_results"):
         adapter.query("question", k=4)
 
 

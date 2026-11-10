@@ -211,7 +211,7 @@ def test_an_unreachable_vector_db_is_a_clear_error_not_a_traceback(tmp_path, mon
         lambda config: object(),
     )
     monkeypatch.setattr(
-        "eai.vector_db.base.get_adapter", lambda name, embedder, max_k: DownAdapter()
+        "eai.vector_db.base.get_adapter", lambda name, embedder, max_results: DownAdapter()
     )
     config = make_config(tmp_path)
 

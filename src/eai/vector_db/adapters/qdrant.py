@@ -23,7 +23,7 @@ from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, V
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_MAX_K, DeploymentSettings
+from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -41,11 +41,11 @@ class QdrantAdapter(VectorDBAdapter):
         self,
         embedder: EmbeddingProvider,
         collection_name: str = DEFAULT_COLLECTION,
-        max_k: int = DEFAULT_MAX_K,
+        max_results: int = DEFAULT_MAX_RESULTS,
     ):
         """collection_name overridable for test isolation — see
         ChromaAdapter's __init__ docstring for why."""
-        super().__init__(embedder, max_k=max_k)
+        super().__init__(embedder, max_results=max_results)
         self.collection_name = collection_name
 
     def connect(self) -> None:

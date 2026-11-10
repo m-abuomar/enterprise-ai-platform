@@ -138,7 +138,7 @@ def connect(config: AppConfig):
     adapter = get_adapter(
         config.vector_db,
         get_embedding_provider_from_config(config),
-        max_k=config.retrieval.max_k,
+        max_results=config.retrieval.max_results,
     )
     try:
         adapter.connect()

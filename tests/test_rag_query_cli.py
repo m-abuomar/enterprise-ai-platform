@@ -17,9 +17,9 @@ def pipeline(monkeypatch):
     """Fake every service rag_query builds and record what answer_question receives."""
     seen = {"calls": [], "adapter": FakeAdapter(), "built_with": []}
 
-    def get_adapter(name, embedder, max_k):
+    def get_adapter(name, embedder, max_results):
         seen["built_with"].append(name)
-        seen["max_k"] = max_k
+        seen["max_results"] = max_results
         return seen["adapter"]
 
     def answer_question(adapter, llm, question, **kwargs):
@@ -99,11 +99,11 @@ def test_bad_arguments_exit_before_any_service_is_built(pipeline, argv):
     assert pipeline["built_with"] == [] and pipeline["calls"] == []
 
 
-def test_the_configured_max_k_is_passed_to_the_adapter(pipeline):
+def test_the_configured_max_results_is_passed_to_the_adapter(pipeline):
     config = AppConfig.model_validate(
-        {"retrieval": {"max_k": 7}, "hybrid_search": {"candidate_depth": 7}}
+        {"retrieval": {"max_results": 7}, "hybrid_search": {"candidate_depth": 7}}
     )
 
     rag_query.main(["--question", "q"], config=config)
 
-    assert pipeline["max_k"] == 7
+    assert pipeline["max_results"] == 7

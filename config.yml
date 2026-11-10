@@ -40,7 +40,7 @@ retrieval:
   top_k: 5
   doc_type: primary
   mode: vector  # vector | keyword | hybrid (BM25 + vector via RRF) | all (every chunk, requires the reranker). keyword/hybrid/all need get_all_chunks() (Chroma only)
-  max_k: 50  # most chunks one vector DB query may request; top_k and hybrid_search.candidate_depth must not exceed it
+  max_results: 50  # most chunks one vector DB query may request; top_k and hybrid_search.candidate_depth must not exceed it
 
 hybrid_search:
   rrf_k: 60            # Reciprocal Rank Fusion constant; larger flattens rank differences
