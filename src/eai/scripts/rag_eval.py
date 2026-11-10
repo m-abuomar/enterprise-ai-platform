@@ -135,7 +135,11 @@ def connect(config: AppConfig):
     from eai.rag_pipeline import answer_question
     from eai.vector_db.base import get_adapter
 
-    adapter = get_adapter(config.vector_db, get_embedding_provider_from_config(config))
+    adapter = get_adapter(
+        config.vector_db,
+        get_embedding_provider_from_config(config),
+        max_k=config.retrieval.max_k,
+    )
     try:
         adapter.connect()
     except Exception as exc:  # each adapter fails differently (Chroma raises ValueError)

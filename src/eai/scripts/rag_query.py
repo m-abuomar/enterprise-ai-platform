@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
     # Overrides are validated like config.yml values (see with_overrides).
     config = with_overrides(config or AppConfig.load(), mode=args.mode, reranker=args.reranker)
     embedder = get_embedding_provider_from_config(config)
-    adapter = get_adapter(config.vector_db, embedder)
+    adapter = get_adapter(config.vector_db, embedder, max_k=config.retrieval.max_k)
     adapter.connect()
     llm_provider = get_llm_provider_from_config(config)
 

@@ -188,7 +188,7 @@ def run_pipeline(
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
     if adapter is None:
-        adapter = get_adapter(config.vector_db, embedder)
+        adapter = get_adapter(config.vector_db, embedder, max_k=config.retrieval.max_k)
     adapter.connect()
     print(f"Using vector DB adapter '{adapter.name}'")
 
