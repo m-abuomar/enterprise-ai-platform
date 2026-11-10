@@ -664,3 +664,30 @@ def test_chroma_adapter_get_all_chunks_no_doc_type_filter_passes_none_where():
     adapter.get_all_chunks()
 
     adapter.collection.get.assert_called_once_with(include=["documents", "metadatas"], where=None)
+
+
+def test_chroma_adapter_count_returns_the_collection_count():
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.count.return_value = 886
+
+    assert adapter.count() == 886
+    adapter.collection.count.assert_called_once_with()
+
+
+def test_chroma_adapter_count_of_an_empty_collection_is_zero():
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.count.return_value = 0
+
+    assert adapter.count() == 0
+
+
+def test_qdrant_adapter_count_raises_not_implemented():
+    with pytest.raises(NotImplementedError):
+        qdrant_module.QdrantAdapter(FakeEmbedder()).count()
+
+
+def test_pgvector_adapter_count_raises_not_implemented():
+    with pytest.raises(NotImplementedError):
+        pgvector_module.PgvectorAdapter(FakeEmbedder()).count()

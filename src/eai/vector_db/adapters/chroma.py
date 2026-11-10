@@ -170,3 +170,7 @@ class ChromaAdapter(VectorDBAdapter):
                 )
             )
         return chunks
+
+    def count(self) -> int:
+        """Number of chunks in the collection (one call, no scan)."""
+        return self.collection.count()

@@ -91,6 +91,12 @@ class VectorDBAdapter:
         Full-scan cost caveat is the same as get_all_known_sources()."""
         raise NotImplementedError
 
+    def count(self) -> int:
+        """Return the number of chunks currently stored. Used by the MCP server
+        (2.2.3) to report an empty collection before searching. Chroma only for now,
+        like get_all_chunks()."""
+        raise NotImplementedError
+
 
 # Populated by side effect when adapter modules are imported via
 # @register_adapter — never edited directly, never hardcoded here.
