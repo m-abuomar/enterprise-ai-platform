@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
+from eai.settings import DEFAULT_MAX_K
 
 
 class VectorDBAdapter:
@@ -26,8 +27,19 @@ class VectorDBAdapter:
 
     name: str
 
-    def __init__(self, embedder: EmbeddingProvider):
+    def __init__(self, embedder: EmbeddingProvider, max_k: int = DEFAULT_MAX_K):
+        if max_k < 1:
+            raise ValueError(f"max_k must be at least 1 (got {max_k})")
         self.embedder = embedder
+        self.max_k = max_k
+
+    def _check_k(self, k: int) -> None:
+        """Every adapter calls this first in query(), so the cap holds however the
+        adapter was built."""
+        if k < 1:
+            raise ValueError(f"k must be at least 1 (got {k})")
+        if k > self.max_k:
+            raise ValueError(f"k ({k}) exceeds max_k ({self.max_k}) for this adapter")
 
     def connect(self) -> None:
         raise NotImplementedError
@@ -101,7 +113,9 @@ def register_adapter(name: str):
     return decorator
 
 
-def get_all_adapters(embedder: EmbeddingProvider) -> list[VectorDBAdapter]:
+def get_all_adapters(
+    embedder: EmbeddingProvider, max_k: int = DEFAULT_MAX_K
+) -> list[VectorDBAdapter]:
     """Fresh instance of every registered adapter — fresh instances
     avoid any accidental state leaking between runs. All returned
     adapters share the SAME embedder instance, so a comparison run is
@@ -110,10 +124,12 @@ def get_all_adapters(embedder: EmbeddingProvider) -> list[VectorDBAdapter]:
     Requires eai.vector_db.adapters to have been imported first (so
     registration has happened).
     """
-    return [cls(embedder) for cls in _ADAPTERS.values()]
+    return [cls(embedder, max_k=max_k) for cls in _ADAPTERS.values()]
 
 
-def get_adapter(name: str, embedder: EmbeddingProvider) -> VectorDBAdapter:
+def get_adapter(
+    name: str, embedder: EmbeddingProvider, max_k: int = DEFAULT_MAX_K
+) -> VectorDBAdapter:
     """Resolve a single adapter by name — for callers that want one
     specific DB rather than the full comparison set."""
     try:
@@ -122,7 +138,7 @@ def get_adapter(name: str, embedder: EmbeddingProvider) -> VectorDBAdapter:
         raise ValueError(
             f"Unknown vector DB adapter '{name}'. Available: {list(_ADAPTERS)}"
         ) from None
-    return adapter_cls(embedder)
+    return adapter_cls(embedder, max_k=max_k)
 
 
 def reconcile_source_chunks(
