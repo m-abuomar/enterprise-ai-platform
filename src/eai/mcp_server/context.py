@@ -11,11 +11,14 @@ stdio carries the protocol on stdout: log to stderr only (configured in server.m
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import dataclass
 from typing import Any
 
 log = logging.getLogger("eai.mcp_server")
+
+COLLECTION_ENV = "EAI_MCP_COLLECTION"
 
 
 @dataclass
@@ -32,7 +35,15 @@ def _timed(name, fn):
     return value
 
 
-def _check_production_collection(config) -> None:
+def collection_override(environ=None) -> str | None:
+    """EAI_MCP_COLLECTION names another Chroma collection (a hook for tests); unset or
+    blank means the production collection."""
+    environ = os.environ if environ is None else environ
+    value = environ.get(COLLECTION_ENV, "").strip()
+    return value or None
+
+
+def _check_collection(config, collection_name: str) -> None:
     """Fail before connect() if the Chroma collection is missing: connect() calls
     get_or_create_collection, which would create an empty one and hide the problem.
     get_collection raises and creates nothing."""
@@ -41,11 +52,10 @@ def _check_production_collection(config) -> None:
     import chromadb
 
     from eai.settings import DeploymentSettings
-    from eai.vector_db.adapters.chroma import DEFAULT_COLLECTION
 
     deployment = DeploymentSettings()
     client = chromadb.HttpClient(host=deployment.chroma_host, port=deployment.chroma_port)
-    client.get_collection(DEFAULT_COLLECTION)
+    client.get_collection(collection_name)
 
 
 def build_context(config=None) -> ServerContext:
@@ -54,15 +64,22 @@ def build_context(config=None) -> ServerContext:
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
     from eai.settings import AppConfig
+    from eai.vector_db.adapters.chroma import DEFAULT_COLLECTION
     from eai.vector_db.base import get_adapter
 
     log.info("setup imports: %.2f s", time.perf_counter() - start)
 
     if config is None:
         config = AppConfig.load()
-    _timed("collection_check", lambda: _check_production_collection(config))
+    override = collection_override()
+    if override and config.vector_db != "chroma":
+        raise ValueError(f"{COLLECTION_ENV} is supported for the chroma backend only")
+    collection_name = override or DEFAULT_COLLECTION
+    _timed("collection_check", lambda: _check_collection(config, collection_name))
     embedder = _timed("embedder", lambda: get_embedding_provider_from_config(config))
     adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
+    if override:
+        adapter.collection_name = override  # read by connect()
     _timed("adapter_connect", adapter.connect)
     llm = _timed("llm_provider", lambda: get_llm_provider_from_config(config))
     return ServerContext(config=config, adapter=adapter, llm=llm)

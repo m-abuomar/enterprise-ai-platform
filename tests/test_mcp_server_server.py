@@ -13,6 +13,7 @@ import pytest
 from mcp import Client
 
 from eai.mcp_server import server as server_module
+from eai.mcp_server.context import collection_override
 from eai.settings import AppConfig
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -161,3 +162,12 @@ def test_importing_the_server_and_context_modules_loads_no_heavy_modules():
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "HEAVY:"
+
+
+def test_collection_override_is_none_when_unset_or_blank():
+    assert collection_override({}) is None
+    assert collection_override({"EAI_MCP_COLLECTION": "   "}) is None
+
+
+def test_collection_override_returns_the_trimmed_name():
+    assert collection_override({"EAI_MCP_COLLECTION": " my_collection "}) == "my_collection"
