@@ -183,7 +183,7 @@ def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
     )
 
     from_config_spy.assert_not_called()
-    fake_get_adapter.assert_called_once_with("chroma", explicit_embedder)
+    fake_get_adapter.assert_called_once_with("chroma", explicit_embedder, max_results=50)
 
 
 def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch):
@@ -210,7 +210,7 @@ def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch)
 
     pipeline_module.run_pipeline(source_dir="notes", test_query="anything")
 
-    fake_get_adapter.assert_called_once_with("chroma", config_embedder)
+    fake_get_adapter.assert_called_once_with("chroma", config_embedder, max_results=50)
 
 
 def test_run_pipeline_uses_configured_vector_db(monkeypatch):
@@ -238,7 +238,7 @@ def test_run_pipeline_uses_configured_vector_db(monkeypatch):
         source_dir="notes", test_query="anything", embedder=embedder, config=config
     )
 
-    fake_get_adapter.assert_called_once_with("qdrant", embedder)
+    fake_get_adapter.assert_called_once_with("qdrant", embedder, max_results=50)
 
 
 def test_run_pipeline_config_none_loads_app_config(monkeypatch):
@@ -269,7 +269,7 @@ def test_run_pipeline_config_none_loads_app_config(monkeypatch):
     )
 
     fake_load.assert_called_once()
-    fake_get_adapter.assert_called_once_with("pgvector", embedder)
+    fake_get_adapter.assert_called_once_with("pgvector", embedder, max_results=50)
 
 
 def test_run_pipeline_returns_query_results(monkeypatch):
@@ -539,3 +539,28 @@ def test_answer_question_mode_all_without_reranker_raises():
         pipeline_module.answer_question(
             fake_adapter, MagicMock(), "q", k=3, doc_type=None, mode="all", use_reranker=False
         )
+
+
+def test_run_pipeline_passes_the_configured_max_results_to_get_adapter(monkeypatch):
+    monkeypatch.setattr(
+        pipeline_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "get_chunking_strategy_from_config",
+        lambda *a, **kw: make_fake_strategy({}),
+    )
+    fake_adapter = make_fake_adapter()
+    fake_adapter.get_all_known_sources.return_value = set()
+    fake_get_adapter = MagicMock(return_value=fake_adapter)
+    monkeypatch.setattr(pipeline_module, "get_adapter", fake_get_adapter)
+
+    embedder = FakeEmbedder()
+    config = AppConfig.model_validate(
+        {"retrieval": {"max_results": 7}, "hybrid_search": {"candidate_depth": 7}}
+    )
+    pipeline_module.run_pipeline(
+        source_dir="notes", test_query="anything", embedder=embedder, config=config
+    )
+
+    fake_get_adapter.assert_called_once_with("chroma", embedder, max_results=7)

@@ -18,7 +18,7 @@ import psycopg2
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DeploymentSettings
+from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_TABLE = "capstone_docs"
@@ -26,10 +26,15 @@ DEFAULT_TABLE = "capstone_docs"
 
 @register_adapter("pgvector")
 class PgvectorAdapter(VectorDBAdapter):
-    def __init__(self, embedder: EmbeddingProvider, table_name: str = DEFAULT_TABLE):
+    def __init__(
+        self,
+        embedder: EmbeddingProvider,
+        table_name: str = DEFAULT_TABLE,
+        max_results: int = DEFAULT_MAX_RESULTS,
+    ):
         """table_name overridable for test isolation — see
         ChromaAdapter's __init__ docstring for why."""
-        super().__init__(embedder)
+        super().__init__(embedder, max_results=max_results)
         self.table_name = table_name
 
     def connect(self) -> None:
@@ -121,6 +126,7 @@ class PgvectorAdapter(VectorDBAdapter):
         operator). Returns a dict shaped like Chroma's query() return
         value, so comparison code can treat all three DBs uniformly.
         """
+        self._check_k(k)
         if doc_type is not None:
             raise NotImplementedError(
                 "doc_type filtering is Chroma-only for v1 (comparison-only adapters not "

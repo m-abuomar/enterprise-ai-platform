@@ -32,7 +32,7 @@ import chromadb
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DeploymentSettings
+from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter, register_adapter
 
 DEFAULT_COLLECTION = "capstone_docs"
@@ -40,7 +40,12 @@ DEFAULT_COLLECTION = "capstone_docs"
 
 @register_adapter("chroma")
 class ChromaAdapter(VectorDBAdapter):
-    def __init__(self, embedder: EmbeddingProvider, collection_name: str = DEFAULT_COLLECTION):
+    def __init__(
+        self,
+        embedder: EmbeddingProvider,
+        collection_name: str = DEFAULT_COLLECTION,
+        max_results: int = DEFAULT_MAX_RESULTS,
+    ):
         """collection_name defaults to the production collection, but
         is overridable — needed for test isolation (a dedicated test
         collection, not production data). This was implicit in the
@@ -48,7 +53,7 @@ class ChromaAdapter(VectorDBAdapter):
         parameter, lost when 1.2.4 hardcoded connect() to
         DEFAULT_COLLECTION; restored here once test-writing (1.2.5)
         surfaced the regression."""
-        super().__init__(embedder)
+        super().__init__(embedder, max_results=max_results)
         self.collection_name = collection_name
 
     def connect(self) -> None:
@@ -114,6 +119,7 @@ class ChromaAdapter(VectorDBAdapter):
         1.4.4 Decisions). None (default) searches the full corpus, unchanged
         from pre-1.4.4 behavior.
         """
+        self._check_k(k)
         query_embedding = self.embedder.embed([query_text])
         where = {"doc_type": doc_type} if doc_type else None
 
@@ -164,3 +170,7 @@ class ChromaAdapter(VectorDBAdapter):
                 )
             )
         return chunks
+
+    def count(self) -> int:
+        """Number of chunks in the collection (one call, no scan)."""
+        return self.collection.count()

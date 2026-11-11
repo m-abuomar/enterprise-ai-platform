@@ -60,7 +60,7 @@ def with_overrides(
         changes = {key: value for key, value in changes.items() if value is not None}
         return type(model).model_validate({**model.model_dump(), **changes}) if changes else model
 
-    return config.model_copy(
+    updated = config.model_copy(
         update={
             "retrieval": rebuild(config.retrieval, mode=mode, top_k=top_k),
             "hybrid_search": rebuild(config.hybrid_search, candidate_depth=candidate_depth),
@@ -69,3 +69,5 @@ def with_overrides(
             "evaluation": rebuild(config.evaluation, k=k, repeats=repeats, dataset=dataset),
         }
     )
+    updated.check_k_limits()
+    return updated

@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -52,6 +52,7 @@ help:
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector on the hello server (needs Node 22.19+; loads nvm if node is not on PATH)"
+	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio is the tested path; start-up takes about 25 s)"
 build:
 	docker compose build
 up:
@@ -236,3 +237,9 @@ mcp-hello-client:
 # MCP Inspector on the hello server (host venv). It prints a session URL with a token: do not share it.
 mcp-inspect:
 	./scripts/mcp-inspect.sh
+
+# EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
+# over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
+# streamable-http is untested here: port 3001 is not published by docker-compose.yml.
+mcp-server:
+	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001)

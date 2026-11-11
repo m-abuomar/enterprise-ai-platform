@@ -1,0 +1,173 @@
+"""eai.mcp_server.server: registration, results through the SDK client, main() (2.2.3).
+
+In-memory client and fakes only: no Chroma, no models, no subprocess server.
+"""
+
+import asyncio
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from mcp import Client
+
+from eai.mcp_server import server as server_module
+from eai.mcp_server.context import collection_override
+from eai.settings import AppConfig
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+
+RESULT = {
+    "ids": [["a.md::1", "b.md::2"]],
+    "documents": [["first text", "second text"]],
+    "metadatas": [
+        [
+            {"source": "a.md", "chunk_index": 0, "doc_type": "primary"},
+            {"source": "b.md", "chunk_index": 4, "doc_type": "meta"},
+        ]
+    ],
+    "distances": [[0.25, 0.75]],
+}
+
+
+class FakeAdapter:
+    def __init__(self, count=5):
+        self._count = count
+        self.queries = []
+
+    def count(self):
+        return self._count
+
+    def query(self, query_text, k=3, doc_type=None):
+        self.queries.append((query_text, k, doc_type))
+        return RESULT
+
+
+def make_context(adapter):
+    return SimpleNamespace(adapter=adapter, config=AppConfig(), llm=None)
+
+
+async def _describe(server):
+    async with Client(server) as client:
+        listed = await client.list_tools()
+        return client.server_info, [tool.name for tool in listed.tools]
+
+
+async def _call(server, name, arguments):
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
+
+
+def test_the_server_reports_its_name_and_version_and_offers_only_search():
+    server = server_module.create_server(make_context(FakeAdapter()))
+
+    info, names = asyncio.run(_describe(server))
+
+    assert (info.name, info.version) == ("eai", "0.1.0")
+    assert names == ["search"]
+
+
+def test_search_returns_hits_through_the_client_and_forwards_the_arguments():
+    adapter = FakeAdapter()
+    server = server_module.create_server(make_context(adapter))
+
+    result = asyncio.run(_call(server, "search", {"query": "my question", "k": 2}))
+
+    assert result.is_error is False
+    hits = result.structured_content["result"]
+    assert [hit["id"] for hit in hits] == ["a.md::1", "b.md::2"]
+    assert hits[0]["distance"] == 0.25
+    assert adapter.queries == [("my question", 2, None)]
+
+
+def test_an_empty_collection_comes_back_as_a_readable_error_result():
+    server = server_module.create_server(make_context(FakeAdapter(count=0)))
+
+    result = asyncio.run(_call(server, "search", {"query": "q"}))
+
+    assert result.is_error is True
+    assert "the collection is empty" in result.content[0].text
+
+
+def test_a_blank_query_comes_back_as_a_readable_error_result():
+    server = server_module.create_server(make_context(FakeAdapter()))
+
+    result = asyncio.run(_call(server, "search", {"query": "   "}))
+
+    assert result.is_error is True
+    assert "query must not be empty" in result.content[0].text
+
+
+def test_the_default_port_is_3001():
+    assert server_module.build_parser().parse_args([]).port == 3001
+
+
+def test_an_unknown_transport_is_rejected():
+    with pytest.raises(SystemExit):
+        server_module.build_parser().parse_args(["--transport", "sse"])
+
+
+class RecordingServer:
+    def __init__(self):
+        self.runs = []
+
+    def run(self, *args, **kwargs):
+        self.runs.append((args, kwargs))
+
+
+@pytest.fixture
+def recording(monkeypatch):
+    fake = RecordingServer()
+    monkeypatch.setattr(server_module, "build_context", lambda: make_context(FakeAdapter()))
+    monkeypatch.setattr(server_module, "create_server", lambda context: fake)
+    return fake
+
+
+def test_main_runs_stdio_by_default(recording):
+    assert server_module.main([]) == 0
+    assert recording.runs == [((), {})]
+
+
+def test_main_runs_streamable_http_on_the_given_port(recording):
+    code = server_module.main(["--transport", "streamable-http", "--port", "3055"])
+
+    assert code == 0
+    assert recording.runs == [((), {"transport": "streamable-http", "port": 3055})]
+
+
+def test_main_returns_1_and_logs_the_reason_when_setup_fails(monkeypatch, caplog):
+    def broken():
+        raise RuntimeError("collection missing")
+
+    monkeypatch.setattr(server_module, "build_context", broken)
+
+    assert server_module.main([]) == 1
+    assert "cannot start: RuntimeError: collection missing" in caplog.text
+
+
+def test_importing_the_server_and_context_modules_loads_no_heavy_modules():
+    code = (
+        "import sys\n"
+        "import eai.mcp_server.server, eai.mcp_server.context\n"
+        "heavy = [m for m in ('chromadb', 'sentence_transformers', 'torch') if m in sys.modules]\n"
+        "print('HEAVY:' + ','.join(heavy))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env={"PYTHONPATH": str(SRC), "PATH": ""},
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "HEAVY:"
+
+
+def test_collection_override_is_none_when_unset_or_blank():
+    assert collection_override({}) is None
+    assert collection_override({"EAI_MCP_COLLECTION": "   "}) is None
+
+
+def test_collection_override_returns_the_trimmed_name():
+    assert collection_override({"EAI_MCP_COLLECTION": " my_collection "}) == "my_collection"

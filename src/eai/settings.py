@@ -30,12 +30,13 @@ from enum import Enum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yml"
 LLM_PROVIDER_ENV = "EAI_LLM_PROVIDER"
 LLM_MODEL_NAME_ENV = "EAI_LLM_MODEL_NAME"
+DEFAULT_MAX_RESULTS = 50  # most chunks a single vector DB query may request
 
 
 class DeploymentSettings(BaseSettings):
@@ -144,6 +145,9 @@ class RetrievalConfig(BaseModel):
     top_k: int = Field(default=5, ge=1)
     doc_type: str | None = "primary"
     mode: RetrievalMode = RetrievalMode.VECTOR  # vector | keyword | hybrid | all
+    # Upper bound on k for one adapter query; enforced by the adapters (see vector_db/base.py)
+    # and checked against top_k and hybrid_search.candidate_depth in AppConfig.
+    max_results: int = Field(default=DEFAULT_MAX_RESULTS, ge=1)
 
 
 class RerankerConfig(BaseModel):
@@ -181,6 +185,23 @@ class AppConfig(BaseModel):
     hybrid_search: HybridSearchConfig = Field(default_factory=HybridSearchConfig)
     reranker: RerankerConfig = Field(default_factory=RerankerConfig)
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
+
+    @model_validator(mode="after")
+    def _validate_k_limits(self) -> AppConfig:
+        self.check_k_limits()
+        return self
+
+    def check_k_limits(self) -> None:
+        """top_k and hybrid_search.candidate_depth are passed to adapter.query() as k, so
+        neither may exceed retrieval.max_results. Also called by with_overrides(), because
+        model_copy() skips model validators."""
+        limit = self.retrieval.max_results
+        for name, value in (
+            ("retrieval.top_k", self.retrieval.top_k),
+            ("hybrid_search.candidate_depth", self.hybrid_search.candidate_depth),
+        ):
+            if value > limit:
+                raise ValueError(f"{name} ({value}) exceeds retrieval.max_results ({limit})")
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
