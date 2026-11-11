@@ -843,3 +843,56 @@ def test_chroma_adapter_get_source_info_without_doc_type_metadata_gives_none():
 def test_base_adapter_lookups_raise_not_implemented(call):
     with pytest.raises(NotImplementedError):
         call(VectorDBAdapter(FakeEmbedder()))
+
+
+# --- get_all_sources_info() (2.2.4) ---
+
+
+def test_chroma_adapter_get_all_sources_info_groups_by_source_and_sorts_by_name():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["b.md::1", "a.md::0", "b.md::0", "notes.md::0"],
+            "metadatas": [
+                {"source": "b.md", "chunk_index": 1, "doc_type": "primary"},
+                {"source": "a.md", "chunk_index": 0, "doc_type": "primary"},
+                {"source": "b.md", "chunk_index": 0, "doc_type": "primary"},
+                {"source": "notes.md", "chunk_index": 0, "doc_type": "meta"},
+            ],
+        }
+    )
+
+    result = adapter.get_all_sources_info()
+
+    adapter.collection.get.assert_called_once_with(include=["metadatas"], where=None)
+    assert result == [
+        {"source": "a.md", "doc_type": "primary", "chunk_count": 1},
+        {"source": "b.md", "doc_type": "primary", "chunk_count": 2},
+        {"source": "notes.md", "doc_type": "meta", "chunk_count": 1},
+    ]
+
+
+def test_chroma_adapter_get_all_sources_info_with_doc_type_passes_the_filter():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["notes.md::0"],
+            "metadatas": [{"source": "notes.md", "chunk_index": 0, "doc_type": "meta"}],
+        }
+    )
+
+    result = adapter.get_all_sources_info("meta")
+
+    adapter.collection.get.assert_called_once_with(
+        include=["metadatas"], where={"doc_type": "meta"}
+    )
+    assert result == [{"source": "notes.md", "doc_type": "meta", "chunk_count": 1}]
+
+
+def test_chroma_adapter_get_all_sources_info_of_an_empty_collection_is_an_empty_list():
+    adapter = _chroma_with_get({"ids": [], "metadatas": []})
+
+    assert adapter.get_all_sources_info() == []
+
+
+def test_base_adapter_get_all_sources_info_raises_not_implemented():
+    with pytest.raises(NotImplementedError):
+        VectorDBAdapter(FakeEmbedder()).get_all_sources_info()

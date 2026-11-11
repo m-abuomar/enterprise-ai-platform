@@ -189,6 +189,27 @@ class ChromaAdapter(VectorDBAdapter):
         result = self.collection.get(include=["documents", "metadatas"], where=where)
         return sorted(self._to_chunks(result), key=lambda c: c.chunk_index)
 
+    def get_all_sources_info(self, doc_type: str | None = None) -> list[dict]:
+        """One entry per source, from metadata only (no document text is read)."""
+        where = {"doc_type": doc_type} if doc_type else None
+        result = self.collection.get(include=["metadatas"], where=where)
+        return self._group_sources(result["metadatas"])
+
+    @staticmethod
+    def _group_sources(metadatas) -> list[dict]:
+        """Group chunk metadatas into {"source", "doc_type", "chunk_count"}, sorted by source.
+
+        doc_type is taken from the first chunk seen for each source."""
+        grouped: dict[str, dict] = {}
+        for meta in metadatas:
+            meta = meta or {}
+            source = meta.get("source", "")
+            entry = grouped.setdefault(
+                source, {"source": source, "doc_type": meta.get("doc_type"), "chunk_count": 0}
+            )
+            entry["chunk_count"] += 1
+        return [grouped[name] for name in sorted(grouped)]
+
     def get_chunk(self, chunk_id: str) -> Chunk | None:
         """One chunk by id, or None when the id is unknown."""
         result = self.collection.get(ids=[chunk_id], include=["documents", "metadatas"])
@@ -198,8 +219,5 @@ class ChromaAdapter(VectorDBAdapter):
     def get_source_info(self, source_id: str) -> dict | None:
         """doc_type and chunk_count of one source (metadata only), or None when unknown."""
         result = self.collection.get(include=["metadatas"], where={"source": source_id})
-        metas = result["metadatas"]
-        if not metas:
-            return None
-        doc_type = (metas[0] or {}).get("doc_type")
-        return {"source": source_id, "doc_type": doc_type, "chunk_count": len(metas)}
+        sources = self._group_sources(result["metadatas"])
+        return sources[0] if sources else None

@@ -97,6 +97,12 @@ class VectorDBAdapter:
         An empty list when the source (or that index) is unknown."""
         raise NotImplementedError
 
+    def get_all_sources_info(self, doc_type: str | None = None) -> list[dict]:
+        """One {"source", "doc_type", "chunk_count"} per source, sorted by source name.
+
+        doc_type restricts the result to sources of that type; None means every source."""
+        raise NotImplementedError
+
     def get_chunk(self, chunk_id: str) -> Chunk | None:
         """One chunk by id, or None when the id is unknown."""
         raise NotImplementedError
