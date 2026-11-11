@@ -159,6 +159,15 @@ class ChromaAdapter(VectorDBAdapter):
         where = {"doc_type": doc_type} if doc_type else None
         result = self.collection.get(include=["documents", "metadatas"], where=where)
 
+        return self._to_chunks(result)
+
+    def count(self) -> int:
+        """Number of chunks in the collection (one call, no scan)."""
+        return self.collection.count()
+
+    @staticmethod
+    def _to_chunks(result: dict) -> list[Chunk]:
+        """Rebuild Chunk objects from a collection.get() result (documents and metadatas)."""
         chunks = []
         for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"]):
             meta = dict(meta or {})
@@ -171,6 +180,26 @@ class ChromaAdapter(VectorDBAdapter):
             )
         return chunks
 
-    def count(self) -> int:
-        """Number of chunks in the collection (one call, no scan)."""
-        return self.collection.count()
+    def get_chunks_for_source(self, source_id: str, chunk_index: int | None = None) -> list[Chunk]:
+        """Chunks of one source sorted by chunk_index; with chunk_index, only that one."""
+        if chunk_index is None:
+            where = {"source": source_id}
+        else:
+            where = {"$and": [{"source": source_id}, {"chunk_index": chunk_index}]}
+        result = self.collection.get(include=["documents", "metadatas"], where=where)
+        return sorted(self._to_chunks(result), key=lambda c: c.chunk_index)
+
+    def get_chunk(self, chunk_id: str) -> Chunk | None:
+        """One chunk by id, or None when the id is unknown."""
+        result = self.collection.get(ids=[chunk_id], include=["documents", "metadatas"])
+        chunks = self._to_chunks(result)
+        return chunks[0] if chunks else None
+
+    def get_source_info(self, source_id: str) -> dict | None:
+        """doc_type and chunk_count of one source (metadata only), or None when unknown."""
+        result = self.collection.get(include=["metadatas"], where={"source": source_id})
+        metas = result["metadatas"]
+        if not metas:
+            return None
+        doc_type = (metas[0] or {}).get("doc_type")
+        return {"source": source_id, "doc_type": doc_type, "chunk_count": len(metas)}
