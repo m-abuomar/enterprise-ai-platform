@@ -59,13 +59,13 @@ async def _call(server, name, arguments):
         return await client.call_tool(name, arguments)
 
 
-def test_the_server_reports_its_name_and_version_and_offers_only_search():
+def test_the_server_reports_its_name_and_version_and_offers_search_and_ask():
     server = server_module.create_server(make_context(FakeAdapter()))
 
     info, names = asyncio.run(_describe(server))
 
-    assert (info.name, info.version) == ("eai", "0.1.0")
-    assert names == ["search"]
+    assert (info.name, info.version) == ("eai", "0.2.0")
+    assert sorted(names) == ["ask", "search"]
 
 
 def test_search_returns_hits_through_the_client_and_forwards_the_arguments():

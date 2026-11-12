@@ -12,9 +12,8 @@ import sys
 
 from mcp.server import MCPServer
 
-from eai.mcp_server import SERVER_NAME, __version__
+from eai.mcp_server import SERVER_NAME, __version__, resources, tools
 from eai.mcp_server.context import build_context
-from eai.mcp_server.tools import Hit, run_search
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 
@@ -22,18 +21,70 @@ log = logging.getLogger("eai.mcp_server")
 
 
 def create_server(context) -> MCPServer:
-    """Register the tools over an already-built context."""
+    """Register the tools and the resources over an already-built context."""
     server = MCPServer(SERVER_NAME, version=__version__)
 
     @server.tool()
-    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[Hit]:
+    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
         """Nearest chunks for a query, in raw vector-distance order.
 
         No reranking and no generation. k defaults to the configured top_k and may not
         exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return run_search(context, query, k, doc_type)
+        return tools.run_search(context, query, k, doc_type)
+
+    @server.tool()
+    def ask(question: str, k: int | None = None, doc_type: str | None = None) -> tools.AskResult:
+        """Answer a question through the RAG pipeline: retrieval, rerank, generation.
+
+        Unlike search, the sources follow the pipeline's own order (reranked when the reranker
+        is enabled in config) and are not deduplicated. Slower than search: it may load a
+        reranker and it calls the language model. k defaults to the configured top_k and may
+        not exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
+        (whole corpus).
+        """
+        return tools.run_ask(context, question, k, doc_type)
+
+    @server.resource("eai://sources", mime_type=resources.MIME_TYPE)
+    def sources_all() -> str:
+        """All sources, sorted by name, each with its doc_type and chunk_count."""
+        return resources.list_sources(context)
+
+    @server.resource("eai://sources/type/{doc_type}", mime_type=resources.MIME_TYPE)
+    def sources_by_type(doc_type: str) -> str:
+        """Sources under one doc_type ('primary' or 'meta'), with chunk_count."""
+        return resources.list_sources(context, doc_type)
+
+    @server.resource("eai://sources/source/{source}", mime_type=resources.MIME_TYPE)
+    def source_info(source: str) -> str:
+        """One source: its doc_type and chunk_count."""
+        return resources.get_source(context, source)
+
+    @server.resource("eai://chunks", mime_type=resources.MIME_TYPE)
+    def chunks_all() -> str:
+        """All chunks with their text, ordered by source and chunk_index. Not paginated."""
+        return resources.list_chunks(context)
+
+    @server.resource("eai://chunks/type/{doc_type}", mime_type=resources.MIME_TYPE)
+    def chunks_by_type(doc_type: str) -> str:
+        """All chunks under one doc_type ('primary' or 'meta')."""
+        return resources.list_chunks(context, doc_type)
+
+    @server.resource("eai://chunks/source/{source}", mime_type=resources.MIME_TYPE)
+    def chunks_by_source(source: str) -> str:
+        """All chunks of one source, in chunk_index order."""
+        return resources.get_source_chunks(context, source)
+
+    @server.resource("eai://chunks/source/{source}/{chunk_index}", mime_type=resources.MIME_TYPE)
+    def chunk_by_index(source: str, chunk_index: str) -> str:
+        """One chunk, by source and chunk_index."""
+        return resources.get_chunk_at(context, source, chunk_index)
+
+    @server.resource("eai://chunks/chunk/{chunk_id}", mime_type=resources.MIME_TYPE)
+    def chunk_by_id(chunk_id: str) -> str:
+        """One chunk, by its id."""
+        return resources.get_chunk_by_id(context, chunk_id)
 
     return server
 

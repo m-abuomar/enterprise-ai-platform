@@ -143,9 +143,9 @@ def test_the_process_scan_can_find_a_server_command_line():
         proc.wait(timeout=10)
 
 
-def test_the_server_offers_search_and_reports_its_version(session):
-    assert session["tools"] == ["search"]
-    assert session["version"] == "0.1.0"
+def test_the_server_offers_search_and_ask_and_reports_its_version(session):
+    assert sorted(session["tools"]) == ["ask", "search"]
+    assert session["version"] == "0.2.0"
 
 
 def test_a_known_answer_query_returns_the_expected_chunk_first(session):
