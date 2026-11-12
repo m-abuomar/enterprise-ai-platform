@@ -27,6 +27,12 @@ class Hit(TypedDict):
     distance: float
 
 
+class AskResult(TypedDict):
+    answer: str
+    sources: list[str]
+    contexts: list[str]
+
+
 def flatten_query_result(result: dict) -> list[Hit]:
     """Turn Chroma's nested query result (one inner list per query text) into one entry
     per chunk, keeping the order. Only the first query text is read."""
@@ -89,3 +95,41 @@ def run_search(context, query: str, k: int | None, doc_type: str | None) -> list
         limit = context.config.retrieval.top_k if k is None else k
         result = adapter.query(query, k=limit, doc_type=doc_type)
         return flatten_query_result(result)
+
+
+def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskResult:
+    """Answer a question through the RAG pipeline (retrieval, rerank when enabled, generation).
+
+    Unlike search, the sources follow the pipeline's own order (reranked when the reranker is
+    enabled in config) and are not deduplicated. doc_type None means the whole corpus, as in
+    search, so it is passed on as an empty string: the pipeline would otherwise replace None
+    with the configured retrieval.doc_type. k is checked here, from 1 to retrieval.max_results,
+    because the adapter does not see k when the pipeline fetches candidate_depth instead.
+
+    The pipeline is read from the context (context.pipeline.answer_question), so tests can
+    hand in a fake and this module imports nothing heavy.
+    """
+    if not question or not question.strip():
+        raise ToolError("question must not be empty")
+    validate_doc_type(doc_type)
+    config = context.config
+    limit = config.retrieval.max_results
+    if k is not None and not 1 <= k <= limit:
+        raise ToolError(f"k must be between 1 and {limit}, got {k}")
+    with tool_errors():
+        adapter = context.adapter
+        if adapter.count() == 0:
+            raise ToolError("the collection is empty")
+        result = context.pipeline.answer_question(
+            adapter,
+            context.llm,
+            question,
+            k=k,
+            doc_type="" if doc_type is None else doc_type,
+            config=config,
+        )
+        return {
+            "answer": result["answer"],
+            "sources": list(result["sources"]),
+            "contexts": list(result["contexts"]),
+        }

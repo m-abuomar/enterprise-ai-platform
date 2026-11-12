@@ -8,6 +8,7 @@ would let a broken CI setup look green. One session serves every check.
 """
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
-from mcp import Client, StdioServerParameters
+from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 import eai.registrations  # noqa: F401 - registers embedders and adapters
@@ -104,6 +105,18 @@ def server_processes():
     return found
 
 
+DEV_CHUNK_ID = make_chunk_id("dev-environment.md", CORPUS[0][2])
+
+
+async def _read(client, uri):
+    """The read result, or the MCPError it raised. Caught here: outside the client block it
+    would arrive wrapped in an exception group."""
+    try:
+        return await client.read_resource(uri)
+    except MCPError as exc:
+        return exc
+
+
 async def _session():
     params = StdioServerParameters(
         command=sys.executable,
@@ -122,6 +135,16 @@ async def _session():
             "search", {"query": QUESTION, "doc_type": "all"}
         )
         out["too_many"] = await client.call_tool("search", {"query": QUESTION, "k": 51})
+        out["sources"] = await _read(client, "eai://sources")
+        out["sources_meta"] = await _read(client, "eai://sources/type/meta")
+        out["source_one"] = await _read(client, "eai://sources/source/dev-environment.md")
+        out["chunks"] = await _read(client, "eai://chunks")
+        out["chunks_meta"] = await _read(client, "eai://chunks/type/meta")
+        out["chunks_source"] = await _read(client, "eai://chunks/source/dev-environment.md")
+        out["chunk_index"] = await _read(client, "eai://chunks/source/dev-environment.md/0")
+        out["chunk_id"] = await _read(client, f"eai://chunks/chunk/{DEV_CHUNK_ID}")
+        out["unknown_source"] = await _read(client, "eai://sources/source/nope.md")
+        out["unknown_index"] = await _read(client, "eai://chunks/source/dev-environment.md/9")
     return out
 
 
@@ -143,9 +166,9 @@ def test_the_process_scan_can_find_a_server_command_line():
         proc.wait(timeout=10)
 
 
-def test_the_server_offers_search_and_reports_its_version(session):
-    assert session["tools"] == ["search"]
-    assert session["version"] == "0.1.0"
+def test_the_server_offers_search_and_ask_and_reports_its_version(session):
+    assert sorted(session["tools"]) == ["ask", "search"]
+    assert session["version"] == "0.2.0"
 
 
 def test_a_known_answer_query_returns_the_expected_chunk_first(session):
@@ -191,3 +214,84 @@ def test_no_server_process_is_left_after_the_client_exits(session):
         time.sleep(0.2)
 
     assert server_processes() == []
+
+
+# ---- the resources, on real Chroma (2.2.4) ------------------------------------------
+
+SOURCE_NAMES = [
+    "astronomy.md",
+    "cooking.md",
+    "dev-environment.md",
+    "gardening.md",
+    "ml-fundamentals.md",
+    "process-overview.md",
+]
+
+
+def _rows(result):
+    assert not isinstance(result, MCPError), result
+    return json.loads(result.contents[0].text)
+
+
+def test_the_sources_resource_lists_every_source_by_name(session):
+    rows = _rows(session["sources"])
+
+    assert [row["source"] for row in rows] == SOURCE_NAMES
+    assert all(row["chunk_count"] == 1 for row in rows)
+    assert [row["doc_type"] for row in rows] == ["primary"] * 5 + ["meta"]
+
+
+def test_the_sources_by_type_resource_lists_only_meta_sources(session):
+    assert _rows(session["sources_meta"]) == [
+        {"source": "process-overview.md", "doc_type": "meta", "chunk_count": 1}
+    ]
+
+
+def test_the_source_resource_gives_doc_type_and_chunk_count(session):
+    assert _rows(session["source_one"]) == {
+        "source": "dev-environment.md",
+        "doc_type": "primary",
+        "chunk_count": 1,
+    }
+
+
+def test_the_chunks_resource_lists_every_chunk_ordered_by_source(session):
+    rows = _rows(session["chunks"])
+
+    assert [row["source"] for row in rows] == SOURCE_NAMES
+    assert all(row["chunk_index"] == 0 for row in rows)
+    assert "Do not create a venv" in rows[2]["text"]
+
+
+def test_the_chunks_by_type_resource_lists_only_the_meta_chunk(session):
+    rows = _rows(session["chunks_meta"])
+
+    assert [row["source"] for row in rows] == ["process-overview.md"]
+    assert rows[0]["doc_type"] == "meta"
+
+
+def test_the_chunks_of_one_source_resource_returns_that_sources_chunk(session):
+    rows = _rows(session["chunks_source"])
+
+    assert [row["source"] for row in rows] == ["dev-environment.md"]
+    assert "Do not create a venv" in rows[0]["text"]
+
+
+def test_the_chunk_by_index_resource_returns_one_chunk(session):
+    row = _rows(session["chunk_index"])
+
+    assert (row["source"], row["chunk_index"]) == ("dev-environment.md", 0)
+    assert "Do not create a venv" in row["text"]
+
+
+def test_the_chunk_by_id_resource_returns_the_chunk_with_that_id(session):
+    row = _rows(session["chunk_id"])
+
+    assert row["id"] == DEV_CHUNK_ID
+    assert "Do not create a venv" in row["text"]
+
+
+def test_a_wrong_source_or_index_is_invalid_params_over_stdio(session):
+    for key in ("unknown_source", "unknown_index"):
+        assert isinstance(session[key], MCPError), key
+        assert session[key].error.code == -32602

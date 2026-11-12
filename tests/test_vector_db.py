@@ -24,7 +24,12 @@ from eai.embeddings.base import EmbeddingProvider
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.adapters import pgvector as pgvector_module
 from eai.vector_db.adapters import qdrant as qdrant_module
-from eai.vector_db.base import get_adapter, get_all_adapters, reconcile_source_chunks
+from eai.vector_db.base import (
+    VectorDBAdapter,
+    get_adapter,
+    get_all_adapters,
+    reconcile_source_chunks,
+)
 
 
 class FakeEmbedder(EmbeddingProvider):
@@ -691,3 +696,203 @@ def test_qdrant_adapter_count_raises_not_implemented():
 def test_pgvector_adapter_count_raises_not_implemented():
     with pytest.raises(NotImplementedError):
         pgvector_module.PgvectorAdapter(FakeEmbedder()).count()
+
+
+# --- get_chunks_for_source() / get_chunk() / get_source_info() (2.2.4) ---
+
+
+def _chroma_with_get(result):
+    adapter = chroma_module.ChromaAdapter(FakeEmbedder())
+    adapter.collection = MagicMock()
+    adapter.collection.get.return_value = result
+    return adapter
+
+
+def test_chroma_adapter_get_chunks_for_source_filters_by_source_and_sorts_by_index():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["a.md::2", "a.md::0"],
+            "documents": ["third", "first"],
+            "metadatas": [
+                {"source": "a.md", "chunk_index": 2, "doc_type": "primary"},
+                {"source": "a.md", "chunk_index": 0, "doc_type": "primary"},
+            ],
+        }
+    )
+
+    chunks = adapter.get_chunks_for_source("a.md")
+
+    adapter.collection.get.assert_called_once_with(
+        include=["documents", "metadatas"], where={"source": "a.md"}
+    )
+    assert [c.chunk_index for c in chunks] == [0, 2]
+    assert [c.text for c in chunks] == ["first", "third"]
+    assert chunks[0].source_id == "a.md"
+    assert chunks[0].metadata == {"doc_type": "primary"}
+
+
+def test_chroma_adapter_get_chunks_for_source_with_index_uses_an_and_filter():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["a.md::1"],
+            "documents": ["second"],
+            "metadatas": [{"source": "a.md", "chunk_index": 1, "doc_type": "meta"}],
+        }
+    )
+
+    chunks = adapter.get_chunks_for_source("a.md", 1)
+
+    adapter.collection.get.assert_called_once_with(
+        include=["documents", "metadatas"],
+        where={"$and": [{"source": "a.md"}, {"chunk_index": 1}]},
+    )
+    assert [c.id for c in chunks] == ["a.md::1"]
+
+
+def test_chroma_adapter_get_chunks_for_source_index_zero_is_still_a_filter():
+    adapter = _chroma_with_get({"ids": [], "documents": [], "metadatas": []})
+
+    adapter.get_chunks_for_source("a.md", 0)
+
+    adapter.collection.get.assert_called_once_with(
+        include=["documents", "metadatas"],
+        where={"$and": [{"source": "a.md"}, {"chunk_index": 0}]},
+    )
+
+
+def test_chroma_adapter_get_chunks_for_source_unknown_source_returns_empty_list():
+    adapter = _chroma_with_get({"ids": [], "documents": [], "metadatas": []})
+
+    assert adapter.get_chunks_for_source("nope.md") == []
+
+
+def test_chroma_adapter_get_chunk_returns_the_chunk_for_an_id():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["a.md::1"],
+            "documents": ["second"],
+            "metadatas": [{"source": "a.md", "chunk_index": 1, "doc_type": "primary"}],
+        }
+    )
+
+    chunk = adapter.get_chunk("a.md::1")
+
+    adapter.collection.get.assert_called_once_with(
+        ids=["a.md::1"], include=["documents", "metadatas"]
+    )
+    assert isinstance(chunk, Chunk)
+    assert (chunk.id, chunk.text, chunk.source_id, chunk.chunk_index) == (
+        "a.md::1",
+        "second",
+        "a.md",
+        1,
+    )
+    assert chunk.metadata == {"doc_type": "primary"}
+
+
+def test_chroma_adapter_get_chunk_unknown_id_returns_none():
+    adapter = _chroma_with_get({"ids": [], "documents": [], "metadatas": []})
+
+    assert adapter.get_chunk("nope") is None
+
+
+def test_chroma_adapter_get_source_info_counts_chunks_and_reads_doc_type():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["a.md::0", "a.md::1"],
+            "metadatas": [
+                {"source": "a.md", "chunk_index": 0, "doc_type": "meta"},
+                {"source": "a.md", "chunk_index": 1, "doc_type": "meta"},
+            ],
+        }
+    )
+
+    info = adapter.get_source_info("a.md")
+
+    adapter.collection.get.assert_called_once_with(include=["metadatas"], where={"source": "a.md"})
+    assert info == {"source": "a.md", "doc_type": "meta", "chunk_count": 2}
+
+
+def test_chroma_adapter_get_source_info_unknown_source_returns_none():
+    adapter = _chroma_with_get({"ids": [], "metadatas": []})
+
+    assert adapter.get_source_info("nope.md") is None
+
+
+def test_chroma_adapter_get_source_info_without_doc_type_metadata_gives_none():
+    adapter = _chroma_with_get(
+        {"ids": ["a.md::0"], "metadatas": [{"source": "a.md", "chunk_index": 0}]}
+    )
+
+    assert adapter.get_source_info("a.md") == {
+        "source": "a.md",
+        "doc_type": None,
+        "chunk_count": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda adapter: adapter.get_chunks_for_source("a.md"),
+        lambda adapter: adapter.get_chunk("a.md::0"),
+        lambda adapter: adapter.get_source_info("a.md"),
+    ],
+    ids=["get_chunks_for_source", "get_chunk", "get_source_info"],
+)
+def test_base_adapter_lookups_raise_not_implemented(call):
+    with pytest.raises(NotImplementedError):
+        call(VectorDBAdapter(FakeEmbedder()))
+
+
+# --- get_all_sources_info() (2.2.4) ---
+
+
+def test_chroma_adapter_get_all_sources_info_groups_by_source_and_sorts_by_name():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["b.md::1", "a.md::0", "b.md::0", "notes.md::0"],
+            "metadatas": [
+                {"source": "b.md", "chunk_index": 1, "doc_type": "primary"},
+                {"source": "a.md", "chunk_index": 0, "doc_type": "primary"},
+                {"source": "b.md", "chunk_index": 0, "doc_type": "primary"},
+                {"source": "notes.md", "chunk_index": 0, "doc_type": "meta"},
+            ],
+        }
+    )
+
+    result = adapter.get_all_sources_info()
+
+    adapter.collection.get.assert_called_once_with(include=["metadatas"], where=None)
+    assert result == [
+        {"source": "a.md", "doc_type": "primary", "chunk_count": 1},
+        {"source": "b.md", "doc_type": "primary", "chunk_count": 2},
+        {"source": "notes.md", "doc_type": "meta", "chunk_count": 1},
+    ]
+
+
+def test_chroma_adapter_get_all_sources_info_with_doc_type_passes_the_filter():
+    adapter = _chroma_with_get(
+        {
+            "ids": ["notes.md::0"],
+            "metadatas": [{"source": "notes.md", "chunk_index": 0, "doc_type": "meta"}],
+        }
+    )
+
+    result = adapter.get_all_sources_info("meta")
+
+    adapter.collection.get.assert_called_once_with(
+        include=["metadatas"], where={"doc_type": "meta"}
+    )
+    assert result == [{"source": "notes.md", "doc_type": "meta", "chunk_count": 1}]
+
+
+def test_chroma_adapter_get_all_sources_info_of_an_empty_collection_is_an_empty_list():
+    adapter = _chroma_with_get({"ids": [], "metadatas": []})
+
+    assert adapter.get_all_sources_info() == []
+
+
+def test_base_adapter_get_all_sources_info_raises_not_implemented():
+    with pytest.raises(NotImplementedError):
+        VectorDBAdapter(FakeEmbedder()).get_all_sources_info()

@@ -91,6 +91,26 @@ class VectorDBAdapter:
         Full-scan cost caveat is the same as get_all_known_sources()."""
         raise NotImplementedError
 
+    def get_chunks_for_source(self, source_id: str, chunk_index: int | None = None) -> list[Chunk]:
+        """Chunks of one source sorted by chunk_index; with chunk_index, only that one.
+
+        An empty list when the source (or that index) is unknown."""
+        raise NotImplementedError
+
+    def get_all_sources_info(self, doc_type: str | None = None) -> list[dict]:
+        """One {"source", "doc_type", "chunk_count"} per source, sorted by source name.
+
+        doc_type restricts the result to sources of that type; None means every source."""
+        raise NotImplementedError
+
+    def get_chunk(self, chunk_id: str) -> Chunk | None:
+        """One chunk by id, or None when the id is unknown."""
+        raise NotImplementedError
+
+    def get_source_info(self, source_id: str) -> dict | None:
+        """{"source", "doc_type", "chunk_count"} for one source, or None when unknown."""
+        raise NotImplementedError
+
     def count(self) -> int:
         """Return the number of chunks currently stored. Used by the MCP server
         (2.2.3) to report an empty collection before searching. Chroma only for now,
