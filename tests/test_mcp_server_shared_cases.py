@@ -28,6 +28,16 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 TIMEOUT_SECONDS = 300  # a guess: one real server start is 30 to 50 s
 
 
+SOURCE_NAMES = [
+    "astronomy.md",
+    "cooking.md",
+    "dev-environment.md",
+    "gardening.md",
+    "ml-fundamentals.md",
+    "process-overview.md",
+]
+
+
 async def _read(client, uri):
     """The read result, or the MCPError it raised (caught inside the client block)."""
     try:
@@ -169,15 +179,9 @@ def test_the_sources_resource_lists_every_source_as_json(results):
     rows = _rows(result)
 
     assert result.contents[0].mime_type == "application/json"
-    assert [row["source"] for row in rows] == [
-        "astronomy.md",
-        "cooking.md",
-        "dev-environment.md",
-        "gardening.md",
-        "ml-fundamentals.md",
-        "process-overview.md",
-    ]
+    assert [row["source"] for row in rows] == SOURCE_NAMES
     assert [row["doc_type"] for row in rows] == ["primary"] * 5 + ["meta"]
+    assert all(row["chunk_count"] == 1 for row in rows)
 
 
 def test_the_sources_by_type_resource_lists_only_meta_sources(results):
@@ -198,6 +202,8 @@ def test_the_chunks_resource_lists_all_six_chunks(results):
     rows = _rows(results["chunks"])
 
     assert len(rows) == 6
+    assert [row["source"] for row in rows] == SOURCE_NAMES
+    assert all(row["chunk_index"] == 0 for row in rows)
     assert "Do not create a venv" in rows[2]["text"]
 
 
@@ -215,6 +221,9 @@ def test_overlapping_templates_reach_different_handlers(results):
     assert isinstance(as_list, list)
     assert isinstance(as_one, dict)
     assert as_list == [as_one]
+    assert [row["source"] for row in as_list] == ["dev-environment.md"]
+    assert (as_one["source"], as_one["chunk_index"]) == ("dev-environment.md", 0)
+    assert "Do not create a venv" in as_one["text"]
 
 
 def test_a_chunk_is_found_by_raw_and_by_percent_encoded_id(results):
@@ -222,6 +231,7 @@ def test_a_chunk_is_found_by_raw_and_by_percent_encoded_id(results):
     encoded = _rows(results["chunk_id_encoded"])
 
     assert raw["id"] == DEV_CHUNK_ID
+    assert "Do not create a venv" in raw["text"]
     assert encoded == raw
 
 
