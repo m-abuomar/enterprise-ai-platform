@@ -90,7 +90,7 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Which wire format the SDK Client used in each mode was not captured.
 - Why listChanged was false in the handshake reply and true in the discover reply was not determined.
 - Whether `mcp dev` or `mcp run` work inside the runtime image was not tested (only the `mcp` command file was seen there).
-- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section).
+- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section). Closed in 2.1.7: an omitted `Mcp-Name` gets HTTP 400 and -32020 (see the 2.1.7 section).
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
 
 ### Closed after 2.1.6
@@ -110,6 +110,8 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Tests: tests/test_mcp_hello.py, 10 tests with the in-memory client (no subprocess, no port). `make test-fast` 373 passed, 15 deselected (166.22 s); `make rag-eval` unchanged (7 pass, 0 fail, 2 xfail, MRR 0.81); the index still held 886 chunks, 98 primary.
 
 ## Design input for 2.2
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Read from src/eai in 2.1.4 (signatures only; nothing was run).
 
 | Candidate | Inputs | Output | Wraps |
@@ -133,6 +135,8 @@ Open questions for 2.2:
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
 ### Design table for 2.2 (2.1.7)
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Read from `src/eai/rag_pipeline.py` and `src/eai/scripts/rag_query.py` in 2.1.7 (nothing was run for the answer path). "Observed" means read in the source; "Provisional" is design judgment, to be confirmed in 2.2.
 
 | Item | Inputs | Output | Wraps |
@@ -161,6 +165,8 @@ Still open for 2.2:
 - What the tools return when the collection is missing or empty.
 
 ### Resources for 2.2 (2.1.7)
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Discussed 2026-11-07. This is design judgment; no URI below was tried in the SDK.
 
 | Resource | Provisional URI | Backed by |
@@ -269,7 +275,7 @@ Observed 2026-11-07 with a probe script (one run each, mcp 2.3.0, version 2026-0
 | No `params._meta` | 400 | error -32602 |
 
 - A request needs `params._meta` with the protocol version and the client capabilities, and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must match the body. This was read in `mcp/shared/inbound.py` and then observed in the probe. No `Mcp-Session-Id` header was in any response.
-- This answers the earlier open question about an omitted `Mcp-Method`: it is rejected with 400 and -32020. An omitted `Mcp-Name` was not run; only a wrong one was.
+- This answers the earlier open question about an omitted `Mcp-Method`: it is rejected with 400 and -32020. An omitted `Mcp-Name` was not run; only a wrong one was. Run in 2.1.7: an omitted `Mcp-Name` is also rejected with 400 and -32020 (see the 2.1.7 section).
 - A request without `_meta` was rejected and not routed to a legacy path, for this server version and request shape only.
 - Break check: the omitted-method case was changed to send the correct header and the test failed with `200 == 400`. This shows that the assertion can fail; it does not test the server's own header rule, which is in the installed SDK.
 
@@ -445,7 +451,7 @@ The `chunk_count` values sum to 886 (all sources) and 98 (primary), and the 25 f
 Pagination (spec read live, 2026-07-28 revision and draft, 2026-11-10): the pagination page lists four paginated operations, `resources/list`, `resources/templates/list`, `prompts/list` and `tools/list`. `resources/read` is not among them and the page does not mention it. Decision (design judgment): `eai://chunks` stays unpaginated; a host with a small context window should use the narrower URIs. The lists here are 2 resources, 6 templates and 2 tools. The design never lists chunks one by one; if each chunk were registered as its own resource, `resources/list` would need cursors. SDK support for cursors was not tested.
 
 ### Lookups and identifiers (observed)
-- The last chunk of `azure-foundations.md` (index 24) was read by index, by raw id and by percent-encoded id on all three transports. A raw id containing `::` was accepted, so the letter-and-colon rule from 2.2.1 did not reject it; only this source's ids were tried, not all 886.
+- The last chunk of `azure-foundations.md` (index 24) was read by index, by raw id and by percent-encoded id on all three transports of the prototype in `labs/` (memory, stdio, HTTP); the real server's three backends are covered by `tests/test_mcp_server_shared_cases.py` (2.2.5). A raw id containing `::` was accepted, so the letter-and-colon rule from 2.2.1 did not reject it; only this source's ids were tried, not all 886.
 - Unknown values give code -32602 with a readable message: unknown `doc_type`, unknown source, a `chunk_index` that is not an integer, an index with no chunk, an unknown id. `eai://sources/bogus` and the bare `eai://sources/source` match no template and give the SDK's "Unknown resource" with -32602.
 - Backend failures from a resource arrive as code -32603 with the message text (`NotFoundError: Collection [<id>] does not exist.`). The message carries Chroma's internal collection id.
 
@@ -503,6 +509,20 @@ Recorded from the Jira comment for 2.2.4 (a verification run after the merge of 
 - Streamable HTTP: started with `--transport streamable-http --port 3001` and listened on 127.0.0.1 inside the app container. The port opened after 27.5 s and 47.3 s in two runs (imports took 35.83 s in the slower one). The SDK client listed tools, read resources and called `ask`; raw POSTs to `tools/list`, `tools/call` and `resources/read` returned 200, and a wrong `Mcp-Name` returned 400 with -32020. The server stopped with return code -15 and left no process.
 - Not done in this sub-task: other questions and retrieval modes, a raw `tools/call` on `ask`, an omitted `Mcp-Name` on this server (covered by the 2.2.5 raw HTTP tests), and the Qdrant and pgvector backends.
 
+## Transport and error tests (2.2.5)
+Recorded from the 2.2.5 handoff (PR #145, commits `8f71012`, `2f124d6`, `57f3af7`, `b829ab0`). The figures are single local runs taken then; they were not re-measured in 2.2.6. Tests only: nothing under `src/` changed.
+
+- `tests/mcp_server_fixture.py`: a six-chunk fixture collection of its own (`mcp_server_live_test`: five primary chunks and one meta chunk). The server is pointed at it with `EAI_MCP_COLLECTION`, so no test reads the production collection. The live tests fail instead of skipping when Chroma is unreachable.
+- `tests/test_mcp_server_http_raw.py` (7 cases, 73.51 s, marker `live`): raw POSTs with the standard library to the real server over streamable HTTP. `tools/list`, `tools/call` on `search` and `resources/read` of `eai://sources` return 200 with no session header. An omitted `Mcp-Method`, a wrong `Mcp-Name` and an omitted `Mcp-Name` each give 400 with -32020; a request without `_meta` gives 400 with -32602. The omitted `Mcp-Name` and no-`_meta` cases were first observed on the real server by these tests.
+- `tests/test_mcp_server_shared_cases.py` (57 cases, 148.50 s in the 2.2.5 run, marker `live`): one session per backend (in memory with a real context on the fixture collection, a stdio subprocess, an HTTP server) and the same 19 cases on each: the tool list and version `0.2.0`; `search` with a known answer, the `doc_type` filter, distance order, an unknown `doc_type` and a `k` above `max_results`; the eight resources; the overlapping chunk templates; raw and percent-encoded chunk ids; six bad values giving -32602. `ask` is not in this file because it needs Ollama.
+- `tests/test_mcp_server_errors.py` (2 tests, 107.64 s, marker `live`): retrieval mode `all` with the reranker off gives a tool error that names the `ValueError` (in memory, real pipeline, fake adapter); an unreachable LLM (real server over stdio with `OLLAMA_HOST` on a closed port) gives a tool error that names the connection failure, and a following `search` still succeeds. Neither needs Ollama.
+- Helpers in `tests/mcp_test_helpers.py`: a `/proc` scan for `-m eai.mcp_server`, and a context manager that starts the real server over HTTP on a free port and always stops it. `REAL_SERVER_START_TIMEOUT = 150` and the 300 s test timeout are guesses, not measurements.
+- Counts: `make test-fast` 561 passed, 98 deselected in 148.40 s (the 66 new cases are all marked `live`); a bare `pytest` run locally with Ollama 657 passed, 1 xfailed, 1 xpassed in 2164.21 s. CI on the PR: 653 passed, 5 skipped, 1 xfailed in 270.71 s (659 tests), against 587 passed, 5 skipped, 1 xfailed in 308.97 s (593 tests) on #144. Why CI got faster was not found. The production-data guard read 886 total and 98 primary where its header was visible.
+- The local xpass is the primacy-bias generation case in `tests/test_generation_quality.py` (one run of that file: 3 passed, 1 xpassed). It did not appear on CI. It was not run on main and stays on the deferred list.
+- Deliberate breaks, each undone and checked with a clean status: a by-id resource sent to the by-index handler (failed on 3 of 3 backends); `run_ask` without the error mapping (both error tests failed); the version changed to 0.2.1 (3 of 3 backends); a wrong `Mcp-Name` in the raw helper (the 2 expected cases failed, the other 5 passed).
+- Observations that shaped the tests: the SDK stdio client reports a server that died at start-up only as `Connection closed`, so the reason is in the captured stderr; an exception that leaves `async with Client(...)` arrives wrapped in nested exception groups, so `MCPError` is caught inside the block.
+- Changed afterwards in 2.2.6: see the 2.2.6 section for the test cleanup (the separate stdio live file was folded into the shared cases).
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -515,3 +535,4 @@ Recorded from the Jira comment for 2.2.4 (a verification run after the merge of 
 - 2.2.2 Lab done: prototype server and probes in `labs/`, measurements, the eight-resource design and the error cases are in the 2.2.2 section.
 - 2.2.3 Build done: `search` tool, setup once at start, `count()` and `max_results` (see the 2.2.3 section).
 - 2.2.4 Build done: `ask`, the eight resources and the HTTP run (see the 2.2.4 section).
+- 2.2.5 Test done: tests over real stdio and HTTP, error cases and the helpers (see the 2.2.5 section).
