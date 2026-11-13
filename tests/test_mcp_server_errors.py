@@ -10,7 +10,6 @@ case needs Ollama, so both run in CI.
 import asyncio
 import os
 import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -18,13 +17,12 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from tests.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
-from tests.mcp_test_helpers import real_server_processes
+from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_server_processes
+from tests.paths import SRC
 
 pytestmark = pytest.mark.live
 
-SRC = Path(__file__).resolve().parents[1] / "src"
 CLOSED_PORT_HOST = "http://127.0.0.1:1"
-TIMEOUT_SECONDS = 300  # a guess: one real server start is 30 to 50 s
 
 
 def test_mode_all_without_the_reranker_is_a_readable_tool_error():

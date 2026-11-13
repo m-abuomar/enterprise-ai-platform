@@ -12,7 +12,6 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -20,12 +19,10 @@ from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from tests.mcp_server_fixture import COLLECTION, DEV_CHUNK_ID, QUESTION, build_fixture_collection
-from tests.mcp_test_helpers import real_http_server, real_server_processes
+from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
+from tests.paths import SRC
 
 pytestmark = pytest.mark.live
-
-SRC = Path(__file__).resolve().parents[1] / "src"
-TIMEOUT_SECONDS = 300  # a guess: one real server start is 30 to 50 s
 
 
 SOURCE_NAMES = [

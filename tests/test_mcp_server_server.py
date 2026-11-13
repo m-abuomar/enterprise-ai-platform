@@ -6,7 +6,6 @@ In-memory client and fakes only: no Chroma, no models, no subprocess server.
 import asyncio
 import subprocess
 import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,8 +14,7 @@ from mcp import Client
 from eai.mcp_server import server as server_module
 from eai.mcp_server.context import collection_override
 from eai.settings import AppConfig
-
-SRC = Path(__file__).resolve().parents[1] / "src"
+from tests.paths import SRC
 
 RESULT = {
     "ids": [["a.md::1", "b.md::2"]],
