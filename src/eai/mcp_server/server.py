@@ -59,7 +59,7 @@ def create_server(context) -> MCPServer:
     @server.resource("eai://sources/source/{source}", mime_type=resources.MIME_TYPE)
     def source_info(source: str) -> str:
         """One source: its doc_type and chunk_count."""
-        return resources.get_source(context, source)
+        return resources.get_source_info(context, source)
 
     @server.resource("eai://chunks", mime_type=resources.MIME_TYPE)
     def chunks_all() -> str:

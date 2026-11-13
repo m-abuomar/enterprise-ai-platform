@@ -46,7 +46,7 @@ def sorted_chunk_dicts(chunks) -> list[dict]:
     return sorted(rows, key=lambda row: (row["source"], row["chunk_index"]))
 
 
-def check_doc_type(value: str) -> None:
+def validate_doc_type(value: str) -> None:
     if value not in DOC_TYPES:
         raise MCPError(
             code=INVALID_PARAMS, message=f"unknown doc_type {value!r}; use 'primary' or 'meta'"
@@ -79,13 +79,13 @@ def resource_errors() -> Iterator[None]:
 def list_sources(context, doc_type: str | None = None) -> str:
     """All sources, or the sources under one doc_type, with chunk_count."""
     if doc_type is not None:
-        check_doc_type(doc_type)
+        validate_doc_type(doc_type)
     with resource_errors():
         return to_json(context.adapter.get_all_sources_info(doc_type))
 
 
-def get_source(context, source: str) -> str:
-    """One source: doc_type and chunk_count."""
+def get_source_info(context, source: str) -> str:
+    """One source: doc_type and chunk_count (same name as the adapter lookup it wraps)."""
     with resource_errors():
         info = context.adapter.get_source_info(source)
         if info is None:
@@ -96,7 +96,7 @@ def get_source(context, source: str) -> str:
 def list_chunks(context, doc_type: str | None = None) -> str:
     """All chunks, or the chunks under one doc_type."""
     if doc_type is not None:
-        check_doc_type(doc_type)
+        validate_doc_type(doc_type)
     with resource_errors():
         return to_json(sorted_chunk_dicts(context.adapter.get_all_chunks(doc_type)))
 
