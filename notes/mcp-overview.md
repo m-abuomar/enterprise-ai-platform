@@ -480,6 +480,29 @@ Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or m
 - After a sudden laptop restart `/app` in the app container was empty again (second occurrence, first on 2026-11-06); `docker compose up -d --force-recreate --no-deps app` fixed it. The cause was not determined.
 - Two details of this record: the progress bars from the embedder shared a terminal line with some result lines, so filtered output hid one `ask` timing in the missing-collection case; and one `ask` check was run with a stdout-only redirect by mistake, which did not change its result.
 
+## Search tool build (2.2.3)
+Recorded from the Jira comment for 2.2.3 and from reading `src/eai/mcp_server/`. The figures are the ones posted then (single runs); none was re-measured in 2.2.6.
+
+- Package `src/eai/mcp_server/`, started with `python -m eai.mcp_server` or `make mcp-server`. The server reported version 0.1.0 at this sub-task; it now reports 0.2.0, which the tests pin. Logs go to stderr only.
+- Setup is built once at start, in `context.build_context()`: registrations import, config load, a check that the Chroma collection exists (it uses `get_collection`, which raises and creates nothing), the embedder, the adapter with `connect()`, then the LLM provider. Importing the package or the server module loads nothing heavy; a test checks that in a fresh process (read in the test file).
+- `EAI_MCP_COLLECTION` points the server at another Chroma collection. It exists so tests never read the production collection; it is refused for other backends (read in `context.py`).
+- Added in this sub-task because `search` needs both: `VectorDBAdapter.count()` and `retrieval.max_results` (default 50), enforced in all adapters and validated against `top_k` and `candidate_depth`.
+- `search` flattens Chroma's nested lists into one entry per chunk (`id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`), in raw distance order. A `k` outside 1 to `max_results` is rejected by the adapter and reaches the client as a readable tool error (read in code).
+- Posted figures: `make test-fast` 457 passed, 22 deselected; the live stdio test 8 passed on its own fixture collection, with the production index not read; the golden-set evaluation (3 repeats) 7 pass, 0 fail, 2 xfail, MRR 0.81, unchanged.
+- Not covered then: a streamable-http run, `count()` on Qdrant and pgvector, a real MCP host.
+
+## Ask, resources and HTTP (2.2.4)
+Recorded from the Jira comment for 2.2.4 (a verification run after the merge of #144, with no code change) and from reading the code. Single runs unless stated.
+
+- The server has eight resource URIs: two static and six templates, as in the 2.2.2 design table. The Jira task text for this sub-task still says seven.
+- Adapter lookups the resources need, Chroma only with the base-class default of `NotImplementedError`: `get_all_sources_info`, `get_source_info`, `get_chunks_for_source`, `get_chunk`, and `count()` (moved into 2.2.3). Their logic is in `resources.py` as plain functions over a context, so they are unit-tested with a fake adapter.
+- Errors (read in `resources.py`, unit-tested with fakes): an unknown source, chunk id or `doc_type`, and a `chunk_index` that is not plain ASCII digits, raise an MCP error with code -32602. A failing backend becomes a resource error with a readable message, which the client sees as -32603; `NotImplementedError` reads "this backend does not support the operation". The Qdrant and pgvector paths were not run against real services.
+- `ask` returns `answer`, `sources` and `contexts`. A missing `doc_type` is passed to the pipeline as an empty string, because the pipeline would otherwise substitute the configured one (read in `tools.py`). `k` is checked here, from 1 to `max_results`, and the sources are not deduplicated.
+- Verification on the production collection over stdio: all eight URIs returned `application/json`. `eai://sources` listed 17 sources (5 primary, 12 meta) and their chunk counts added up to 886, the same as `eai://chunks`; the type resources gave 98 primary and 788 meta. One 25-chunk source was read by source, by index (first and last), by raw id and by percent-encoded id, and each equalled its entry in the list. Eight bad values each raised -32602.
+- `ask` on the production collection with one primary-only question: 129.8 s over stdio and 102.6 s over HTTP. Both gave the same answer as the command-line query script, five chunks from one primary document, and context lengths 446, 436, 493, 286 and 494, matching a direct call of the pipeline. One question and one run per path; the split between model loading and generation was not measured.
+- Streamable HTTP: started with `--transport streamable-http --port 3001` and listened on 127.0.0.1 inside the app container. The port opened after 27.5 s and 47.3 s in two runs (imports took 35.83 s in the slower one). The SDK client listed tools, read resources and called `ask`; raw POSTs to `tools/list`, `tools/call` and `resources/read` returned 200, and a wrong `Mcp-Name` returned 400 with -32020. The server stopped with return code -15 and left no process.
+- Not done in this sub-task: other questions and retrieval modes, a raw `tools/call` on `ask`, an omitted `Mcp-Name` on this server (covered by the 2.2.5 raw HTTP tests), and the Qdrant and pgvector backends.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -487,6 +510,8 @@ Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or m
 - 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
 - 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
-- 2.1.7 Rest in progress: see the 2.1.7 section.
+- 2.1.7 Rest done: open items closed, accepted or deferred; the 2.2 design was written (see the 2.1.7 section).
 - 2.2.1 Study done: probes, decisions and the final design table are in the 2.2.1 section.
 - 2.2.2 Lab done: prototype server and probes in `labs/`, measurements, the eight-resource design and the error cases are in the 2.2.2 section.
+- 2.2.3 Build done: `search` tool, setup once at start, `count()` and `max_results` (see the 2.2.3 section).
+- 2.2.4 Build done: `ask`, the eight resources and the HTTP run (see the 2.2.4 section).
