@@ -113,3 +113,57 @@ def tool_call(request_id, name, arguments, meta=None):
     if meta is not None:
         params["_meta"] = meta
     return {"jsonrpc": "2.0", "id": request_id, "method": "tools/call", "params": params}
+
+
+# ---- the real MCP server (Story 2.2.5) -----------------------------------------------
+
+REAL_SERVER_START_TIMEOUT = 150  # a guess: the port opened after 27.5 s and 47.3 s in two runs
+
+
+def real_server_processes():
+    """Return (pid, command line) for every running `-m eai.mcp_server`, except this process."""
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            raw = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        command = raw.replace(b"\0", b" ").decode(errors="replace")
+        if "-m eai.mcp_server" in command:
+            found.append((entry.name, command))
+    return found
+
+
+@contextmanager
+def real_http_server(tmp_path, collection=None):
+    """Run the real server over streamable-http on a free port; yield (process, port, stderr
+    file); always stop it. collection names the Chroma collection (EAI_MCP_COLLECTION)."""
+    port = free_port()
+    stderr_path = tmp_path / f"real_server_{port}_stderr.txt"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    if collection is not None:
+        env["EAI_MCP_COLLECTION"] = collection
+    with stderr_path.open("w") as stderr_file:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "eai.mcp_server",
+                "--transport",
+                "streamable-http",
+                "--port",
+                str(port),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=stderr_file,
+            cwd=REPO_ROOT,
+            env=env,
+        )
+        try:
+            wait_for_port(port, proc, stderr_path, timeout=REAL_SERVER_START_TIMEOUT)
+            yield proc, port, stderr_path
+        finally:
+            stop(proc)
