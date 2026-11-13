@@ -17,8 +17,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def hello_server_processes():
-    """Return (pid, command line) for every running hello server, except this process."""
+def find_processes(marker):
+    """Return (pid, command line) for every running process whose command line contains
+    marker, except this process."""
     found = []
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit() or int(entry.name) == os.getpid():
@@ -28,9 +29,14 @@ def hello_server_processes():
         except OSError:
             continue
         command = raw.replace(b"\0", b" ").decode(errors="replace")
-        if "labs.mcp_hello_server" in command:
+        if marker in command:
             found.append((entry.name, command))
     return found
+
+
+def hello_server_processes():
+    """Return (pid, command line) for every running hello server, except this process."""
+    return find_processes("labs.mcp_hello_server")
 
 
 def free_port():
@@ -122,18 +128,7 @@ REAL_SERVER_START_TIMEOUT = 150  # a guess: the port opened after 27.5 s and 47.
 
 def real_server_processes():
     """Return (pid, command line) for every running `-m eai.mcp_server`, except this process."""
-    found = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:
-            continue
-        command = raw.replace(b"\0", b" ").decode(errors="replace")
-        if "-m eai.mcp_server" in command:
-            found.append((entry.name, command))
-    return found
+    return find_processes("-m eai.mcp_server")
 
 
 @contextmanager
