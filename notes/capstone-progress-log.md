@@ -598,6 +598,15 @@ list in `notes/package-layout-overview.md`.
 **Outcome:** the hello server is covered over in-memory, stdio and HTTP transports, with raw JSON-RPC tests on two of them, and the 2.2 server design is written down as provisional.
 **Deferred to 2.2.7:** see the carried-forward table in `notes/oci-deployment-overview.md` and the deferred list in `notes/mcp-overview.md`. Finding which notes edit flipped the primacy-bias xpass was not isolated in 2.1.7; it is deferred to 2.2.7 (it needs a bisect of notes edits, about 10 minutes per eval run).
 
+## Story 2.2 (First MCP server: tools and resources) - IN PROGRESS (2.2.6 Review under way)
+
+- **2.2.1 (Study)**: probes and decisions; **2.2.2 (Lab)**: prototype in `labs/` with measurements and the eight-resource design (the "two tools and three resources" in the 2.1.7 entry was the earlier provisional design, superseded).
+- **2.2.3 (Build)**: `eai.mcp_server` with `search`, `VectorDBAdapter.count()`, `retrieval.max_results` (PR #143).
+- **2.2.4 (Build)**: `ask`, the eight resources, adapter lookups, HTTP verified by hand (PR #144).
+- **2.2.5 (Test)**: live tests over memory, stdio and HTTP, raw HTTP rules, error cases; tests only (PR #145, CI 653 passed, 5 skipped, 1 xfailed).
+- **2.2.6 (Review)**: test cleanup (one process scan helper, the duplicate live file folded into the shared cases, `tests/paths.py`, two renames), README, CHANGELOG, portfolio and notes. Final-check figures: pending.
+- **Deferred to 2.2.7**: see the deferred lists in `notes/mcp-overview.md` and `notes/oci-deployment-overview.md`. A path-constants cleanup (six places in `src`, seven in `tests`) goes to the repository review story.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
