@@ -598,7 +598,7 @@ list in `notes/package-layout-overview.md`.
 **Outcome:** the hello server is covered over in-memory, stdio and HTTP transports, with raw JSON-RPC tests on two of them, and the 2.2 server design is written down as provisional.
 **Deferred to 2.2.7:** see the carried-forward table in `notes/oci-deployment-overview.md` and the deferred list in `notes/mcp-overview.md`. Finding which notes edit flipped the primacy-bias xpass was not isolated in 2.1.7; it is deferred to 2.2.7 (it needs a bisect of notes edits, about 10 minutes per eval run).
 
-## Story 2.2 (First MCP server: tools and resources) - IN PROGRESS (2.2.6 Review under way)
+## Story 2.2 (First MCP server: tools and resources) - COMPLETE (2.2.7 Rest pending)
 
 - **2.2.1 (Study)**: probes and decisions; **2.2.2 (Lab)**: prototype in `labs/` with measurements and the eight-resource design (the "two tools and three resources" in the 2.1.7 entry was the earlier provisional design, superseded).
 - **2.2.3 (Build)**: `eai.mcp_server` with `search`, `VectorDBAdapter.count()`, `retrieval.max_results` (PR #143).

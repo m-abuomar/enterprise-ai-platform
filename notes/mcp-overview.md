@@ -544,7 +544,12 @@ Observed 2026-11-13 and 2026-11-14 on branch `review/2.2.6-mcp-server-review`, f
 A search for `parents[`, `.parent.parent` and `__file__` found six places in `src/` (`vector_db_comparison.py` twice, `rag_pipeline.py`, `check_env_sync.py`, `golden_set.py`, `settings.py`) and seven in `tests/` that build a base-folder path by counting parent levels. Deriving it by walking up until a marker is found is a candidate fix, but it needs a marker that exists in the production image, which was not checked against the Dockerfile. Decision: out of this sub-task; it goes to the repository review and cleanup story.
 
 ### Final checks
-Not run yet when this section was written; the results replace this line once they are.
+Run on 2026-11-14 after the notes were finished, single local runs, Ollama running:
+- `ruff check` passed and `ruff format --check` reported 170 files already formatted.
+- Index refreshed once with the pipeline demo: `capstone_docs` went from 886 chunks (98 primary) to 1112 (98 primary). The extra chunks are inferred to be meta, from the unchanged primary count.
+- `make rag-eval ARGS="--repeats 3 --no-output"` (one combination, vector with rerank): 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. Identical before and after the refresh and to the 2.2.4 baseline.
+- Retrieval test file `tests/test_retrieval_quality.py` (the check run after every notes edit): 7 passed, 1 xfailed, last measured at 73.95 s before the refresh; it also ran inside the full suite below.
+- `make test`: 641 passed, 1 xfailed, 1 xpassed in 813.18 s. The production-data guard read 1112 total and 98 primary. The xpassed test was not identified in this run; the 2.2.5 run had one xpass too. The time is lower than the 2164.21 s of the 2.2.5 run and the reason was not found.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.

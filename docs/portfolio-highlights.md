@@ -722,7 +722,7 @@ clone.
 
 **What was built.** An MCP server (`python -m eai.mcp_server`) that exposes the existing RAG index to any MCP host: a `search` tool (raw vector order), an `ask` tool (the full pipeline), and eight `eai://` resources for browsing sources and chunks, over stdio and streamable HTTP. It adds a handful of Chroma-side lookups to the vector DB adapter and a `max_results` limit. The design was fixed after a throwaway prototype measured start-up, payload sizes and every error path.
 
-**Results (single runs).** Tests run in memory, over stdio and over HTTP against a fixture collection of its own, so no test reads production data. The local full run was 657 passed, 1 xfailed, 1 xpassed in 36 minutes; CI on the 2.2.5 PR was 653 passed, 5 skipped, 1 xfailed. Final-check figures for the review: pending.
+**Results (single runs).** Tests run in memory, over stdio and over HTTP against a fixture collection of its own, so no test reads production data. The local full run was 657 passed, 1 xfailed, 1 xpassed in 36 minutes; CI on the 2.2.5 PR was 653 passed, 5 skipped, 1 xfailed. Review checks: `make test` 641 passed, 1 xfailed, 1 xpassed in 813 s; the evaluation was 7 pass, 0 fail, 2 xfail, MRR 0.81 before and after the index grew from 886 to 1112 chunks (98 primary).
 
 **Real findings:**
 - **A prototype changed the design.** It showed a 36 s start-up (so setup is built once), a resource payload of 460 KB, and that unhandled exceptions reach a client only as a generic message (so errors are mapped to readable ones).
