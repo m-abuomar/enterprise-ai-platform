@@ -2,11 +2,9 @@
 
 import subprocess
 import sys
-from pathlib import Path
 
 from eai import mcp_server
-
-SRC = Path(__file__).resolve().parents[1] / "src"
+from tests.paths import SRC
 
 
 def test_version_is_pinned_so_a_bump_is_deliberate():

@@ -52,7 +52,7 @@ help:
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector on the hello server (needs Node 22.19+; loads nvm if node is not on PATH)"
-	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio is the tested path; start-up takes about 25 s)"
+	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
 build:
 	docker compose build
 up:

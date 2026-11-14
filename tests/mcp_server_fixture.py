@@ -1,8 +1,8 @@
 """Fixture collection for the MCP server tests that start the real server (Story 2.2.5).
 
 Builds a small Chroma collection of its own, never the production one; the server is
-pointed at it with EAI_MCP_COLLECTION. Moved out of test_mcp_server_live.py so the other
-MCP server test files use the same corpus.
+pointed at it with EAI_MCP_COLLECTION. The MCP server test files that start the real server
+share this corpus.
 """
 
 import eai.registrations  # noqa: F401 - registers embedders and adapters

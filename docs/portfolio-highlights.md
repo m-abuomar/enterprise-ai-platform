@@ -714,6 +714,22 @@ clone.
 - **A guard in my own edit scripts hid failures twice.** A guard that matched text already present stopped a script silently while later commands still printed green. Scripts now use `assert` guards that test text only the finished state contains and print a marker line. `set -e` is never put at the top of a pasted block, because the first non-zero exit closed the terminal once.
 - **A suspected slow test was a cost elsewhere.** The first test of every run showed about 1.5 s of setup; timing the pieces separately pointed at the production-data guard's one-time `chromadb` import (1.61 s), not at any MCP code.
 
-**Honest limits.** The server's own header rule lives in the installed SDK, so the break check on the HTTP raw tests shows the assertion can fail, not that the rule is enforced. `labs/mcp_hello_client.py` has no test. Several observations are unexplained and recorded as such in `notes/mcp-overview.md`. This entry will be amended when 2.1.7 closes the Story.
+**Honest limits.** The server's own header rule lives in the installed SDK, so the break check on the HTTP raw tests shows the assertion can fail, not that the rule is enforced. `labs/mcp_hello_client.py` has no test. Several observations are unexplained and recorded as such in `notes/mcp-overview.md`. 2.1.7 closed the Story: it added the omitted-header case and the client-script test, closed or deferred the open items, and wrote the 2.2 design.
 
 **Skills demonstrated:** protocol study followed by hands-on verification, consolidating tests without losing detection, proving checks fail, and keeping unexplained observations labelled as unexplained.
+
+## Story 2.2 - A First MCP Server on the RAG Index, and a Review That Removed Tests
+
+**What was built.** An MCP server (`python -m eai.mcp_server`) that exposes the existing RAG index to any MCP host: a `search` tool (raw vector order), an `ask` tool (the full pipeline), and eight `eai://` resources for browsing sources and chunks, over stdio and streamable HTTP. It adds a handful of Chroma-side lookups to the vector DB adapter and a `max_results` limit. The design was fixed after a throwaway prototype measured start-up, payload sizes and every error path.
+
+**Results (single runs).** Tests run in memory, over stdio and over HTTP against a fixture collection of its own, so no test reads production data. The local full run was 657 passed, 1 xfailed, 1 xpassed in 36 minutes; CI on the 2.2.5 PR was 653 passed, 5 skipped, 1 xfailed. Review checks: `make test` 641 passed, 1 xfailed, 1 xpassed in 813 s; the evaluation was 7 pass, 0 fail, 2 xfail, MRR 0.81 before and after the index grew from 886 to 1112 chunks (98 primary).
+
+**Real findings:**
+- **A prototype changed the design.** It showed a 36 s start-up (so setup is built once), a resource payload of 460 KB, and that unhandled exceptions reach a client only as a generic message (so errors are mapped to readable ones).
+- **Reading the spec beat assuming.** The SDK source and a probe showed which request headers and metadata an HTTP request needs; the raw tests then confirmed the same rules on the real server.
+- **A review can delete tests.** One live file duplicated a backend of the shared cases and cost about 84 s a run. Its few unique checks moved first, and a deliberate break was shown to fail on all three backends before it went.
+- **A failure that was not reproduced stays labelled.** One process-scan test failed once and then passed 11 times; the notes say the cause is unknown.
+
+**Honest limits.** No real MCP host was used, Qdrant and pgvector were not run, HTTP binds localhost inside the container only, and `ask` over a transport is run by hand, not in the suite. Each is tagged in `notes/mcp-overview.md`.
+
+**Skills demonstrated:** designing an API surface from measurements, error mapping for a protocol, testing across transports, consolidating tests without losing detection, and labelling unexplained results.

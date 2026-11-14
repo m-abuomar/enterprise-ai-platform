@@ -90,7 +90,7 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Which wire format the SDK Client used in each mode was not captured.
 - Why listChanged was false in the handshake reply and true in the discover reply was not determined.
 - Whether `mcp dev` or `mcp run` work inside the runtime image was not tested (only the `mcp` command file was seen there).
-- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section).
+- What happens when the Mcp-Name header is omitted was not run (an omitted Mcp-Method and a wrong Mcp-Name were; see the 2.1.6 section). Closed in 2.1.7: an omitted `Mcp-Name` gets HTTP 400 and -32020 (see the 2.1.7 section).
 - How to return a readable tool error (the SDK documents error handling on its own page) and how to set a real serverInfo version.
 
 ### Closed after 2.1.6
@@ -110,6 +110,8 @@ Provisional; each is confirmed or changed in 2.1.2.
 - Tests: tests/test_mcp_hello.py, 10 tests with the in-memory client (no subprocess, no port). `make test-fast` 373 passed, 15 deselected (166.22 s); `make rag-eval` unchanged (7 pass, 0 fail, 2 xfail, MRR 0.81); the index still held 886 chunks, 98 primary.
 
 ## Design input for 2.2
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Read from src/eai in 2.1.4 (signatures only; nothing was run).
 
 | Candidate | Inputs | Output | Wraps |
@@ -133,6 +135,8 @@ Open questions for 2.2:
 - How to set a real serverInfo version, and whether the unexplained fifth POST matters.
 
 ### Design table for 2.2 (2.1.7)
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Read from `src/eai/rag_pipeline.py` and `src/eai/scripts/rag_query.py` in 2.1.7 (nothing was run for the answer path). "Observed" means read in the source; "Provisional" is design judgment, to be confirmed in 2.2.
 
 | Item | Inputs | Output | Wraps |
@@ -161,6 +165,8 @@ Still open for 2.2:
 - What the tools return when the collection is missing or empty.
 
 ### Resources for 2.2 (2.1.7)
+
+(Superseded by the eight-resource table in the 2.2.2 section; kept as the record of the earlier design.)
 Discussed 2026-11-07. This is design judgment; no URI below was tried in the SDK.
 
 | Resource | Provisional URI | Backed by |
@@ -269,7 +275,7 @@ Observed 2026-11-07 with a probe script (one run each, mcp 2.3.0, version 2026-0
 | No `params._meta` | 400 | error -32602 |
 
 - A request needs `params._meta` with the protocol version and the client capabilities, and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must match the body. This was read in `mcp/shared/inbound.py` and then observed in the probe. No `Mcp-Session-Id` header was in any response.
-- This answers the earlier open question about an omitted `Mcp-Method`: it is rejected with 400 and -32020. An omitted `Mcp-Name` was not run; only a wrong one was.
+- This answers the earlier open question about an omitted `Mcp-Method`: it is rejected with 400 and -32020. An omitted `Mcp-Name` was not run; only a wrong one was. Run in 2.1.7: an omitted `Mcp-Name` is also rejected with 400 and -32020 (see the 2.1.7 section).
 - A request without `_meta` was rejected and not routed to a legacy path, for this server version and request shape only.
 - Break check: the omitted-method case was changed to send the correct header and the test failed with `200 == 400`. This shows that the assertion can fail; it does not test the server's own header rule, which is in the installed SDK.
 
@@ -445,7 +451,7 @@ The `chunk_count` values sum to 886 (all sources) and 98 (primary), and the 25 f
 Pagination (spec read live, 2026-07-28 revision and draft, 2026-11-10): the pagination page lists four paginated operations, `resources/list`, `resources/templates/list`, `prompts/list` and `tools/list`. `resources/read` is not among them and the page does not mention it. Decision (design judgment): `eai://chunks` stays unpaginated; a host with a small context window should use the narrower URIs. The lists here are 2 resources, 6 templates and 2 tools. The design never lists chunks one by one; if each chunk were registered as its own resource, `resources/list` would need cursors. SDK support for cursors was not tested.
 
 ### Lookups and identifiers (observed)
-- The last chunk of `azure-foundations.md` (index 24) was read by index, by raw id and by percent-encoded id on all three transports. A raw id containing `::` was accepted, so the letter-and-colon rule from 2.2.1 did not reject it; only this source's ids were tried, not all 886.
+- The last chunk of `azure-foundations.md` (index 24) was read by index, by raw id and by percent-encoded id on all three transports of the prototype in `labs/` (memory, stdio, HTTP); the real server's three backends are covered by `tests/test_mcp_server_shared_cases.py` (2.2.5). A raw id containing `::` was accepted, so the letter-and-colon rule from 2.2.1 did not reject it; only this source's ids were tried, not all 886.
 - Unknown values give code -32602 with a readable message: unknown `doc_type`, unknown source, a `chunk_index` that is not an integer, an index with no chunk, an unknown id. `eai://sources/bogus` and the bare `eai://sources/source` match no template and give the SDK's "Unknown resource" with -32602.
 - Backend failures from a resource arrive as code -32603 with the message text (`NotFoundError: Collection [<id>] does not exist.`). The message carries Chroma's internal collection id.
 
@@ -480,6 +486,98 @@ Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or m
 - After a sudden laptop restart `/app` in the app container was empty again (second occurrence, first on 2026-11-06); `docker compose up -d --force-recreate --no-deps app` fixed it. The cause was not determined.
 - Two details of this record: the progress bars from the embedder shared a terminal line with some result lines, so filtered output hid one `ask` timing in the missing-collection case; and one `ask` check was run with a stdout-only redirect by mistake, which did not change its result.
 
+## Search tool build (2.2.3)
+Recorded from the Jira comment for 2.2.3 and from reading `src/eai/mcp_server/`. The figures are the ones posted then (single runs); none was re-measured in 2.2.6.
+
+- Package `src/eai/mcp_server/`, started with `python -m eai.mcp_server` or `make mcp-server`. The server reported version 0.1.0 at this sub-task; it now reports 0.2.0, which the tests pin. Logs go to stderr only.
+- Setup is built once at start, in `context.build_context()`: registrations import, config load, a check that the Chroma collection exists (it uses `get_collection`, which raises and creates nothing), the embedder, the adapter with `connect()`, then the LLM provider. Importing the package or the server module loads nothing heavy; a test checks that in a fresh process (read in the test file).
+- `EAI_MCP_COLLECTION` points the server at another Chroma collection. It exists so tests never read the production collection; it is refused for other backends (read in `context.py`).
+- Added in this sub-task because `search` needs both: `VectorDBAdapter.count()` and `retrieval.max_results` (default 50), enforced in all adapters and validated against `top_k` and `candidate_depth`.
+- `search` flattens Chroma's nested lists into one entry per chunk (`id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`), in raw distance order. A `k` outside 1 to `max_results` is rejected by the adapter and reaches the client as a readable tool error (read in code).
+- Posted figures: `make test-fast` 457 passed, 22 deselected; the live stdio test 8 passed on its own fixture collection, with the production index not read; the golden-set evaluation (3 repeats) 7 pass, 0 fail, 2 xfail, MRR 0.81, unchanged.
+- Not covered then: a streamable-http run, `count()` on Qdrant and pgvector, a real MCP host.
+
+## Ask, resources and HTTP (2.2.4)
+Recorded from the Jira comment for 2.2.4 (a verification run after the merge of #144, with no code change) and from reading the code. Single runs unless stated.
+
+- The server has eight resource URIs: two static and six templates, as in the 2.2.2 design table. The Jira task text for this sub-task still says seven.
+- Adapter lookups the resources need, Chroma only with the base-class default of `NotImplementedError`: `get_all_sources_info`, `get_source_info`, `get_chunks_for_source`, `get_chunk`, and `count()` (moved into 2.2.3). Their logic is in `resources.py` as plain functions over a context, so they are unit-tested with a fake adapter.
+- Errors (read in `resources.py`, unit-tested with fakes): an unknown source, chunk id or `doc_type`, and a `chunk_index` that is not plain ASCII digits, raise an MCP error with code -32602. A failing backend becomes a resource error with a readable message, which the client sees as -32603; `NotImplementedError` reads "this backend does not support the operation". The Qdrant and pgvector paths were not run against real services.
+- `ask` returns `answer`, `sources` and `contexts`. A missing `doc_type` is passed to the pipeline as an empty string, because the pipeline would otherwise substitute the configured one (read in `tools.py`). `k` is checked here, from 1 to `max_results`, and the sources are not deduplicated.
+- Verification on the production collection over stdio: all eight URIs returned `application/json`. `eai://sources` listed 17 sources (5 primary, 12 meta) and their chunk counts added up to 886, the same as `eai://chunks`; the type resources gave 98 primary and 788 meta. One 25-chunk source was read by source, by index (first and last), by raw id and by percent-encoded id, and each equalled its entry in the list. Eight bad values each raised -32602.
+- `ask` on the production collection with one primary-only question: 129.8 s over stdio and 102.6 s over HTTP. Both gave the same answer as the command-line query script, five chunks from one primary document, and context lengths 446, 436, 493, 286 and 494, matching a direct call of the pipeline. One question and one run per path; the split between model loading and generation was not measured.
+- Streamable HTTP: started with `--transport streamable-http --port 3001` and listened on 127.0.0.1 inside the app container. The port opened after 27.5 s and 47.3 s in two runs (imports took 35.83 s in the slower one). The SDK client listed tools, read resources and called `ask`; raw POSTs to `tools/list`, `tools/call` and `resources/read` returned 200, and a wrong `Mcp-Name` returned 400 with -32020. The server stopped with return code -15 and left no process.
+- Not done in this sub-task: other questions and retrieval modes, a raw `tools/call` on `ask`, an omitted `Mcp-Name` on this server (covered by the 2.2.5 raw HTTP tests), and the Qdrant and pgvector backends.
+
+## Transport and error tests (2.2.5)
+Recorded from the 2.2.5 handoff (PR #145, commits `8f71012`, `2f124d6`, `57f3af7`, `b829ab0`). The figures are single local runs taken then; they were not re-measured in 2.2.6. Tests only: nothing under `src/` changed.
+
+- `tests/mcp_server_fixture.py`: a six-chunk fixture collection of its own (`mcp_server_live_test`: five primary chunks and one meta chunk). The server is pointed at it with `EAI_MCP_COLLECTION`, so no test reads the production collection. The live tests fail instead of skipping when Chroma is unreachable.
+- `tests/test_mcp_server_http_raw.py` (7 cases, 73.51 s, marker `live`): raw POSTs with the standard library to the real server over streamable HTTP. `tools/list`, `tools/call` on `search` and `resources/read` of `eai://sources` return 200 with no session header. An omitted `Mcp-Method`, a wrong `Mcp-Name` and an omitted `Mcp-Name` each give 400 with -32020; a request without `_meta` gives 400 with -32602. The omitted `Mcp-Name` and no-`_meta` cases were first observed on the real server by these tests.
+- `tests/test_mcp_server_shared_cases.py` (57 cases, 148.50 s in the 2.2.5 run, marker `live`): one session per backend (in memory with a real context on the fixture collection, a stdio subprocess, an HTTP server) and the same 19 cases on each: the tool list and version `0.2.0`; `search` with a known answer, the `doc_type` filter, distance order, an unknown `doc_type` and a `k` above `max_results`; the eight resources; the overlapping chunk templates; raw and percent-encoded chunk ids; six bad values giving -32602. `ask` is not in this file because it needs Ollama.
+- `tests/test_mcp_server_errors.py` (2 tests, 107.64 s, marker `live`): retrieval mode `all` with the reranker off gives a tool error that names the `ValueError` (in memory, real pipeline, fake adapter); an unreachable LLM (real server over stdio with `OLLAMA_HOST` on a closed port) gives a tool error that names the connection failure, and a following `search` still succeeds. Neither needs Ollama.
+- Helpers in `tests/mcp_test_helpers.py`: a `/proc` scan for `-m eai.mcp_server`, and a context manager that starts the real server over HTTP on a free port and always stops it. `REAL_SERVER_START_TIMEOUT = 150` and the 300 s test timeout are guesses, not measurements.
+- Counts: `make test-fast` 561 passed, 98 deselected in 148.40 s (the 66 new cases are all marked `live`); a bare `pytest` run locally with Ollama 657 passed, 1 xfailed, 1 xpassed in 2164.21 s. CI on the PR: 653 passed, 5 skipped, 1 xfailed in 270.71 s (659 tests), against 587 passed, 5 skipped, 1 xfailed in 308.97 s (593 tests) on #144. Why CI got faster was not found. The production-data guard read 886 total and 98 primary where its header was visible.
+- The local xpass is the primacy-bias generation case in `tests/test_generation_quality.py` (one run of that file: 3 passed, 1 xpassed). It did not appear on CI. It was not run on main and stays on the deferred list.
+- Deliberate breaks, each undone and checked with a clean status: a by-id resource sent to the by-index handler (failed on 3 of 3 backends); `run_ask` without the error mapping (both error tests failed); the version changed to 0.2.1 (3 of 3 backends); a wrong `Mcp-Name` in the raw helper (the 2 expected cases failed, the other 5 passed).
+- Observations that shaped the tests: the SDK stdio client reports a server that died at start-up only as `Connection closed`, so the reason is in the captured stderr; an exception that leaves `async with Client(...)` arrives wrapped in nested exception groups, so `MCPError` is caught inside the block.
+- Changed afterwards in 2.2.6: see the 2.2.6 section for the test cleanup (the separate stdio live file was folded into the shared cases).
+
+## Review (2.2.6)
+Observed 2026-11-13 and 2026-11-14 on branch `review/2.2.6-mcp-server-review`, from `main` at `2397ce0`. Single local runs unless stated.
+
+### Test and code cleanup (four commits, behaviour of the server unchanged)
+- `cdc4637`: the three copies of the `/proc` process scan became one `find_processes(marker)` in `tests/mcp_test_helpers.py`; the hello-server and real-server functions stay as thin wrappers, so no importing file changed. The scan test for the real server moved into `tests/test_mcp_process_helpers.py`.
+- `737f2a9`: `tests/test_mcp_server_live.py` (a stdio-only session, about 84 s in one earlier run) was removed. By reading both files, everything it checked was already in the shared cases, which run the stdio backend too; the checks only it had (every source holds one chunk, the order of sources in the full chunk list, index 0 on every chunk, chunk text in the by-source, by-index and by-id reads) were added there. A deliberate break of the index assertion failed on all three backends (memory, stdio, http); the other moved assertions were not broken one by one. The three files that start real servers then gave 66 passed in 239.50 s.
+- `12bbddf`: `REPO_ROOT` and `SRC` moved into a new `tests/paths.py`, and `TIMEOUT_SECONDS` (300, a guess) is defined once in the MCP helpers. Slow files after the change: 66 passed in 187.37 s.
+- `583f2ca`: `resources.check_doc_type` became `validate_doc_type` and `resources.get_source` became `get_source_info`, matching the tool module and the adapter lookup. They still raise different exceptions (tool error against MCP error) on purpose, so they were not merged. `tests/test_mcp_server_server.py` became `tests/test_mcp_server_registration.py`. After this: 125 passed in 9.12 s for the six fast files, and 66 passed in 263.76 s for the slow ones.
+
+### Left as it is, on purpose
+- Five `FakeAdapter` classes (tools, registration, surface, ask, resources). They fake different adapter surfaces; merging them would tie unrelated tests together.
+- `tests/test_path_constants.py` keeps its own base-folder constant: it checks the source modules' own path constants against it, so it must stay independent of `tests/paths.py`.
+- `tests/test_import_smoke.py` still builds its own `SRC`; it was not read in this sub-task.
+
+### Seen once and not explained
+- `test_scan_sees_a_process_whose_command_line_names_the_hello_server` failed once, right after the first edit, on its first assertion (the values were not captured). It then passed 11 times in a row (once after stashing the edit, ten in a loop) and was not reproduced. The test lists matching processes, starts a dummy one and expects exactly one new process; whether something else started or ended in that window was not checked.
+
+### Path constants (found while reviewing, not changed)
+A search for `parents[`, `.parent.parent` and `__file__` found six places in `src/` (`vector_db_comparison.py` twice, `rag_pipeline.py`, `check_env_sync.py`, `golden_set.py`, `settings.py`) and seven in `tests/` that build a base-folder path by counting parent levels. Deriving it by walking up until a marker is found is a candidate fix, but it needs a marker that exists in the production image, which was not checked against the Dockerfile. Decision: out of this sub-task; it goes to the repository review and cleanup story.
+
+### Final checks
+Run on 2026-11-14 after the notes were finished, single local runs, Ollama running:
+- `ruff check` passed and `ruff format --check` reported 170 files already formatted.
+- Index refreshed once with the pipeline demo: `capstone_docs` went from 886 chunks (98 primary) to 1112 (98 primary). The extra chunks are inferred to be meta, from the unchanged primary count.
+- `make rag-eval ARGS="--repeats 3 --no-output"` (one combination, vector with rerank): 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. Identical before and after the refresh and to the 2.2.4 baseline.
+- Retrieval test file `tests/test_retrieval_quality.py` (the check run after every notes edit): 7 passed, 1 xfailed, last measured at 73.95 s before the refresh; it also ran inside the full suite below.
+- `make test`: 641 passed, 1 xfailed, 1 xpassed in 813.18 s. The production-data guard read 1112 total and 98 primary. The xpassed test was not identified in this run; the 2.2.5 run had one xpass too. The time is lower than the 2164.21 s of the 2.2.5 run and the reason was not found.
+
+## Outcome (Story 2.2)
+- An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
+- Covered by unit tests with fakes and by live tests over memory, stdio and HTTP on a fixture collection of its own. The production collection was only read, by hand, in 2.2.4.
+- Not done: a real MCP host, the Qdrant and pgvector backends against real services, a deployment on a VM.
+
+## Known limitations
+Each is tagged **measured**, **single run**, **estimate**, **untested**, **by design** or **read in code**.
+- Start-up is slow: the port opened after 27.5 s and 47.3 s (single runs), and imports took 16.7 to 35.8 s across runs; the cause of the variation was not found. **Measured.**
+- `ask` took 102.6 s over HTTP and 129.8 s over stdio on the production collection, one question and one run per path; the split between model loading and generation was not measured. **Single run.**
+- HTTP binds 127.0.0.1 only, and `main()` takes no host argument, so a VM needs a code change before it can be reached from outside. **Read in code.**
+- `eai://chunks` returns the whole collection in one reply (about 460 KB for 886 chunks) with no pagination; the spec's pagination page lists no paginated read operation. **Measured** (size), **read live** (spec).
+- A chunk id is a content hash, so an id taken from a search result stops resolving after the source is edited; source plus index keeps resolving but may point at different text. **By design.**
+- `ask` over a transport is not in the automated suite; it was run by hand only, and it needs Ollama. **Untested** in the suite.
+- A hung model server and a missing model were never tried; no timeout was seen in the Ollama provider. **Untested.**
+- The unreachable-model test has no wait before its leftover-process check; it passed once. **Single run.**
+- `count()` and the four lookups were not run on Qdrant or pgvector. **Untested.**
+- No real MCP host was used, so how a host treats the result schemas or the mime type is unknown. **Untested.**
+- The test timeouts (150 s start-up, 300 s per test) are guesses. **Estimate.**
+- Every server start makes requests to huggingface.co; offline mode was not set locally. **Observed in 2.2.3**, relevance on a VM untested.
+- The fixture collection stays in Chroma after the tests. **Observed.**
+- A local full run showed an unexpected pass of the primacy-bias generation case; it did not appear in CI and which notes edit changed it was not isolated. **Single run.**
+
+## Open questions
+- Deferred to 2.2.7: the items in the earlier deferred lists (the extra POST line over HTTP, the Inspector's legacy handshake, which hosts speak 2026-07-28, wire format per mode, listChanged, `mcp dev` and `mcp run` in the runtime image, and the deployment items carried forward in the deployment notes).
+- Whether a walk up the folder tree is a safe way to find the base folder in the production image (cleanup story).
+- Whether the server should be deployed to a VM, and with which host argument.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -487,6 +585,10 @@ Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or m
 - 2.1.4 Build done: hello server and client, make targets, in-memory tests, design input for 2.2.
 - 2.1.5 Test done: tests over real stdio and HTTP transports, error paths, process cleanup checks and the Inspector script; results in the 2.1.5 section.
 - 2.1.6 Review done: test files consolidated (shared helpers, shared cases, raw stdio and raw http tests), results in the 2.1.6 section; README, CHANGELOG, portfolio and progress log updated (PR #139).
-- 2.1.7 Rest in progress: see the 2.1.7 section.
+- 2.1.7 Rest done: open items closed, accepted or deferred; the 2.2 design was written (see the 2.1.7 section).
 - 2.2.1 Study done: probes, decisions and the final design table are in the 2.2.1 section.
 - 2.2.2 Lab done: prototype server and probes in `labs/`, measurements, the eight-resource design and the error cases are in the 2.2.2 section.
+- 2.2.3 Build done: `search` tool, setup once at start, `count()` and `max_results` (see the 2.2.3 section).
+- 2.2.4 Build done: `ask`, the eight resources and the HTTP run (see the 2.2.4 section).
+- 2.2.5 Test done: tests over real stdio and HTTP, error cases and the helpers (see the 2.2.5 section).
+- 2.2.6 Review in progress: cleanup done, notes written, final checks and README, CHANGELOG, portfolio and progress log pending (see the 2.2.6 section).

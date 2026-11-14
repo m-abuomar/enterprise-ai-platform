@@ -152,7 +152,7 @@ def test_unknown_doc_type_is_invalid_params_and_the_adapter_is_not_called(functi
 def test_get_source_returns_doc_type_and_chunk_count():
     adapter = FakeAdapter(CHUNKS)
 
-    result = json.loads(resources.get_source(ctx(adapter), "b.md"))
+    result = json.loads(resources.get_source_info(ctx(adapter), "b.md"))
 
     assert adapter.calls == [("get_source_info", "b.md")]
     assert result == {"source": "b.md", "doc_type": "primary", "chunk_count": 2}
@@ -160,7 +160,7 @@ def test_get_source_returns_doc_type_and_chunk_count():
 
 def test_get_source_unknown_source_is_invalid_params():
     with pytest.raises(MCPError) as info:
-        resources.get_source(ctx(FakeAdapter(CHUNKS)), "nope.md")
+        resources.get_source_info(ctx(FakeAdapter(CHUNKS)), "nope.md")
 
     assert_invalid_params(info, "unknown source 'nope.md'")
 
@@ -257,7 +257,7 @@ def test_get_chunk_by_id_unknown_id_is_invalid_params():
 ALL_RESOURCE_CALLS = [
     lambda c: resources.list_sources(c),
     lambda c: resources.list_sources(c, "primary"),
-    lambda c: resources.get_source(c, "a.md"),
+    lambda c: resources.get_source_info(c, "a.md"),
     lambda c: resources.list_chunks(c),
     lambda c: resources.list_chunks(c, "primary"),
     lambda c: resources.get_source_chunks(c, "a.md"),
@@ -290,6 +290,6 @@ def test_an_mcp_error_from_the_backend_is_not_wrapped():
     adapter = FakeAdapter(CHUNKS, error=MCPError(code=-32602, message="from below"))
 
     with pytest.raises(MCPError) as info:
-        resources.get_source(ctx(adapter), "a.md")
+        resources.get_source_info(ctx(adapter), "a.md")
 
     assert_invalid_params(info, "from below")
