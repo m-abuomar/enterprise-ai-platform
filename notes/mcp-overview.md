@@ -523,6 +523,56 @@ Recorded from the 2.2.5 handoff (PR #145, commits `8f71012`, `2f124d6`, `57f3af7
 - Observations that shaped the tests: the SDK stdio client reports a server that died at start-up only as `Connection closed`, so the reason is in the captured stderr; an exception that leaves `async with Client(...)` arrives wrapped in nested exception groups, so `MCPError` is caught inside the block.
 - Changed afterwards in 2.2.6: see the 2.2.6 section for the test cleanup (the separate stdio live file was folded into the shared cases).
 
+## Review (2.2.6)
+Observed 2026-11-13 and 2026-11-14 on branch `review/2.2.6-mcp-server-review`, from `main` at `2397ce0`. Single local runs unless stated.
+
+### Test and code cleanup (four commits, behaviour of the server unchanged)
+- `cdc4637`: the three copies of the `/proc` process scan became one `find_processes(marker)` in `tests/mcp_test_helpers.py`; the hello-server and real-server functions stay as thin wrappers, so no importing file changed. The scan test for the real server moved into `tests/test_mcp_process_helpers.py`.
+- `737f2a9`: `tests/test_mcp_server_live.py` (a stdio-only session, about 84 s in one earlier run) was removed. By reading both files, everything it checked was already in the shared cases, which run the stdio backend too; the checks only it had (every source holds one chunk, the order of sources in the full chunk list, index 0 on every chunk, chunk text in the by-source, by-index and by-id reads) were added there. A deliberate break of the index assertion failed on all three backends (memory, stdio, http); the other moved assertions were not broken one by one. The three files that start real servers then gave 66 passed in 239.50 s.
+- `12bbddf`: `REPO_ROOT` and `SRC` moved into a new `tests/paths.py`, and `TIMEOUT_SECONDS` (300, a guess) is defined once in the MCP helpers. Slow files after the change: 66 passed in 187.37 s.
+- `583f2ca`: `resources.check_doc_type` became `validate_doc_type` and `resources.get_source` became `get_source_info`, matching the tool module and the adapter lookup. They still raise different exceptions (tool error against MCP error) on purpose, so they were not merged. `tests/test_mcp_server_server.py` became `tests/test_mcp_server_registration.py`. After this: 125 passed in 9.12 s for the six fast files, and 66 passed in 263.76 s for the slow ones.
+
+### Left as it is, on purpose
+- Five `FakeAdapter` classes (tools, registration, surface, ask, resources). They fake different adapter surfaces; merging them would tie unrelated tests together.
+- `tests/test_path_constants.py` keeps its own base-folder constant: it checks the source modules' own path constants against it, so it must stay independent of `tests/paths.py`.
+- `tests/test_import_smoke.py` still builds its own `SRC`; it was not read in this sub-task.
+
+### Seen once and not explained
+- `test_scan_sees_a_process_whose_command_line_names_the_hello_server` failed once, right after the first edit, on its first assertion (the values were not captured). It then passed 11 times in a row (once after stashing the edit, ten in a loop) and was not reproduced. The test lists matching processes, starts a dummy one and expects exactly one new process; whether something else started or ended in that window was not checked.
+
+### Path constants (found while reviewing, not changed)
+A search for `parents[`, `.parent.parent` and `__file__` found six places in `src/` (`vector_db_comparison.py` twice, `rag_pipeline.py`, `check_env_sync.py`, `golden_set.py`, `settings.py`) and seven in `tests/` that build a base-folder path by counting parent levels. Deriving it by walking up until a marker is found is a candidate fix, but it needs a marker that exists in the production image, which was not checked against the Dockerfile. Decision: out of this sub-task; it goes to the repository review and cleanup story.
+
+### Final checks
+Not run yet when this section was written; the results replace this line once they are.
+
+## Outcome (Story 2.2)
+- An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
+- Covered by unit tests with fakes and by live tests over memory, stdio and HTTP on a fixture collection of its own. The production collection was only read, by hand, in 2.2.4.
+- Not done: a real MCP host, the Qdrant and pgvector backends against real services, a deployment on a VM.
+
+## Known limitations
+Each is tagged **measured**, **single run**, **estimate**, **untested**, **by design** or **read in code**.
+- Start-up is slow: the port opened after 27.5 s and 47.3 s (single runs), and imports took 16.7 to 35.8 s across runs; the cause of the variation was not found. **Measured.**
+- `ask` took 102.6 s over HTTP and 129.8 s over stdio on the production collection, one question and one run per path; the split between model loading and generation was not measured. **Single run.**
+- HTTP binds 127.0.0.1 only, and `main()` takes no host argument, so a VM needs a code change before it can be reached from outside. **Read in code.**
+- `eai://chunks` returns the whole collection in one reply (about 460 KB for 886 chunks) with no pagination; the spec's pagination page lists no paginated read operation. **Measured** (size), **read live** (spec).
+- A chunk id is a content hash, so an id taken from a search result stops resolving after the source is edited; source plus index keeps resolving but may point at different text. **By design.**
+- `ask` over a transport is not in the automated suite; it was run by hand only, and it needs Ollama. **Untested** in the suite.
+- A hung model server and a missing model were never tried; no timeout was seen in the Ollama provider. **Untested.**
+- The unreachable-model test has no wait before its leftover-process check; it passed once. **Single run.**
+- `count()` and the four lookups were not run on Qdrant or pgvector. **Untested.**
+- No real MCP host was used, so how a host treats the result schemas or the mime type is unknown. **Untested.**
+- The test timeouts (150 s start-up, 300 s per test) are guesses. **Estimate.**
+- Every server start makes requests to huggingface.co; offline mode was not set locally. **Observed in 2.2.3**, relevance on a VM untested.
+- The fixture collection stays in Chroma after the tests. **Observed.**
+- A local full run showed an unexpected pass of the primacy-bias generation case; it did not appear in CI and which notes edit changed it was not isolated. **Single run.**
+
+## Open questions
+- Deferred to 2.2.7: the items in the earlier deferred lists (the extra POST line over HTTP, the Inspector's legacy handshake, which hosts speak 2026-07-28, wire format per mode, listChanged, `mcp dev` and `mcp run` in the runtime image, and the deployment items carried forward in the deployment notes).
+- Whether a walk up the folder tree is a safe way to find the base folder in the production image (cleanup story).
+- Whether the server should be deployed to a VM, and with which host argument.
+
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
 - 2.1.2 Lab done: SDK installed and exercised in a throwaway environment; results above.
@@ -536,3 +586,4 @@ Recorded from the 2.2.5 handoff (PR #145, commits `8f71012`, `2f124d6`, `57f3af7
 - 2.2.3 Build done: `search` tool, setup once at start, `count()` and `max_results` (see the 2.2.3 section).
 - 2.2.4 Build done: `ask`, the eight resources and the HTTP run (see the 2.2.4 section).
 - 2.2.5 Test done: tests over real stdio and HTTP, error cases and the helpers (see the 2.2.5 section).
+- 2.2.6 Review in progress: cleanup done, notes written, final checks and README, CHANGELOG, portfolio and progress log pending (see the 2.2.6 section).
