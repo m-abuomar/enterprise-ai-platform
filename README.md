@@ -698,6 +698,41 @@ Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and clien
 
 Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 
+## MCP server (Story 2.2)
+
+`eai.mcp_server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 0.2.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
+
+**Run it** (host terminal, app container up):
+```bash
+make mcp-server                                            # stdio (default)
+make mcp-server MCP_TRANSPORT=streamable-http MCP_PORT=3001   # streamable HTTP, endpoint /mcp
+```
+Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP binds `127.0.0.1` inside the app container; the compose file publishes only ports 8000 and 8001, so port 3001 is reachable from inside the container, not from the host (`main()` takes no host argument). Over stdio, logs go to stderr and nothing else prints to stdout. The MCP Inspector (`make mcp-inspect`) was only run against the hello server, not this one.
+
+| Tool | Inputs | Returns |
+|---|---|---|
+| `search` | `query`; optional `k`, `doc_type` | one entry per chunk: `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`, in raw distance order |
+| `ask` | `question`; optional `k`, `doc_type` | `answer`, `sources`, `contexts` from the RAG pipeline (reranked when enabled in config; slow: 100 to 130 s in the runs recorded) |
+
+`doc_type` is `primary`, `meta` or omitted (whole corpus); `k` is 1 to `retrieval.max_results` (default 50). Mode and reranker stay in `config.yml`.
+
+Resources (JSON): `eai://sources`, `eai://sources/type/{doc_type}`, `eai://sources/source/{source}`, `eai://chunks`, `eai://chunks/type/{doc_type}`, `eai://chunks/source/{source}`, `eai://chunks/source/{source}/{chunk_index}` and `eai://chunks/chunk/{chunk_id}`. `eai://chunks` returns every chunk in one reply (about 460 KB for 886 chunks).
+
+Errors: tool failures come back as an error result with a readable message (empty collection, unknown `doc_type`, `k` out of range, unreachable model). An unknown source, chunk id, `doc_type` or a bad `chunk_index` gives MCP error -32602; a failing backend gives -32603 with the reason. Resources and the lookups behind them are Chroma-only.
+
+Tests (all under `tests/`; `make test-fast` skips the `live` ones):
+
+| Area | Files |
+|---|---|
+| Tool and resource logic with fakes | `test_mcp_server_tools.py`, `test_mcp_server_ask.py`, `test_mcp_server_resources.py` |
+| Registration and results through the SDK client (in memory) | `test_mcp_server_registration.py`, `test_mcp_server_surface.py`, `test_mcp_server_package.py` |
+| Real server: same cases in memory, stdio and HTTP (`live`) | `test_mcp_server_shared_cases.py` |
+| Real server: raw HTTP requests and header rules (`live`) | `test_mcp_server_http_raw.py` |
+| Real server: unreachable model, invalid mode (`live`) | `test_mcp_server_errors.py` |
+| Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `paths.py` |
+
+Not covered: a real MCP host, `ask` over a transport in the suite (needs Ollama), and the Qdrant and pgvector backends.
+
 ## Azure Foundations
 
 > **Note:** Azure work is for multi-cloud literacy (AZ-900/AI-102 exam
