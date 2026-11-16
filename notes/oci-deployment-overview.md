@@ -224,6 +224,51 @@ Everything here was run on a second VM, `capstone-compute-02`, launched with the
 
 **Detached indexing (measured, one run).** The README's detached command, run against an index that already held 886 chunks, took about 31 to 33 minutes (started 06:20:51 UTC; the container was gone between the 06:51:55 and 06:54:13 checks), against 7m39s for the foreground run. The log held only start-up lines at 06:36 and was last written at 06:42:31. The container kept running, with rising disk I/O, until after 06:51:55. The collection was still 886 chunks. Swap use was 764 MB at one check. The cause of the longer run was not found.
 
+## 2.2.7: open items from Story 1.8 (2026-11-14 to 2026-11-17)
+Run on the two micro VMs and on the laptop, from branch `test/2.2.7-inspector-and-open-items`. Single runs unless stated. No paid resources were used.
+
+### Oracle's documentation (page read 2026-11-15, last modified 2026-06-12)
+- The idle rule is unchanged: over 7 days, CPU at the 95th percentile under 20% and network under 20% (memory under 20% as well for the A1 shapes only), and idle Always Free instances may be reclaimed.
+- This section does not say whether a Pay as You Go account is exempt. The page says the Always Free resources exist on paid accounts too and that an upgrade is charged only for use above the limits. The claim that paying prevents reclamation comes from third-party pages and forum posts (one quoting an Oracle email) and stays **third-party**. No upgrade was tried, and the CPU and network use of the two VMs was not measured, so whether either VM meets the idle rule is unknown.
+- The page lists the Always Free object-store allowance (20 GB for free-only accounts, 10 GB per tier for paid ones) but does not mention the container registry, so whether registry use counts against it is still unanswered, and its IAM statement was not checked. Decision: the registry is not adopted. Sending the image with `docker save` and `docker load` stays, and `make deploy-image` now prunes (below).
+- Decision (2026-11-15): the second VM is kept running. It costs nothing and nothing depends on it; the risk is reclamation, and rebuilding it took 16m43s for the stack plus the index and the credentials file.
+
+### Refresh of both VMs
+- Image sends took 4m24.97s (second VM) and 4m23.3s (first VM); two later sends to the first VM took 2m13.98s and 2m15.75s with the build cached (why they were faster was not found). The image is 3.23 GB on disk and 709 MB of content.
+- Foreground index with offline mode on: second VM 8m34.96s, 1116 chunks upserted and 21 orphaned chunks cleaned; first VM 9m28.96s, 1116 upserted and 22 cleaned. The smoke check passed on both (1116 chunks; 593 and 712 MB available). The first VM's first smoke run dropped because the laptop slept; the rerun passed.
+- The detached index run of 31 to 33 minutes (1.8.7): foreground runs with offline mode on and an index that already held the chunks took 8.5 to 9.5 minutes, so neither is the cause. Still different and not isolated: the detached run's output redirect, `nohup`, and swap in use (765 MB at one check).
+- Each `make deploy-image` left the previous image untagged on the VM (3.17 GB each: two on the first VM, one on the second), and disk use read 13 GB of 45 GB on both. They were removed by ID (9.8 GB and 9.3 GB afterwards; smoke checks passed). `make deploy-image` now ends with `docker image prune -f` over SSH. Tested once on the first VM: it removed the previous image with the same name and two layers and reclaimed 22.12 MB, because the images shared most layers. Removing an older image that shares few layers, and the second VM, were not tested.
+
+### Readable errors and recovery
+- The smoke check's collection line now prints the first 120 characters of the error. With a collection name that does not exist, on the first VM, it printed `NotFoundError: Collection [no_such_collection] does not exist` and the run ended `SMOKE FAILED`. The bare `ValueError` seen in 1.8.5 was not reproduced (the class differed; not investigated). The disk-full hint was not done: the message comes from Chroma and the app prints it as it is, and a hint needs the cause, which `make deploy-status` shows through `df`. Deferred.
+- Partial-index recovery, locally, on a throwaway collection (the production collection was only read: 1112 chunks, 98 primary, before and after). A full index gave 1116 chunks from 18 sources in 50.7 s. Deleting all 273 chunks of six sources and running the pipeline again restored the same 1116 ids in 42.5 s; deleting 11 chunks of one source did the same in 41.6 s; a third run on a complete index changed nothing. Not tested: what a real failed run leaves behind, and the orphan-cleanup path. The throwaway index held 1116 chunks and production 1112; why was not checked.
+
+### Indexing with host swap off
+- On the second VM, swap was turned off and the index job run detached. The sampler logged host memory used rising from 490 to 916 MB and available memory falling from 463 to 37 MB between 09:20:25 and 09:21:26 UTC (7 samples), and then nothing; the job never wrote its end record. SSH then failed with a banner-exchange timeout. A soft reset sent at 20:43 (Sydney time) left the instance in the stopping state until at least 20:58; at 21:03 it was running, SSH answered, Chroma had been up 3 minutes and swap was active again from the fstab entry. The index was intact (1116 chunks, smoke check passed). On that image the SSH daemon had an OOM score adjustment of -1000, and the 700 MB container limit did not protect the host (used memory reached 916 MB).
+- Not found: whether the kernel killed anything (no kernel log lines were captured), and why the reset took about 17 minutes.
+- Conclusion: do not index without swap on this VM type. The permanent 2 GB swap from 1.8.3 stays.
+
+### A1.Flex launch
+- The launch script gained `MAX_ATTEMPTS` (default 0 = no limit; otherwise it stops with exit code 3 after that many failed attempts) and overridable retry intervals. 7 tests use fake terraform and cloud-CLI commands. A deliberate break (`-ge` instead of `-gt`) failed the limit-of-three test; the limit-of-one test did not fail, because both stop after one launch.
+- Bounded run with 1 OCPU, 6 GB and the newest Ubuntu 24.04 aarch64 image, 5 attempts: 3 rate-limited and 2 out of capacity, then the limit stopped it, and a listing afterwards showed no new instance. It took 11m45s in total, and the attempts started 2m50s, 2m42s, 2m14s and 2m13s apart although the script waited 30 or 60 s, so each launch call took about 1.5 to 2 minutes (cause not found). The earlier run with 2 OCPUs and 12 GB (15 attempts, 2026-10-27) also found nothing, so a smaller request improving the odds is not supported (two runs). Not exercised: a successful A1 launch, and terminating one.
+
+### Cloudflare models on the golden set
+- Two more text models were run on the second VM, detached, 3 repeats each, through the `EAI_LLM_MODEL_NAME` override. Each model ID was first checked with one 16-token call through the smoke check; the IDs come from third-party pricing pages, because Cloudflare's own page could not be fetched.
+
+| Model | pass | fail | xfail | xpass | keyphrase | hit / recall | MRR | flaky |
+|---|---|---|---|---|---|---|---|---|
+| Llama 3.2 3B (the VM default) | 6 | 1 | 1 | 1 | 0.86 | 1.00 / 1.00 | 0.81 | 0 |
+| Llama 3.1 8B fp8 | 4 | 3 | 1 | 1 | 0.63 | 1.00 / 1.00 | 0.79 | 3 |
+| Llama 3.3 70B fp8-fast | 5 | 2 | 1 | 1 | 0.71 | 1.00 / 1.00 | 0.81 | 0 |
+
+- Neither larger model beats the 3B on this set. The 3B fails one case; the 70B fails that case and one more, and the 8B two more. Why was not investigated: the check matches literal key phrases, so it may be wording, but the answers were not read. The 8B's MRR of 0.79 against 0.81 is unexplained, because retrieval does not depend on the model. Runs took about 13 minutes (8B) and 10 minutes (70B), against about 9 for the 3B. No HTTP 429 or other error appeared in the log tails.
+- The cost estimate for one 3-repeat run (27 calls) uses the earlier unmeasured assumption of about 1,300 input and 150 output tokens per query and the Neuron prices from third-party pages: about 290 Neurons for the 3B, 590 for the 8B and 1,750 for the 70B, against 10,000 a day. Actual use was not read from the dashboard.
+- Decision: the VM default stays the 3B and the golden set is unchanged. The result files stay on the second VM and are not committed.
+
+### A local model on the VM, and more swap (considered, not done)
+- Considered 2026-11-16 at the user's request: a larger swap file and the local Ollama model on the VM instead of Cloudflare. Not done. The VM has about 950 MB of RAM and a small CPU share, the earlier notes put the local model at roughly 2 GB loaded, and swap sits on the network boot volume, so generation would read most of the weights from disk for every token (not measured; a guess is minutes per answer). The swap-off run above shows how this VM behaves when memory runs out. The VM's Cloudflare model is the same family and size as the local one, so the switch would change the serving and not the model; whether that explains the golden-set gap (6 pass and 1 fail against 7 and 0 locally) was not tested.
+- Options left for a later Story: a longer unbounded A1.Flex retry (12 GB would fit the model; speed on 2 Arm cores unknown), an SSH reverse tunnel to the laptop's Ollama (untested; needs the laptop on, and containers cannot reach the VM's loopback by default), or staying on Cloudflare.
+
 ## Known Limitations
 
 Each item is tagged by how well it is known: **measured** (observed directly), **single run**, **estimate**, **untested**, or **third-party** (not checked against the vendor's own documentation).
@@ -253,6 +298,14 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 - **The second VM was launched with scripts written during the run, so the README alone has not been shown to reproduce the deployment.** The launch script's A1 path and its retry loop were not exercised.
 - **The claim that Pay as You Go accounts avoid idle reclamation is third-party (not checked against Oracle's documentation).**
 - **Image sends took 4m24s, 5m39s and 10m32s for about 660 MB (measured).** The cause of the slower third run was not found.
+
+### Added in 2.2.7
+- **Each image send leaves the previous image on the VM** (about 3 GB when few layers are shared); `make deploy-image` now prunes, tested once on the first VM. **Measured, single run.**
+- **Indexing with swap off stalls this VM type**: memory ran out within about a minute and the VM needed a reboot, which took about 17 minutes after a soft reset. The cause of the slow reset was not found. **Measured, single run.**
+- **Larger Cloudflare models did not beat the 3B on the golden set** (8B fp8 and 70B fp8-fast, 3 repeats each); the reasons were not investigated. **Measured, one run each.**
+- **A1.Flex capacity was not found in two bounded or interrupted runs** (5 and 15 attempts, 1 and 2 OCPUs); each launch call took 1.5 to 2 minutes for an unknown reason. **Single run.**
+- **The smoke check now prints the collection error, but the disk-full hint was not added**; the compaction error still does not mention disk space. **Single run.**
+- **Idle reclamation for these VMs is unmeasured**, and the Pay as You Go exemption is third-party. **Untested.**
 
 ### Carried forward
 
@@ -292,4 +345,4 @@ Answered from the Story 1.8 results, or marked as carried forward.
 
 1.8.1 to 1.8.6 are done and merged (study, lab, build, build, test, review).
 
-1.8.7 (rest/buffer) is closed (decided in 2.1.7). Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Not done, deferred to 2.2.7: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery (see the carried-forward table).
+1.8.7 (rest/buffer) is closed (decided in 2.1.7). Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Not done, deferred to 2.2.7: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery (see the carried-forward table). 2.2.7 (Rest) closed the items deferred from Story 1.8 that could be done without paid resources, and recorded the rest with a reason (see the 2.2.7 section and Added in 2.2.7).
