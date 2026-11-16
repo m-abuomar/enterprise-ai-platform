@@ -242,6 +242,6 @@ mcp-inspect:
 
 # EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
-# streamable-http is untested here: port 3001 is not published by docker-compose.yml.
+# streamable-http is tested inside the container; port 3001 is not published by docker-compose.yml, so the host cannot reach it.
 mcp-server:
 	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001)
