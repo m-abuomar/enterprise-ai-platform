@@ -314,17 +314,17 @@ Each item is tagged by how well it is known: **measured** (observed directly), *
 | Full redeployment on a second VM using only documented commands | Done in 1.8.7 with scripts added during the run; the README alone is not yet shown to work (see the 1.8.7 section) |
 | Check what Always Free allows for a second VM (instance count, capacity) | Done in 1.8.7 from Oracle's page |
 | Script or document the Cloudflare token and `~/eai/.env` setup, the results folder `chown`, and `HF_HUB_OFFLINE` timing | Done in 1.8.7: README steps, `make vm-env`, results recipe (`vm-env init` was tested only through its refusal path) |
-| OCIR as an image path (IAM statement, storage allowance) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Idle reclamation and Pay as You Go check from Oracle's own documentation | Deferred to 2.2.7 (decided in 2.1.7) |
-| A1.Flex retry (smaller request or longer interval) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Partial-index recovery, and indexing with host swap off | Deferred to 2.2.7 (decided in 2.1.7) |
-| Second VM keep or terminate | Kept running; decide in 2.2.7 |
-| Foreground `deploy-index` rerun with offline mode on (also bears on the 31 to 33 minute detached run) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Refresh both VMs (image and index) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Bounded A1.Flex launch test | Deferred to 2.2.7 (decided in 2.1.7) |
-| Cloudflare model comparison on the golden set (measurement only) | Deferred to 2.2.7 (decided in 2.1.7) |
-| Isolate which notes edit flipped the primacy-bias xpass | 2.1.7 if time allows, else 2.2.7 |
+| OCIR as an image path (IAM statement, storage allowance) | Closed in 2.2.7 as not adopted; the allowance question is unanswered because Oracle's page does not mention the registry (see the 2.2.7 section) |
+| Idle reclamation and Pay as You Go check from Oracle's own documentation | Done in 2.2.7: the rule is unchanged, the Pay as You Go exemption stays third-party, and the VMs' own use was not measured |
+| A1.Flex retry (smaller request or longer interval) | Two runs found no capacity (15 attempts at 2 OCPUs, 5 at 1 OCPU); the launch script now has MAX_ATTEMPTS; a successful launch was not seen |
+| Readable errors (smoke check `ValueError`, disk-full hint in the compaction error) | The smoke check now prints the error (done); the disk-full hint is deferred |
+| Partial-index recovery, and indexing with host swap off | Recovery shown on a throwaway collection; indexing with swap off stalled the VM and is not to be repeated |
+| Second VM keep or terminate | Kept running (decided 2026-11-15) |
+| Foreground `deploy-index` rerun with offline mode on (also bears on the 31 to 33 minute detached run) | Done in 2.2.7: 8m35s and 9m29s, so offline mode is not the cause; the cause of the detached run is still unknown |
+| Refresh both VMs (image and index) | Done in 2.2.7: both indexes at 1116 chunks and both smoke checks passed |
+| Bounded A1.Flex launch test | Done in 2.2.7: 5 attempts, no capacity, no instance created |
+| Cloudflare model comparison on the golden set (measurement only) | Done in 2.2.7: two larger models did not beat the 3B (measurement only) |
+| Isolate which notes edit flipped the primacy-bias xpass | Deferred with a reason: the xpassing test is identified, the bisect was not done (about 10 minutes per run and the marker is not strict) |
 | Per-provider golden-set expectations | Later |
 | Placeholder database password and HTTP API without auth | Auth and security Story |
 
