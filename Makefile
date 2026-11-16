@@ -179,6 +179,7 @@ deploy-image: SHELL := /bin/bash
 deploy-image:
 	docker build --target production -t eai-app:prod .
 	set -o pipefail; docker save eai-app:prod | gzip | $(VM_SSH) 'gunzip | docker load'
+	$(VM_SSH) 'docker image prune -f'
 
 deploy-sync:
 	$(VM_SSH) 'mkdir -p $(VM_DIR)'
