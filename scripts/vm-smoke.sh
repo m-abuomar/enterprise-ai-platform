@@ -58,7 +58,7 @@ try:
         print(f"FAIL collection {name} is empty")
         bad += 1
 except Exception as exc:
-    print(f"FAIL collection {name}: {type(exc).__name__}")
+    print(f"FAIL collection {name}: {type(exc).__name__}: {str(exc)[:120]}")
     bad += 1
 try:
     config = AppConfig.load()

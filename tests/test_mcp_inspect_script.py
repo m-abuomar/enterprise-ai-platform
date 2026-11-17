@@ -27,17 +27,23 @@ def on_system_path(command):
     return shutil.which(command, path=SYSTEM_PATH) is not None
 
 
-def run_inspect(tmp_path, node_version=None, npx=False, mcp=False):
+def run_inspect(tmp_path, node_version=None, npx=False, mcp=False, docker=None, args=()):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     if node_version:
         write_command(bin_dir / "node", f'echo "{node_version}"')
     if npx:
-        write_command(bin_dir / "npx", "exit 0")
+        write_command(bin_dir / "npx", 'echo "fake npx $*"')
     if mcp:
         write_command(bin_dir / "mcp", 'echo "fake mcp $*"')
+    if docker:
+        exit_code = 0 if docker == "up" else 1
+        write_command(
+            bin_dir / "docker",
+            f'[ "$*" = "compose exec -T app true" ] || exit 9\nexit {exit_code}',
+        )
     env = {"PATH": f"{bin_dir}:{SYSTEM_PATH}", "HOME": "/nonexistent"}
-    command = [BASH, str(SCRIPT)]
+    command = [BASH, str(SCRIPT), *args]
     return subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
 
 
@@ -86,3 +92,66 @@ def test_missing_mcp_is_reported(tmp_path):
 
     assert result.returncode == 2
     assert "mcp command is not on PATH" in result.stderr
+
+
+def test_unknown_server_is_rejected(tmp_path):
+    result = run_inspect(tmp_path, node_version="v24.22.2", npx=True, mcp=True, args=["nope"])
+
+    assert result.returncode == 2
+    assert "unknown server 'nope'" in result.stderr
+    assert "fake mcp" not in result.stdout
+
+
+def test_hello_server_takes_no_options(tmp_path):
+    result = run_inspect(
+        tmp_path, node_version="v24.22.2", npx=True, mcp=True, args=["hello", "--cli"]
+    )
+
+    assert result.returncode == 2
+    assert "takes no Inspector options" in result.stderr
+    assert "fake mcp" not in result.stdout
+
+
+def test_eai_starts_the_inspector_on_the_real_server(tmp_path):
+    result = run_inspect(
+        tmp_path,
+        node_version="v24.22.2",
+        npx=True,
+        docker="up",
+        args=["eai", "--cli", "--method", "tools/list"],
+    )
+
+    assert result.returncode == 0
+    assert "starting the Inspector on eai.mcp_server" in result.stderr
+    assert result.stdout.strip() == (
+        "fake npx -y @modelcontextprotocol/inspector --cli --method tools/list "
+        "docker compose exec -T app python -m eai.mcp_server"
+    )
+
+
+def test_eai_without_options_runs_only_the_server_command(tmp_path):
+    result = run_inspect(tmp_path, node_version="v24.22.2", npx=True, docker="up", args=["eai"])
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == (
+        "fake npx -y @modelcontextprotocol/inspector "
+        "docker compose exec -T app python -m eai.mcp_server"
+    )
+
+
+def test_eai_needs_a_running_app_container(tmp_path):
+    result = run_inspect(tmp_path, node_version="v24.22.2", npx=True, docker="down", args=["eai"])
+
+    assert result.returncode == 2
+    assert "app container is not running" in result.stderr
+    assert "fake npx" not in result.stdout
+
+
+def test_eai_needs_docker(tmp_path):
+    if on_system_path("docker"):
+        pytest.skip("docker is installed in /usr/bin or /bin")
+
+    result = run_inspect(tmp_path, node_version="v24.22.2", npx=True, args=["eai"])
+
+    assert result.returncode == 2
+    assert "app container is not running" in result.stderr

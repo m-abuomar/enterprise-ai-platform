@@ -616,7 +616,7 @@ Run every `make` command below from a host terminal at the repo root. By default
 | Command | What it does |
 |---|---|
 | `make deploy-bootstrap` | installs Docker and the Compose plugin, adds the login user to the `docker` group (applies from the next SSH login), creates a permanent 2 GB swapfile and `~/eai`; safe to repeat |
-| `make deploy-image` | builds the production image and sends it over SSH (about 660 MB; 4m24s to 10m32s measured) |
+| `make deploy-image` | builds the production image, sends it over SSH (about 660 MB; 2m14s to 10m32s measured) and then runs `docker image prune -f` on the VM, because each send otherwise leaves the previous image behind (about 3 GB when few layers are shared) |
 | `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
 | `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
@@ -625,7 +625,7 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, memory) and exits non-zero on failure |
 | `make deploy-down` | stops the stack and keeps the data volumes |
 | `make deploy-stack` | runs `deploy-bootstrap`, `deploy-image` and `deploy-up`; it does not create `.env` and does not index |
-| `make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]` | launches one more instance (default shape `VM.Standard.E2.1.Micro`) in the same subnet and availability domain as the first VM, retrying on "out of capacity", and prints the new IP; refuses a name already in use and suggests the next free one |
+| `make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]` | launches one more instance (default shape `VM.Standard.E2.1.Micro`) in the same subnet and availability domain as the first VM, retrying on "out of capacity" until `MAX_ATTEMPTS=<n>` attempts have failed (default 0 = until Ctrl+C; exit code 3 when the limit stops it), and prints the new IP; refuses a name already in use and suggests the next free one |
 | `make vm-terminate VM_NAME=<name>` | terminates one extra instance and deletes its boot volume after you type its name; refuses the Terraform-managed first VM |
 | `make vm-ip [VM_NAME=<name>]` | prints the public IP of a running instance (the first VM without a name) |
 | `make vm-env VM_ACTION=init\|offline-on\|offline-off\|keys [VM_NAME=<name>]` | manages `~/eai/.env` on the VM without showing secrets: `init` prompts for the Cloudflare account ID and token (hidden) and refuses if `.env` exists; `offline-on` adds `HF_HUB_OFFLINE=1` and refuses unless both models are cached; `offline-off` removes it; `keys` prints key names only |
@@ -677,7 +677,9 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 **Queries fail with HTTP 429 from Cloudflare.** The free plan allows 10,000 Neurons a day and returns 429 (error 3036) when it is used up. That error is the only signal. Wait for the daily allowance to reset.
 
-**An index run fails part way.** In the simulated disk-full test the run ended with exit 1 and a compaction error that did not mention disk space, and the index held 600 of 819 chunks. Check `df -h /` with `make deploy-status`. Recovery from a partial index was not tested.
+**An index run fails part way.** In the simulated disk-full test the run ended with exit 1 and a compaction error that did not mention disk space, and the index held 600 of 819 chunks. Check `df -h /` with `make deploy-status`. Re-running `make deploy-index` restored deleted chunks in a local test on a throwaway collection; what a real failed run leaves behind was not tested.
+
+**The VM stops answering after indexing with swap off.** Do not turn swap off on this VM type. In the one run, memory used rose from 490 to 916 MB in about a minute, SSH timed out, and a soft reset took about 17 minutes. The permanent 2 GB swap comes back from `/etc/fstab` after a reboot (`oci compute instance action --action SOFTRESET`, or `RESET` if the guest does not respond).
 
 **`make deploy-image` fails with `error getting credentials`.** Seen once, on the local machine, while fetching `docker/dockerfile:1`. `docker pull` of the same image worked straight afterwards and the build then succeeded. The cause was not found; if it returns, restart Docker Desktop. It did not appear during the second VM's `make deploy-stack`. If `docker` prints the WSL integration warning, turn on the distro under Docker Desktop, Settings, Resources, WSL Integration, then Apply & Restart.
 
@@ -685,7 +687,7 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 **`make deploy-smoke` prints `FAIL reranker model` or `FAIL embedding model`.** The message is an `OSError` about huggingface.co: offline mode is on and that model is not in `hf-cache`. On the second VM the same error from a query was cleared by running `make vm-env VM_ACTION=offline-off`, one `make deploy-query`, then `make vm-env VM_ACTION=offline-on`.
 
-**`make deploy-smoke` fails with a `ValueError` and no message.** The smoke check prints nothing useful for this case. Run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
+**`make deploy-smoke` prints `FAIL collection ...`.** The line now ends with the start of the error message; for a collection that does not exist it read `NotFoundError: Collection [...] does not exist` (the bare `ValueError` seen in 1.8.5 was not reproduced). If the message is not enough, run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
 
 ## MCP hello server (Story 2.1)
 
@@ -693,7 +695,7 @@ Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and clien
 
 - **Server:** `labs/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
 - **Client:** `labs/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
-- **Make targets** (run in the host venv, because the compose file does not map port 3001): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector, which needs Node 22.19 or newer).
+- **Make targets** (run in the host venv, because the compose file does not map port 3001): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector on the hello server, which needs Node 22.19 or newer; `make mcp-inspect MCP_INSPECT_SERVER=eai` opens the real server, see "MCP server (Story 2.2)").
 - **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP, the Inspector script and a smoke test of the hello client in stdio mode.
 
 Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
@@ -707,7 +709,7 @@ Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 make mcp-server                                            # stdio (default)
 make mcp-server MCP_TRANSPORT=streamable-http MCP_PORT=3001   # streamable HTTP, endpoint /mcp
 ```
-Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP binds `127.0.0.1` inside the app container; the compose file publishes only ports 8000 and 8001, so port 3001 is reachable from inside the container, not from the host (`main()` takes no host argument). Over stdio, logs go to stderr and nothing else prints to stdout. The MCP Inspector (`make mcp-inspect`) was only run against the hello server, not this one.
+Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP binds `127.0.0.1` inside the app container; the compose file publishes only ports 8000 and 8001, so port 3001 is reachable from inside the container, not from the host (`main()` takes no host argument). Over stdio, logs go to stderr and nothing else prints to stdout. The MCP Inspector is covered under "Inspect it" below.
 
 | Tool | Inputs | Returns |
 |---|---|---|
@@ -720,6 +722,20 @@ Resources (JSON): `eai://sources`, `eai://sources/type/{doc_type}`, `eai://sourc
 
 Errors: tool failures come back as an error result with a readable message (empty collection, unknown `doc_type`, `k` out of range, unreachable model). An unknown source, chunk id, `doc_type` or a bad `chunk_index` gives MCP error -32602; a failing backend gives -32603 with the reason. Resources and the lookups behind them are Chroma-only.
 
+**Inspect it** (needs Node 22.19 or newer and the app container up with `make up`):
+```bash
+make mcp-inspect MCP_INSPECT_SERVER=eai    # the Inspector's web UI on this server; Ctrl+C stops it
+```
+It prints a session URL with a token: do not share it. In the web UI the server connected in under a minute and `search` and the resources worked, but the UI stops a tool call at 60 s and offers no setting for it, so `ask` (about 80 s or more) times out there. For `ask` and for one-off requests use the Inspector's CLI mode. It needs `--connect-timeout`, because the server starts slower than the CLI's 15 s default, and the method goes after the server command:
+```bash
+npx -y @modelcontextprotocol/inspector --cli --protocol-era modern --connect-timeout 120000 \
+  docker compose exec -T app python -m eai.mcp_server --method tools/list
+npx -y @modelcontextprotocol/inspector --cli --protocol-era modern --connect-timeout 120000 \
+  docker compose exec -T app python -m eai.mcp_server --method tools/call --tool-name search \
+  --tool-arg query="docker restart policy" --tool-arg doc_type=primary
+```
+`--protocol-era modern` makes the CLI send 2026-07-28 requests; without it the CLI uses the older handshake, and the server answered both in the runs recorded (stdio only). The Inspector is a reference client, not a host.
+
 Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 
 | Area | Files |
@@ -731,7 +747,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Real server: unreachable model, invalid mode (`live`) | `test_mcp_server_errors.py` |
 | Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `paths.py` |
 
-Not covered: a real MCP host, `ask` over a transport in the suite (needs Ollama), and the Qdrant and pgvector backends.
+Not covered: a real MCP host (only the Inspector was used), `ask` over a transport in the suite (needs Ollama), and the Qdrant and pgvector backends.
 
 ## Azure Foundations
 

@@ -51,7 +51,7 @@ help:
 	@echo "  vm-env        - Manage .env on a VM (usage: make vm-env VM_ACTION=init|offline-on|offline-off|keys [VM_NAME=<name>])"
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
-	@echo "  mcp-inspect   - Open the MCP Inspector on the hello server (needs Node 22.19+; loads nvm if node is not on PATH)"
+	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
 	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
 build:
 	docker compose build
@@ -179,6 +179,7 @@ deploy-image: SHELL := /bin/bash
 deploy-image:
 	docker build --target production -t eai-app:prod .
 	set -o pipefail; docker save eai-app:prod | gzip | $(VM_SSH) 'gunzip | docker load'
+	$(VM_SSH) 'docker image prune -f'
 
 deploy-sync:
 	$(VM_SSH) 'mkdir -p $(VM_DIR)'
@@ -234,12 +235,13 @@ mcp-hello-client:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
 	python -m labs.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
 
-# MCP Inspector on the hello server (host venv). It prints a session URL with a token: do not share it.
+# MCP Inspector (web UI). hello (default) runs labs/mcp_hello_server.py in the host venv; eai runs the real server in the app container (needs `make up`).
+# MCP_INSPECT_ARGS go to the Inspector before the server command. It prints a session URL with a token: do not share it.
 mcp-inspect:
-	./scripts/mcp-inspect.sh
+	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)
 
 # EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
-# streamable-http is untested here: port 3001 is not published by docker-compose.yml.
+# streamable-http is tested inside the container; port 3001 is not published by docker-compose.yml, so the host cannot reach it.
 mcp-server:
 	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001)

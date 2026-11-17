@@ -166,6 +166,10 @@ All notable changes to this project will be documented in this file.
 - `eai.mcp_server` (`python -m eai.mcp_server`, `make mcp-server`, version 0.2.0): an MCP server over stdio and streamable HTTP with two tools (`search`, `ask`) and eight `eai://` resources on the Chroma collection; `VectorDBAdapter.count()`, `get_all_sources_info()`, `get_source_info()`, `get_chunks_for_source()` and `get_chunk()` (Chroma only), and `retrieval.max_results` (default 50) (2.2.3, 2.2.4)
 - Tests for the MCP server: fakes, the SDK client in memory, and live cases in memory, over stdio and over HTTP on a fixture collection of its own (`tests/mcp_server_fixture.py`), raw HTTP header and `_meta` rules, an unreachable model and an invalid mode; shared helpers in `tests/mcp_test_helpers.py` and `tests/paths.py` (2.2.5, 2.2.6)
 - README section "MCP server (Story 2.2)"; `notes/mcp-overview.md` extended with the 2.2.3 to 2.2.6 sections, outcome, known limitations and open questions (2.2.6)
+- `make mcp-inspect MCP_INSPECT_SERVER=hello|eai` and `MCP_INSPECT_ARGS`: `scripts/mcp-inspect.sh` takes `hello` (default, as before) or `eai`, which opens the MCP Inspector's web UI on the real server (`python -m eai.mcp_server` in the app container) through `npx`; 6 new tests with a fake `docker` and a fake `npx` (12 in `tests/test_mcp_inspect_script.py`) (2.2.7)
+- `MAX_ATTEMPTS` (default 0 = no limit; exit code 3 when the limit stops the script) and overridable retry intervals in `scripts/launch-oci-instance.sh`; `tests/test_launch_oci_instance_script.py` (7 tests with fake terraform and OCI CLI commands) (2.2.7)
+- README "Inspect it" under "MCP server (Story 2.2)": the Inspector's web UI and CLI commands, the CLI's `--connect-timeout` and `--protocol-era modern`, and the web UI's fixed 60 s tool-call limit (2.2.7)
+- `notes/mcp-overview.md` and `notes/oci-deployment-overview.md`: 2.2.7 sections (the Inspector run, protocol era findings, the VM refresh, the swap-off run, the A1.Flex run and the model comparison), an updated carried-forward table and new known limitations (2.2.7)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -218,6 +222,9 @@ All notable changes to this project will be documented in this file.
 - `LLMProvider.answer_from_context()` takes the prompt settings, and `answer_question` passes `config.llm.prompt`; `AppConfig.load()` reads `config.yml` as UTF-8 so the em dash in the prompt cannot be mangled (1.9.7)
 - `scripts/wait-for-a1-capacity.sh` now targets the A1 configuration with the Ubuntu 24.04 aarch64 image dated 2026.09.18 and an instance named `capstone-compute-a1` (1.8.7)
 - `scripts/wait-for-a1-capacity.sh` removed: `scripts/launch-oci-instance.sh` has the same retry loop with the instance name and shape as parameters. The A1 path through the new script has not been run
+- `make deploy-image` now ends with `docker image prune -f` on the VM: each send left the previous image behind (about 3 GB when few layers are shared). Tested once on the first VM; it removed one image and two layers (22.12 MB) (2.2.7)
+- `scripts/vm-smoke.sh` prints the first 120 characters of the error when it cannot read the collection, as the model checks already did; with a collection that does not exist it read `NotFoundError: Collection [...] does not exist` (2.2.7)
+- The comment above the `mcp-server` Makefile target no longer calls streamable HTTP untested (it is tested inside the container; port 3001 is not published) (2.2.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -313,3 +320,6 @@ All notable changes to this project will be documented in this file.
 - A failed indexing run leaves a partial index (600 of 819 chunks in the simulated disk-full test) and the compaction error does not mention disk space; recovery was not tested (1.8.5)
 - Host memory exhaustion on the VM is untested: the container limits add up to 1,212 MB on 952 MB of RAM, and the 256 MB kill test proved the per-container cap, not the 700 MB app limit (1.8.5)
 - The generation-quality test that pins the unassisted weakness with the reranker off (the `primacy-bias` case in `tests/test_generation_quality.py`) now XPASSes: the full suite was 375 passed, 1 xfailed, 1 xpassed, against 375 passed and 2 xfailed at 1.8.6. Three runs of that test file passed it; with the `notes/` folder from before the 1.8.7 branch it XFAILed in 3 of 3 runs. Which notes edit changed it was not isolated. The xfail is not strict, so the suite passes either way.
+- Indexing on the 952 MB VM with host swap off stalls the machine: in one run memory ran out within about a minute, SSH timed out, and a soft reset took about 17 minutes. Keep the permanent swap; the cause of the slow reset was not found (2.2.7)
+- The MCP Inspector's web UI stops a tool call at 60 s and has no setting for it, so `ask` (81 s or more) only completes in its CLI mode; the CLI needs `--connect-timeout` for this server's start-up (2.2.7)
+- A1.Flex capacity was not found in two runs (15 attempts at 2 OCPUs, 5 at 1 OCPU), so the launch script's success path on that shape and terminating such an instance were never exercised (2.2.7)

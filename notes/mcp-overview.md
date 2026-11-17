@@ -549,7 +549,43 @@ Run on 2026-11-14 after the notes were finished, single local runs, Ollama runni
 - Index refreshed once with the pipeline demo: `capstone_docs` went from 886 chunks (98 primary) to 1112 (98 primary). The extra chunks are inferred to be meta, from the unchanged primary count.
 - `make rag-eval ARGS="--repeats 3 --no-output"` (one combination, vector with rerank): 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. Identical before and after the refresh and to the 2.2.4 baseline.
 - Retrieval test file `tests/test_retrieval_quality.py` (the check run after every notes edit): 7 passed, 1 xfailed, last measured at 73.95 s before the refresh; it also ran inside the full suite below.
-- `make test`: 641 passed, 1 xfailed, 1 xpassed in 813.18 s. The production-data guard read 1112 total and 98 primary. The xpassed test was not identified in this run; the 2.2.5 run had one xpass too. The time is lower than the 2164.21 s of the 2.2.5 run and the reason was not found.
+- `make test`: 641 passed, 1 xfailed, 1 xpassed in 813.18 s. The production-data guard read 1112 total and 98 primary. The xpassed test was not identified in this run; the 2.2.5 run had one xpass too. The time is lower than the 2164.21 s of the 2.2.5 run and the reason was not found. CI on PR #146: 637 passed, 5 skipped, 1 xfailed in 480.69 s (643 collected); why CI took longer than the 270.71 s of #145 was not found. The xpassed test was identified in 2.2.7 when the generation file ran alone (see the 2.2.7 section).
+
+## Open items review (2.2.7)
+Observed 2026-11-14 to 2026-11-16 on branch `test/2.2.7-inspector-and-open-items`, from `main` at `a7079e1`. Single runs unless stated. Nothing under `src/` changed in this sub-task.
+
+### Inspector against the real server
+- The MCP Inspector (its client reported version 2.15.0) was run against `python -m eai.mcp_server` in the app container over stdio, in its CLI mode and in its web UI. `mcp dev` cannot start the real server: its help says it takes a Python file, optionally with an `:object` suffix, and not a module, so the Inspector is started with `npx` and the server command instead.
+- CLI mode: `tools/list`, `resources/list`, `resources/templates/list`, `tools/call search` and `tools/call ask` all returned (exit 0). The tool list showed `search` and `ask` with input and output schemas. `search` with a `query` and `doc_type=primary` returned 5 hits from one primary source in ascending distance (0.6557052 to 1.2488806), both as `structuredContent` and as 5 separate text blocks; a repeat run gave the same ids and distances. Both resource lists showed `application/json` (2 static, 6 templates).
+- The Inspector's default connect timeout is 15 s, shorter than this server's start-up, so the first CLI call failed with `Connection timed out after 15000 ms` after 19 s. With `--connect-timeout 120000` the same call took 28.16 s in total (imports 13.80 s and embedder 5.07 s in that run). In web mode the flag is not read as an Inspector option (it was taken as the server command and failed to spawn), and the web UI connected without it in under a minute.
+- `ask` through the CLI took 1 m 21.5 s end to end (one question, `doc_type=primary`): `isError` false, 5 sources (four from one document and one from another, not deduplicated) and 5 contexts. The web UI stopped the same tool at 60 s (`MCP request 16 timed out after 60000ms`) and showed no timeout setting to change, so `ask` cannot finish there (it took 100 s or more over HTTP and stdio earlier). The answer text was vague although the retrieved chunks held the fact; that is the local 3B model and not the server.
+- Process cleanup: a scan of `/proc` after the CLI runs and after the web UI was stopped with Ctrl+C found no leftover server process (checked after each group of runs, not after every call).
+
+### Protocol era and the listChanged item
+- The CLI's default for ad-hoc commands is the legacy era (its help text says so). A capture of what it sent over stdio showed `initialize` with protocol version 2025-11-25, `notifications/initialized` and then `tools/list` with no `_meta`, and the real server answered. With `--protocol-era modern` the client sent `server/discover`, then `subscriptions/listen`, then `tools/list` with `_meta` holding 2026-07-28, and the tool list came back. So the legacy handshake seen in 2.1.2 and 2.1.4 came from the client's default and not from the server. The server's replies to `server/discover` and `subscriptions/listen` were not captured.
+- listChanged, read in the installed SDK and not shown by a captured reply: `get_capabilities` derives the `listChanged` flags and `resources.subscribe` from whether `subscriptions/listen` is served when the protocol version is modern (2026-07-28 or later), and from `NotificationOptions` (default all false) otherwise. That fits false in the handshake reply and true in the discover reply. True advertises that change notifications can be delivered on a listen stream; whether any event fires depends on what the server publishes, and this server's lists are static (not checked in our code).
+- Which hosts speak 2026-07-28: only third-party sources were found (a vendor client comparison and blog posts); no host's own documentation was read. The comparison describes the Inspector 2.0.0 as the reference client for the current revision, the Python SDK 2.0.0 as defaulting to it and the TypeScript SDK 2.0.0 as still defaulting to the earlier one, and gives no revision for the hosts. It also says one terminal agent allows 10 s for a server to start and 60 s for a tool call; this server needs 17 to 47 s to start and `ask` takes 81 to 130 s, so such a host would need those limits raised (third-party, not checked against that host's documentation). Left open.
+
+### Closed or accepted
+- `mcp dev` and `mcp run` in the runtime image: a production image built from the current tree (3.23 GB, content size 709 MB; the existing tag was older and had no SDK) has `mcp` at `/usr/local/bin/mcp`, `mcp run --help` works and `mcp run labs/mcp_hello_server.py` with stdin closed exited 0, as in the dev image in 2.1.5. It has no `node` or `npx`, so `mcp dev` cannot run there. Neither is needed, because the server starts with `python -m eai.mcp_server`. The temporary tag was removed.
+- The extra POST line in HTTP mode: not checked. A modern client sends `server/discover` and `subscriptions/listen` before the call (seen over stdio), which may explain extra lines, but this was not captured for the SDK client over HTTP. Left open as a hypothesis.
+- Wire format per mode: stdio in both eras and raw HTTP are captured above and in the 2.2.5 tests; the SDK client's own HTTP bodies are not. Left open.
+- The unexpected pass: `tests/test_generation_quality.py` run alone with `-rX` gave 3 passed, 1 xpassed in 347.43 s, and the xpassed test is the primacy-bias generation case. Which notes edit changed it was not isolated: a bisect costs about 10 minutes per eval run and the file alone took about 6 minutes, the marker is not strict so the suite passes either way, and the cause is unknown. The xpass in the full local run is inferred to be the same case and was not rerun.
+
+### Seen once in 2.2.7 and not explained
+- In 2.2.7, a whole-file run of the retrieval-quality test file failed on one test after the first draft of this section was added (1 failed, 6 passed, 1 xfailed; the run took 524 minutes of wall time because the laptop slept). The same test passed alone with the full text and with each of the four subsections removed (6 runs), and the whole file then passed on the next run (7 passed, 1 xfailed). The cause was not found. **Single run.**
+
+### Final checks (2.2.7)
+Run on 2026-11-17 on the branch after the documentation commits, single local runs, Ollama running:
+- `ruff check` passed and `ruff format --check` reported 171 files already formatted.
+- The index was refreshed once with the pipeline demo: 18 files loaded, 1 skipped, 0 errored, 1177 chunks upserted and 17 orphaned chunks cleaned up. The collection went from 1112 chunks to 1177 with 98 primary before and after (the notes grew, and process notes are tagged meta). The two VM indexes still hold 1116 chunks from the notes as of the VM refresh and were not refreshed again.
+- The golden-set evaluation (3 repeats, one combination, vector with rerank): 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky, in 7m16s. It is identical to the 2.2.4 and 2.2.6 figures.
+- The full suite: 654 passed, 1 xfailed, 1 xpassed in 1255.00 s (656 collected, which is the 643 of 2.2.6 plus the 13 tests added here: 6 for the inspect script and 7 for the launch script). The production-data guard read 1177 total and 98 primary. The xpass appeared again (the third full local run with one); this run did not list it by name, and the generation file run alone identified the primacy-bias case earlier. The time is above the 813.18 s of the 2.2.6 run and below the 2164.21 s of the 2.2.5 run, and the reasons were not found.
+- CI for this branch is recorded in the pull request.
+
+### Changes in this sub-task
+- `make mcp-inspect` takes `MCP_INSPECT_SERVER=hello|eai` (default `hello`) and `MCP_INSPECT_ARGS`. For `eai` it starts the Inspector's web UI through `npx` on `docker compose exec -T app python -m eai.mcp_server`, needs the app container up, and passes the options before the server command. The CLI runs (`--cli`, `--connect-timeout`, `--protocol-era`, with `--method` after the server command) are done by hand with `npx -y @modelcontextprotocol/inspector`; they are not a make target because the method options must come after the server command.
+- 6 tests were added to `tests/test_mcp_inspect_script.py` (12 in the file), with a fake `docker` that accepts only the exact container-check command and a fake `npx` that prints its arguments. Two deliberate breaks were caught: a wrong container-check command failed the 2 start tests, and dropping the passed-through options failed the options test. The stopped-container test did not fail under the first break, because a rejected command and a stopped container give the same exit code and message there.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
@@ -567,14 +603,14 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - A hung model server and a missing model were never tried; no timeout was seen in the Ollama provider. **Untested.**
 - The unreachable-model test has no wait before its leftover-process check; it passed once. **Single run.**
 - `count()` and the four lookups were not run on Qdrant or pgvector. **Untested.**
-- No real MCP host was used, so how a host treats the result schemas or the mime type is unknown. **Untested.**
+- No real MCP host was used, so how a host treats the result schemas or the mime type is unknown. The Inspector (CLI and web UI, stdio only, single runs) read the schemas, the mime types and the results without trouble, but it is a reference client and not a host. The Inspector's web UI stops `ask` at a fixed 60 s. **Untested** for hosts.
 - The test timeouts (150 s start-up, 300 s per test) are guesses. **Estimate.**
 - Every server start makes requests to huggingface.co; offline mode was not set locally. **Observed in 2.2.3**, relevance on a VM untested.
 - The fixture collection stays in Chroma after the tests. **Observed.**
 - A local full run showed an unexpected pass of the primacy-bias generation case; it did not appear in CI and which notes edit changed it was not isolated. **Single run.**
 
 ## Open questions
-- Deferred to 2.2.7: the items in the earlier deferred lists (the extra POST line over HTTP, the Inspector's legacy handshake, which hosts speak 2026-07-28, wire format per mode, listChanged, `mcp dev` and `mcp run` in the runtime image, and the deployment items carried forward in the deployment notes).
+- Decided in 2.2.7: see the Open items review (2.2.7) section for what was closed, accepted or left open, and the deployment notes for the VM items.
 - Whether a walk up the folder tree is a safe way to find the base folder in the production image (cleanup story).
 - Whether the server should be deployed to a VM, and with which host argument.
 
@@ -591,4 +627,5 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.2.3 Build done: `search` tool, setup once at start, `count()` and `max_results` (see the 2.2.3 section).
 - 2.2.4 Build done: `ask`, the eight resources and the HTTP run (see the 2.2.4 section).
 - 2.2.5 Test done: tests over real stdio and HTTP, error cases and the helpers (see the 2.2.5 section).
-- 2.2.6 Review in progress: cleanup done, notes written, final checks and README, CHANGELOG, portfolio and progress log pending (see the 2.2.6 section).
+- 2.2.6 Review done: cleanup, notes, README, CHANGELOG, portfolio and progress log (PR #146).
+- 2.2.7 Rest done: the Inspector was run against the real server, and the deferred items were closed, accepted or left open with a reason (see the 2.2.7 section here and in the deployment notes).

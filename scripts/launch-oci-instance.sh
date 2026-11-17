@@ -7,6 +7,10 @@
 # If the name is taken, prints the next free name and exits; it never renames for you.
 # Env overrides: IMAGE_ID (required if the shape differs from the first VM),
 # OCPUS / MEMORY_GB (flexible shapes only).
+# MAX_ATTEMPTS (default 0 = retry until you press Ctrl+C; otherwise stop with exit code 3
+# after that many failed attempts) and the retry intervals in seconds:
+# CAPACITY_RETRY_INTERVAL_SECONDS (60), RATE_LIMIT_RETRY_INTERVAL_SECONDS (120),
+# NETWORK_RETRY_INTERVAL_SECONDS (30).
 
 set -uo pipefail
 export SUPPRESS_LABEL_WARNING=True
@@ -15,6 +19,12 @@ NAME="${1:-}"
 SHAPE="${2:-VM.Standard.E2.1.Micro}"
 if [ -z "$NAME" ]; then
   echo "Usage: $0 <name> [shape]" >&2
+  exit 2
+fi
+
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-0}"
+if ! [[ "$MAX_ATTEMPTS" =~ ^[0-9]+$ ]]; then
+  echo "MAX_ATTEMPTS must be a whole number (0 = no limit), got: $MAX_ATTEMPTS" >&2
   exit 2
 fi
 
@@ -78,9 +88,9 @@ if [[ "$SHAPE" == *.Flex ]]; then
   SHAPE_CONFIG_ARGS=(--shape-config "{\"ocpus\": ${OCPUS}, \"memoryInGBs\": ${MEMORY_GB}}")
 fi
 
-CAPACITY_RETRY_INTERVAL_SECONDS=60
-RATE_LIMIT_RETRY_INTERVAL_SECONDS=120
-NETWORK_RETRY_INTERVAL_SECONDS=30
+CAPACITY_RETRY_INTERVAL_SECONDS="${CAPACITY_RETRY_INTERVAL_SECONDS:-60}"
+RATE_LIMIT_RETRY_INTERVAL_SECONDS="${RATE_LIMIT_RETRY_INTERVAL_SECONDS:-120}"
+NETWORK_RETRY_INTERVAL_SECONDS="${NETWORK_RETRY_INTERVAL_SECONDS:-30}"
 MAX_CONSECUTIVE_UNKNOWN_ERRORS=3
 
 print_vm_ip() {
@@ -91,6 +101,15 @@ print_vm_ip() {
   ip="$(oci compute instance list-vnics --instance-id "$id" \
     --query 'data[0]."public-ip"' --raw-output)" || return 1
   echo "VM_IP=${ip}"
+}
+
+# Called after attempt has been incremented: stop instead of waiting once the limit is used up.
+pause() {
+  if [ "$MAX_ATTEMPTS" -gt 0 ] && [ "$attempt" -gt "$MAX_ATTEMPTS" ]; then
+    echo "Stopped after ${MAX_ATTEMPTS} attempt(s) without a launch." >&2
+    exit 3
+  fi
+  sleep "$1"
 }
 
 attempt=1
@@ -125,7 +144,7 @@ while true; do
     echo "  -> Out of capacity. Retrying in ${CAPACITY_RETRY_INTERVAL_SECONDS}s..."
     unknown_error_streak=0
     attempt=$((attempt + 1))
-    sleep "$CAPACITY_RETRY_INTERVAL_SECONDS"
+    pause "$CAPACITY_RETRY_INTERVAL_SECONDS"
     continue
   fi
 
@@ -133,7 +152,7 @@ while true; do
     echo "  -> Rate limited. Backing off for ${RATE_LIMIT_RETRY_INTERVAL_SECONDS}s..."
     unknown_error_streak=0
     attempt=$((attempt + 1))
-    sleep "$RATE_LIMIT_RETRY_INTERVAL_SECONDS"
+    pause "$RATE_LIMIT_RETRY_INTERVAL_SECONDS"
     continue
   fi
 
@@ -141,7 +160,7 @@ while true; do
     echo "  -> Network/connection error. Retrying in ${NETWORK_RETRY_INTERVAL_SECONDS}s..."
     unknown_error_streak=0
     attempt=$((attempt + 1))
-    sleep "$NETWORK_RETRY_INTERVAL_SECONDS"
+    pause "$NETWORK_RETRY_INTERVAL_SECONDS"
     continue
   fi
 
@@ -155,5 +174,5 @@ while true; do
   fi
 
   attempt=$((attempt + 1))
-  sleep "$NETWORK_RETRY_INTERVAL_SECONDS"
+  pause "$NETWORK_RETRY_INTERVAL_SECONDS"
 done
