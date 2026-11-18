@@ -613,8 +613,36 @@ Read 2026-11-18 on branch `study/2.3.1-mcp-pipeline-tool-overlap`, from `main` a
 - Reaching the server from other machines is deferred to a later story. Reasons: the server has no authentication (the security stage comes later) and `ask` triggers the model; the VM setup publishes no ports and runs one-off containers; the server's memory use at start-up was never measured on a VM with 952 MB.
 - Idea to try in the Lab (inference, not tried): run the `ask` success path in CI without Ollama by pointing `OLLAMA_HOST` at a small stub server inside the test. The variable was honoured in 2.2.2 and the unreachable-model test already relies on it. Whether the reranker and embedding models are available in CI for this path was not checked.
 
+### Client side (read 2026-11-18)
+Pages opened live on 2026-11-18 (each one loaded; what follows is what they say, put in my own words, and nothing here was run):
+- SDK client: https://py.sdk.modelcontextprotocol.io/v2/client/
+- SDK client transports: https://py.sdk.modelcontextprotocol.io/v2/client/transports/
+- SDK "Connect to a real host": https://py.sdk.modelcontextprotocol.io/v2/get-started/real-host/
+- Spec 2026-07-28, tools (the Markdown version of the page loaded; the plain page was not opened): https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md
+
+Listing and calling (SDK pages):
+- `Client(x)` picks the transport from the type of `x`: a URL string gives streamable HTTP, a `StdioServerParameters` launches a subprocess, a server object connects in memory. It is used as `async with` and cannot be reused after the block.
+- `await client.list_tools()` returns a `ListToolsResult`; the tools are in `.tools`, each with `name`, `title`, `description` and `input_schema`. Every `list_*` method takes `cursor=` and returns `next_cursor`; `MCPServer` returns one page, so a paging loop runs once.
+- `await client.call_tool(name, arguments)` returns a `CallToolResult` with `content` (blocks for a model), `structured_content` (for code) and `is_error`.
+- A tool that raises does not raise in the client: the result comes back with `is_error` true and the message in `content`. An unknown tool name does the same, according to the page. `MCPError` is raised only when the server answers with a JSON-RPC error. The page says to check `is_error` before trusting `structured_content`.
+
+Tools in the spec (2026-07-28):
+- Tools are model-controlled; the spec says a human SHOULD be able to deny a call, and clients SHOULD implement timeouts for tool calls.
+- `tools/list` supports pagination and caching (`ttlMs`, `cacheScope`), and the order SHOULD be deterministic.
+- There are two kinds of error: protocol errors (the page lists an unknown tool, a malformed request and server errors) and tool execution errors, reported as a result with `isError` true, which clients SHOULD pass to the model.
+- A tool that returns structured content SHOULD also return the JSON as a text block, and clients SHOULD validate it against `outputSchema` when there is one.
+
+Where this meets what was observed or is still unknown (documented claims, not runs):
+- Unknown tool: the SDK page treats it as a result with `is_error` true, which matches what the SDK returned in 2.1.4 ("Unknown tool: nope"); the spec text lists an unknown tool under protocol errors. The two read differently, and nothing beyond the 2.1.4 observation was tried.
+- Timeouts: the SDK's own HTTP client allows 30 s for connect, write and pool and 300 s for reads, and an HTTP client built without a timeout gets a 5 s default that would cut a long tool call. `ask` took 102.6 s over HTTP (2.2.4), inside the documented 300 s read limit. The page gives no start-up or request limit for the stdio client, so that limit is still unknown.
+- Environment of a stdio child: it does not inherit the parent's environment; it gets a short allow-list (`HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER` on POSIX) and `env=` is merged on top. The errors test passes `{**os.environ, ...}` (read in 2.3.1), so a consumer must pass what the server needs itself (`PYTHONPATH`, the Chroma address, `OLLAMA_HOST`, `EAI_MCP_COLLECTION`). The 2.2.2 note that the reduced default was never tried is now answered by the docs, not by a run.
+- Child errors: the child's stderr goes to the parent's stderr, and the page says `stdio_client(server, errlog=...)` redirects it. That is the documented way to capture the reason behind `Connection closed`; it was not tried.
+- Hosts: a host is described as an application with an MCP client that launches a server as a child process over stdio from one command. The page names Claude Desktop, Claude Code, Cursor and VS Code, each with a config entry holding that command and absolute paths. It gives no time limits and no protocol revision per host. Our server's command is the one the Inspector CLI ran (`docker compose exec -T app python -m eai.mcp_server`), so a host that takes a command could in principle start it over stdio. That is an inference; it was not tried, and start-up takes 17 to 47 s. It weakens the case for the localhost HTTP change as the way to a real host. Whether any of these hosts can be used at no cost was not checked.
+
 ### Not done in 2.3.1
-- The SDK and spec documentation on how a client lists and calls tools was not read in this sub-task; it goes to the start of 2.3.2.
+- Nothing from these pages was run. The stdio environment, `errlog`, the timeouts and a host launching our command are documented claims until the 2.3.2 Lab tries them.
+- The SDK pages on handling errors, protocol versions and caching were not opened.
+- Which hosts speak 2026-07-28 and what limits they apply stays open (the pages read give neither).
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
