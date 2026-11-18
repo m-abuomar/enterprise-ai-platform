@@ -581,11 +581,40 @@ Run on 2026-11-17 on the branch after the documentation commits, single local ru
 - The index was refreshed once with the pipeline demo: 18 files loaded, 1 skipped, 0 errored, 1177 chunks upserted and 17 orphaned chunks cleaned up. The collection went from 1112 chunks to 1177 with 98 primary before and after (the notes grew, and process notes are tagged meta). The two VM indexes still hold 1116 chunks from the notes as of the VM refresh and were not refreshed again.
 - The golden-set evaluation (3 repeats, one combination, vector with rerank): 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky, in 7m16s. It is identical to the 2.2.4 and 2.2.6 figures.
 - The full suite: 654 passed, 1 xfailed, 1 xpassed in 1255.00 s (656 collected, which is the 643 of 2.2.6 plus the 13 tests added here: 6 for the inspect script and 7 for the launch script). The production-data guard read 1177 total and 98 primary. The xpass appeared again (the third full local run with one); this run did not list it by name, and the generation file run alone identified the primacy-bias case earlier. The time is above the 813.18 s of the 2.2.6 run and below the 2164.21 s of the 2.2.5 run, and the reasons were not found.
-- CI for this branch is recorded in the pull request.
+- CI for this branch (PR #147): 650 passed, 5 skipped, 1 xfailed in 452.43 s (656 collected, the same count as the local full run). Single run.
 
 ### Changes in this sub-task
 - `make mcp-inspect` takes `MCP_INSPECT_SERVER=hello|eai` (default `hello`) and `MCP_INSPECT_ARGS`. For `eai` it starts the Inspector's web UI through `npx` on `docker compose exec -T app python -m eai.mcp_server`, needs the app container up, and passes the options before the server command. The CLI runs (`--cli`, `--connect-timeout`, `--protocol-era`, with `--method` after the server command) are done by hand with `npx -y @modelcontextprotocol/inspector`; they are not a make target because the method options must come after the server command.
 - 6 tests were added to `tests/test_mcp_inspect_script.py` (12 in the file), with a fake `docker` that accepts only the exact container-check command and a fake `npx` that prints its arguments. Two deliberate breaks were caught: a wrong container-check command failed the 2 start tests, and dropping the passed-through options failed the options test. The stopped-container test did not fail under the first break, because a rejected command and a stopped container give the same exit code and message there.
+
+## Story 2.3 scope (2.3.1)
+Read 2026-11-18 on branch `study/2.3.1-mcp-pipeline-tool-overlap`, from `main` at `71be2f1`. Read in code: `main()` in `server.py`, `run_ask` in `tools.py` and `tests/test_mcp_server_errors.py`; the other uses of `ask` in the tests were found by searching the call sites only. Nothing was run in this sub-task. The Jira text of Story 2.3 is the generic template (study, lab, build, test, review, rest on "connect the MCP server to the pipeline as a tool") with no acceptance criteria, so the scope below is read from what 2.2 built.
+
+### Already delivered in 2.2
+| Story item | State | Evidence |
+|---|---|---|
+| `ask` calls the pipeline | done | `run_ask` calls `context.pipeline.answer_question` with the adapter, the model, the question, `k`, `doc_type` and the config (read in `tools.py`); built in 2.2.4 |
+| `search` calls the adapter | done | the end of `search` calls `adapter.query` and flattens the result (read in `tools.py`); built in 2.2.3 |
+| Failures reach the client readably | done | `run_ask` raises `ToolError` for an empty question, a bad `doc_type`, a `k` out of range and an empty collection (read in `tools.py`); backend failures go through the `tool_errors()` helper, which was not read here |
+| `ask` over a transport, failure path | done | `tests/test_mcp_server_errors.py` calls `ask` on the real server over stdio with the model address pointing at a closed port and expects the connection error, then checks that `search` still works and no process is left; a second test runs an invalid retrieval mode in memory with the real pipeline module and a fake adapter; both are marked `live` and neither needs Ollama (read in the file) |
+| `ask` in memory | done | `tests/test_mcp_server_surface.py` calls `ask` through the SDK client (call sites found by search; the fake behind it was not read) |
+| A client other than our tests | partly | the Inspector CLI called `ask` once over stdio (2.2.7); the Inspector is a reference client, not a host |
+
+### Open
+1. The success path of `ask` over a transport is not in the automated suite (it needs a working model); it was run by hand over stdio and HTTP (2.2.4) and through the Inspector CLI (2.2.7).
+2. Nothing in the repository consumes the tools as a client; only tests and the Inspector do.
+3. `main()` has `--transport` and `--port` and no host argument, and the HTTP branch calls `server.run(transport="streamable-http", port=args.port)` (read). Whether `run` accepts a host was not checked.
+4. No real MCP host has been used.
+5. `count()` and the lookups on Qdrant and pgvector were never run against real services (unchanged from 2.2).
+
+### Decisions (provisional, design judgment; the Lab in 2.3.2 can change them)
+- Build a small in-repo client that calls `search` and `ask` through the SDK (2.3.3), and a live test of the `ask` success path (2.3.4).
+- Localhost-only HTTP (a host argument defaulting to loopback and one published loopback port) is decided after the 2.3.2 Lab, and only if a host that can use it is found.
+- Reaching the server from other machines is deferred to a later story. Reasons: the server has no authentication (the security stage comes later) and `ask` triggers the model; the VM setup publishes no ports and runs one-off containers; the server's memory use at start-up was never measured on a VM with 952 MB.
+- Idea to try in the Lab (inference, not tried): run the `ask` success path in CI without Ollama by pointing `OLLAMA_HOST` at a small stub server inside the test. The variable was honoured in 2.2.2 and the unreachable-model test already relies on it. Whether the reranker and embedding models are available in CI for this path was not checked.
+
+### Not done in 2.3.1
+- The SDK and spec documentation on how a client lists and calls tools was not read in this sub-task; it goes to the start of 2.3.2.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
@@ -599,7 +628,7 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - HTTP binds 127.0.0.1 only, and `main()` takes no host argument, so a VM needs a code change before it can be reached from outside. **Read in code.**
 - `eai://chunks` returns the whole collection in one reply (about 460 KB for 886 chunks) with no pagination; the spec's pagination page lists no paginated read operation. **Measured** (size), **read live** (spec).
 - A chunk id is a content hash, so an id taken from a search result stops resolving after the source is edited; source plus index keeps resolving but may point at different text. **By design.**
-- `ask` over a transport is not in the automated suite; it was run by hand only, and it needs Ollama. **Untested** in the suite.
+- The success path of `ask` over a transport is not in the automated suite (it needs a working model); it was run by hand over stdio and HTTP and through the Inspector CLI. The failure paths are covered: an unreachable model over stdio and an invalid mode in memory (`tests/test_mcp_server_errors.py`), and `ask` through the SDK client in memory (`tests/test_mcp_server_surface.py`). **Untested** for the success path.
 - A hung model server and a missing model were never tried; no timeout was seen in the Ollama provider. **Untested.**
 - The unreachable-model test has no wait before its leftover-process check; it passed once. **Single run.**
 - `count()` and the four lookups were not run on Qdrant or pgvector. **Untested.**
