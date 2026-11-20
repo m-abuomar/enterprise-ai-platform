@@ -1,8 +1,9 @@
 """Throwaway lab client for Story 2.3.2: reach the MCP server over streamable HTTP from the
 host (127.0.0.1:3002, the published port) with the SDK client, list the tools and call search.
 
-Runs in the host venv, not in the container. Prints lines that start with "LAB ".
-Single use; nothing here is merged.
+Runs in the host venv, not in the container. The first argument, if given, pins the SDK
+client's mode (for example 2026-07-28); without it the default mode is used.
+Prints lines that start with "LAB ". Single use; nothing here is merged.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ import time
 from mcp import Client
 
 URL = "http://127.0.0.1:3002/mcp"
+MODE = sys.argv[1] if len(sys.argv) > 1 else None
 OVERALL_TIMEOUT = 120  # a guess, only so a hang ends
 ARGS = {
     "query": "Should I create a venv inside the Dev Container?",
@@ -34,8 +36,9 @@ def leaves(exc):
 
 async def go():
     start = time.perf_counter()
-    async with Client(URL) as client:
-        say(f"entered after {time.perf_counter() - start:.2f} s")
+    kwargs = {} if MODE is None else {"mode": MODE}
+    async with Client(URL, **kwargs) as client:
+        say(f"entered after {time.perf_counter() - start:.2f} s (mode={MODE!r})")
         listed = await client.list_tools()
         say(f"tools: {[t.name for t in listed.tools]}")
         t = time.perf_counter()
