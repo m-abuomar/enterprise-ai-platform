@@ -610,6 +610,7 @@ Read 2026-11-18 on branch `study/2.3.1-mcp-pipeline-tool-overlap`, from `main` a
 ### Decisions (provisional, design judgment; the Lab in 2.3.2 can change them)
 - Build a small in-repo client that calls `search` and `ask` through the SDK (2.3.3), and a live test of the `ask` success path (2.3.4).
 - Localhost-only HTTP (a host argument defaulting to loopback and one published loopback port) is decided after the 2.3.2 Lab, and only if a host that can use it is found.
+  Update after 2.3.2 (2026-11-20): included in 2.3.4, with a changed design; see the Story 2.3.2 lab section.
 - Reaching the server from other machines is deferred to a later story. Reasons: the server has no authentication (the security stage comes later) and `ask` triggers the model; the VM setup publishes no ports and runs one-off containers; the server's memory use at start-up was never measured on a VM with 952 MB.
 - Idea to try in the Lab (inference, not tried): run the `ask` success path in CI without Ollama by pointing `OLLAMA_HOST` at a small stub server inside the test. The variable was honoured in 2.2.2 and the unreachable-model test already relies on it. Whether the reranker and embedding models are available in CI for this path was not checked.
 
@@ -643,6 +644,73 @@ Where this meets what was observed or is still unknown (documented claims, not r
 - Nothing from these pages was run. The stdio environment, `errlog`, the timeouts and a host launching our command are documented claims until the 2.3.2 Lab tries them.
 - The SDK pages on handling errors, protocol versions and caching were not opened.
 - Which hosts speak 2026-07-28 and what limits they apply stays open (the pages read give neither).
+
+## Story 2.3.2 lab: consuming the tools from a client
+Observed 2026-11-19 and 2026-11-20 on branch `lab/2.3.2-mcp-client-lab`, from `main` at `14181c5`. Throwaway scripts in `labs/` (`mcp_client_lab.py`, `mcp_client_lab_modes.py`, `mcp_client_lab_tools.py`, `mcp_client_lab_stub.py`, `mcp_http_host_lab.py`, `mcp_http_client_lab.py`); nothing under `src/` changed. All figures are single runs with mcp 2.3.0 unless stated. "Read in code" means read in the installed SDK or in our source, not run.
+
+Collections: the first four scripts built their own collection `lab_2_3_2_client` (the six fixture chunks) and deleted it at the end; the collection list was printed after each run and no longer held it. The same four printed the production counts before and after: 1177 total and 98 primary both times, and no server process was left. The HTTP runs used the existing test collection `mcp_server_live_test` for `search` calls only and did not print the production counts; the one-off containers were removed and the count of leftover ones checked (0). The running `app` container was not touched.
+
+### Stdio client against the real server (2026-11-19)
+- Start-up: entering `Client(stdio_client(params))` took 38.00 s in the first run and 26.16 s in the second (default mode); the pinned-mode run waited 26.35 s on its first call. The server's own setup lines summed to 34.91 s (imports 27.14, embedder 7.38), 23.97 s and 24.31 s (imports 17.57 and 17.68, embedder 6.14 and 6.37). About 2 to 3 s between the setup total and the client's entry time is not explained.
+- `list_tools` took 0.01 s and returned `search` (arguments `query`, `k`, `doc_type`) and `ask` (arguments `question`, `k`, `doc_type`).
+- `search`: 0.17 s, 0.05 s and 0.05 s. The result has one text block per hit, each holding one hit as JSON, and `structured_content` is a dict with one key, `result`. For k=2 and `doc_type` primary the sources were `dev-environment.md` then `gardening.md` (distances 0.3281 and 1.7056).
+- `ask` (k=2, `doc_type` primary): 81.65 s, `is_error` false, `structured_content` with `answer`, `contexts` and `sources` (2 contexts, 2 sources), and one text block (425 characters) holding the same data as JSON. The answer named the right source file. The whole client block took 119.92 s.
+
+### Connect modes and time limits (2026-11-19)
+- The SDK client's default mode is `auto` (read in code). In the default run the session held a discover result for 2026-07-28 and no initialize result (printed by the script). The SDK's discover probe has a 10 s limit (a constant in the client session, read in code); entering took 26 to 38 s without an error, and why the limit did not cut the connect was not found.
+- Pinned mode (`mode="2026-07-28"`): entering took 0.00 s, because nothing is sent (read in code: a synthesized discover result is adopted), and the wait moved to the first call (26.35 s).
+- The client has a `read_timeout_seconds` field (default none) and `call_tool` takes its own `read_timeout_seconds` (read in code). `ask` with a 5 s limit raised `MCPError` with code -32001 after 5.00 s ("Request 'tools/call' timed out"); a `search` on the same session then answered in 0.07 s, and no server process was left afterwards. Whether the server stopped the abandoned `ask` was not observed.
+- The client block took about 2.1 s longer than its parts in both runs (28.41 s against 26.29 s, and 33.55 s against 31.42 s); not investigated.
+
+### Model-chosen tool calls (2026-11-20)
+llama3.2 through Ollama's chat interface (temperature 0, no system prompt) was given the two tool definitions from `list_tools` (1571 characters of JSON); `ollama show` lists `tools` among its capabilities. Four questions, each answered with a tool call:
+
+| Question | Tool | Arguments sent | Result |
+|---|---|---|---|
+| a lookup about the notes | `search` | `doc_type` empty string, `k` null, `max_results` 10 | error: unknown doc_type |
+| a fact about a planet | `search` | `doc_type` primary, `k` 1000, `max_results` 10 | error: k above max_results (50) |
+| raw chunks about a recipe | `search` | `doc_type` empty string, `k` null, `max_results` null | error: unknown doc_type |
+| arithmetic (no tool needed) | `ask` | `doc_type` empty string, `k` 17 | not executed |
+
+- None of the four calls was usable, and the model called a tool even when none was needed. `max_results` is in neither input schema (read from `list_tools`). The optional arguments are typed as integer or null and string or null with a null default, and have no descriptions and no list of allowed `doc_type` values; the server rejects an empty `doc_type` (read in `tools.py`).
+- The second model call (with a tool result) never ran, because no `search` succeeded. The first model call took 91.81 s and the next three 3.71, 4.27 and 3.09 s; the cause was not determined.
+- Untested: a system prompt, per-argument descriptions, the 8B model. One model and one setup; no claim beyond that.
+
+### `ask` with a stub model (2026-11-20)
+- A small HTTP stub in the script's process answered Ollama's chat request with a fixed text, and the stdio child was started with `OLLAMA_HOST` pointing at it (the variable was already known to be honoured, 2.2.2). `ask` over stdio then returned `is_error` false and the stub text both times, with 2 sources and 2 contexts.
+- Timings: client entry 28.80 s, first `ask` 9.08 s, second 0.27 s; the real-model `ask` took 81.65 s in the first run. The difference between two single runs suggests most of that time is the model call (the provider sets `keep_alive` to 0, read in code, so the model is reloaded each call); the split was not measured.
+- The stub received 2 requests, each to `/api/chat` with model `llama3.2`, `stream` false, `keep_alive` 0.0, options temperature 0.0, one message of 523 characters and a `tools` key (its value was not printed). The `ollama` client (0.6.2) accepted a reply with `message` (role and content) and `done`.
+- Not checked: whether the reranker model is available on CI. The first `ask` includes the reranker load (about 9 s here).
+
+### HTTP from the host (2026-11-20)
+- `MCPServer.run` for streamable HTTP takes `host` and `port` (the typing overload, read in code), so a `--host` argument is a pass-through. `labs/mcp_http_host_lab.py` does that without touching `src/`, run in a one-off container (`docker compose run --no-deps` with `-p 127.0.0.1:3002:3001`), so the running `app` container and its mount were not touched. The `app` service publishes only `127.0.0.1:8000:8000` today (read in the compose file).
+- Server bound to 127.0.0.1 inside the container: the port opened after about 36 s, and `curl` from the host got no HTTP reply (code 000, curl exit 56).
+- Server bound to 0.0.0.0 inside the container: the port opened after about 33 s; `docker ps` showed the mapping as `127.0.0.1:3002->3001/tcp` only; `curl` with GET on `/mcp` gave HTTP 400; the SDK client in the host venv entered after 0.21 s, listed both tools and called `search` (2 hits, 5.96 s on that first call).
+- Default and pinned client on one server: entered after 0.15 s and 0.06 s; `search` 3.49 s and 2.41 s. The server log showed `POST /mcp` lines in counts of 0, then 3 after the default client, then 5 after the pinned one: 3 requests against 2. This fits the discover probe sent on connect in default mode (read in code); the request bodies were not captured, so the cause comes from the code and not from the wire. It closes the extra-POST item from 2.2.7 as an observed difference of one request.
+- `search` from the host over HTTP took 2.41 to 5.96 s, against 0.05 to 0.17 s over stdio and 0.17 s over HTTP in the 2.2.2 prototype; not explained.
+
+### Documentation read: hosts (2026-11-20)
+The pages came from search results and were not opened in full. No host was tried, and licence and plan terms were not read, so "no cost" is not established for any of them.
+- Goose: stdio and streamable-HTTP extensions; a per-extension timeout in seconds (the official getting-started page shows 300 in its example). A mirror of its docs that is not the official site gives 120 s as the default (third-party).
+- VS Code: stdio and HTTP servers in `mcp.json`; a Docker-based stdio server must run in the foreground (our `exec -T` command does). The pages returned state no start-up or call limit.
+- Claude Code: a start-up timeout through the `MCP_TIMEOUT` environment variable and a per-server `timeout` field in milliseconds for tool calls (its docs). User reports on its issue tracker say values above 60 s for the start-up timeout were not honoured and that Claude Desktop has a fixed tool timeout (user reports, not confirmed). Not checked against the "no paid tools" rule.
+- None of the pages states which protocol revision a host speaks.
+- Against our numbers (inference): start-up of 24 to 38 s and `ask` of 82 to 130 s would exceed a 10 s start-up limit or a 60 s call limit if a host had one; only Goose and Claude Code document settings to raise them. The SDK page read in 2.3.1 says hosts launch a stdio command and gives no limits.
+
+### Decisions for 2.3.3 and 2.3.4 (design judgment unless marked)
+- 2.3.3, the consumer (option B): a small in-repo client that runs a fixed sequence, `search` then `ask`, over stdio with the SDK, and builds the arguments itself. Reason: the model-chosen run gave 4 unusable calls out of 4. Dropped: a model-driven agent loop with the local 3B model. Details: default connect mode (the connect waits for the server, 26 to 38 s); pass the environment explicitly (the child gets a short allow-list, documentation read in 2.3.1); omit `doc_type` for the whole corpus; a per-call `read_timeout_seconds` for `ask` above the observed 82 to 130 s (the value is an estimate, set in 2.3.3); map the -32001 error, an `is_error` result and a start-up failure to readable messages. The stderr capture with `errlog` is documented and was not tried, so 2.3.3 tries it first.
+- 2.3.4, option C (live `ask` test over stdio): goes in. The stub variant ran here (9.08 s for the first call against 81.65 s with the real model, two single runs). Whether the reranker and embedding models exist on CI was not checked, so the first CI run decides whether the stub variant runs there or skips with a reason that names the model. A real-model variant that skips without Ollama stays an option.
+- 2.3.4, option D-lite (localhost HTTP): decided on 2026-11-20 to include it. Changed design: the `--host` argument keeps the default 127.0.0.1, but the container side must bind 0.0.0.0 for the published port to answer (the run with the default host got no reply, the run with 0.0.0.0 worked), while the compose mapping stays on 127.0.0.1 on the host side. Costs and risks: a compose edit and recreating `app` (the empty mount came up four times, see the 2.2 notes); no authentication, so other containers on the compose network could reach port 3001 (inferred from the bind address, untested); no host is known to need a URL, because documented hosts take a launch command. Benefit: a connect in 0.06 to 0.21 s once the server runs, against 26 to 38 s for a new stdio server each time.
+- Deferred, with reasons: reaching the server from other machines (D-full). The server has no authentication until the security stage, and `ask` triggers the model and the Cloudflare quota; the VM design publishes no ports (SSH only, one-off app containers) and a permanent server container would break it; start-up memory on the 952 MB VMs was never measured. An untested alternative: stdio over SSH would reach the server without opening a port (inference).
+
+### Open and unexplained after the Lab
+- The 91.81 s first model call against 3 to 4 s for the next ones. The provider sets `keep_alive` to 0, but the lab's own Ollama client did not, so that is only a candidate.
+- About 2 to 3 s between the server's setup total and the client's entry time, and about 2.1 s of extra time in each client block.
+- Why the SDK's 10 s discover limit did not cut a 26 to 38 s connect.
+- The first `search` over HTTP from the host taking 2.41 to 5.96 s.
+- Whether the server stops an `ask` that the client abandoned after a timeout.
+- Which protocol revision each host speaks, whether any host works with this server, and the licence or plan of each: none was read or tried.
+- Whether the reranker model is available on CI, and whether `errlog` captures the start-up failure (not tried).
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
