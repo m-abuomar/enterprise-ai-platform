@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -53,6 +53,7 @@ help:
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
 	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
+	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true]; needs make up; starts its own server, about 30 s, then the model call)"
 build:
 	docker compose build
 up:
@@ -245,3 +246,16 @@ mcp-inspect:
 # streamable-http is tested inside the container; port 3001 is not published by docker-compose.yml, so the host cannot reach it.
 mcp-server:
 	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001)
+
+# One question through the MCP server's tools (needs `make up`). Each run starts its own
+# server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
+# Chroma collection (EAI_MCP_COLLECTION). The result goes to stdout, errors to stderr.
+mcp-ask:
+	@if [ -z "$(QUESTION)" ]; then \
+		echo "Error: QUESTION not set. Usage: make mcp-ask QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true]"; \
+		exit 1; \
+	fi
+	@docker compose exec -T $(if $(MCP_COLLECTION),-e EAI_MCP_COLLECTION=$(MCP_COLLECTION)) \
+		app python -m eai.mcp_client --question "$(QUESTION)" \
+		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
+		$(if $(filter true,$(SHOW_HITS)),--show-hits)
