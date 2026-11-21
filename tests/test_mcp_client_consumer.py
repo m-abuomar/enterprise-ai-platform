@@ -69,49 +69,79 @@ def run(session, **kwargs):
     return asyncio.run(run_question(session, QUESTION, **kwargs))
 
 
-def test_the_call_sequence_is_list_tools_then_search_then_ask():
+def test_the_default_call_sequence_is_list_tools_then_ask():
     session = good_session()
     run(session)
+    assert [call[0] for call in session.calls] == ["list_tools", "ask"]
+
+
+def test_with_hits_the_sequence_is_list_tools_then_search_then_ask():
+    session = good_session()
+    run(session, with_hits=True)
     assert [call[0] for call in session.calls] == ["list_tools", "search", "ask"]
 
 
-def test_k_and_doc_type_are_passed_to_both_tools():
+def test_search_is_not_called_unless_hits_are_asked_for():
+    broken_search = tool_result(text="Error executing tool search: boom", is_error=True)
+    session = good_session(search=broken_search)
+    result = run(session)
+    assert result.answer == "No, it is redundant."
+    assert "search" not in [call[0] for call in session.calls]
+
+
+def test_k_and_doc_type_reach_ask():
     session = good_session()
     run(session, k=3, doc_type="primary")
+    assert session.calls[1][1] == {"question": QUESTION, "k": 3, "doc_type": "primary"}
+
+
+def test_k_and_doc_type_reach_both_tools_with_hits():
+    session = good_session()
+    run(session, k=3, doc_type="primary", with_hits=True)
     assert session.calls[1][1] == {"query": QUESTION, "k": 3, "doc_type": "primary"}
     assert session.calls[2][1] == {"question": QUESTION, "k": 3, "doc_type": "primary"}
 
 
 def test_k_and_doc_type_are_left_out_when_not_given():
     session = good_session()
-    run(session)
+    run(session, with_hits=True)
     assert session.calls[1][1] == {"query": QUESTION}
     assert session.calls[2][1] == {"question": QUESTION}
 
 
 def test_default_timeouts_are_60_seconds_for_search_and_300_for_ask():
     session = good_session()
-    run(session)
+    run(session, with_hits=True)
     assert session.calls[1][2] == 60.0
     assert session.calls[2][2] == 300.0
 
 
+def test_the_default_ask_timeout_applies_without_hits():
+    session = good_session()
+    run(session)
+    assert session.calls[1][2] == 300.0
+
+
 def test_custom_timeouts_reach_the_calls():
     session = good_session()
-    run(session, search_timeout=7.0, ask_timeout=9.0)
+    run(session, with_hits=True, search_timeout=7.0, ask_timeout=9.0)
     assert session.calls[1][2] == 7.0
     assert session.calls[2][2] == 9.0
 
 
-def test_the_result_carries_the_answer_sources_contexts_and_hits():
+def test_the_result_carries_the_answer_sources_and_contexts_and_no_hits_by_default():
     result = run(good_session())
     assert result.answer == "No, it is redundant."
     assert result.sources == ["dev-environment.md", "dev-environment.md"]
     assert result.contexts == ["first context", "second context"]
-    assert result.hits == HITS
+    assert result.hits == []
 
 
-def test_a_missing_tool_fails_before_any_call_and_exits_4():
+def test_with_hits_the_result_carries_the_search_hits():
+    assert run(good_session(), with_hits=True).hits == HITS
+
+
+def test_a_missing_ask_tool_fails_before_any_call_and_exits_4():
     session = FakeSession({}, tools=("search",))
     with pytest.raises(UnexpectedResult) as caught:
         run(session)
@@ -120,11 +150,25 @@ def test_a_missing_tool_fails_before_any_call_and_exits_4():
     assert [call[0] for call in session.calls] == ["list_tools"]
 
 
+def test_search_is_not_required_without_hits():
+    session = FakeSession({"ask": ASK_OK}, tools=("ask",))
+    assert run(session).answer == "No, it is redundant."
+
+
+def test_hits_need_the_search_tool():
+    session = FakeSession({"ask": ASK_OK}, tools=("ask",))
+    with pytest.raises(UnexpectedResult) as caught:
+        run(session, with_hits=True)
+    assert caught.value.exit_code == 4
+    assert "search" in str(caught.value)
+    assert [call[0] for call in session.calls] == ["list_tools"]
+
+
 def test_a_search_error_result_exits_1_with_the_server_message_and_skips_ask():
     message = "Error executing tool search: unknown doc_type 'x'; use 'primary' or 'meta'"
     session = good_session(search=tool_result(text=message, is_error=True))
     with pytest.raises(ToolFailed) as caught:
-        run(session)
+        run(session, with_hits=True)
     assert caught.value.exit_code == 1
     assert str(caught.value) == message
     assert [call[0] for call in session.calls] == ["list_tools", "search"]
@@ -151,7 +195,7 @@ def test_a_call_timeout_exits_4_and_names_the_tool_and_the_limit():
 def test_another_protocol_error_exits_4_with_its_code():
     session = good_session(search=MCPError(-32603, "internal"))
     with pytest.raises(ConsumerError) as caught:
-        run(session)
+        run(session, with_hits=True)
     assert caught.value.exit_code == 4
     assert "-32603" in str(caught.value)
 

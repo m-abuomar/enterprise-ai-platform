@@ -1,6 +1,7 @@
 """Consumer of the MCP server's tools (Story 2.3.3).
 
-Runs a fixed sequence over an MCP session: list the tools, call `search`, then call `ask`.
+Runs a fixed sequence over an MCP session: list the tools, then call `ask`. With `with_hits`,
+`search` runs between them and its hits (raw vector order) are returned too.
 The session is any object with `async list_tools()` and
 `async call_tool(name, arguments, *, read_timeout_seconds=None)`, so the unit tests hand in
 a fake and nothing here starts a process. This module imports only the SDK's error type:
@@ -96,14 +97,20 @@ async def run_question(
     *,
     k: int | None = None,
     doc_type: str | None = None,
+    with_hits: bool = False,
     search_timeout: float = DEFAULT_SEARCH_TIMEOUT,
     ask_timeout: float = DEFAULT_ASK_TIMEOUT,
 ) -> ConsumerResult:
-    """list_tools, then search, then ask. k and doc_type are left out of the arguments when
-    None (the server rejects an empty doc_type; omitting it means the whole corpus)."""
+    """list_tools, then ask; with with_hits, search runs between them and its hits are kept.
+
+    The answer, sources and contexts always come from ask. k and doc_type are left out of the
+    arguments when None (the server rejects an empty doc_type; omitting it means the whole
+    corpus).
+    """
     listed = await session.list_tools()
     offered = {tool.name for tool in listed.tools}
-    missing = [name for name in REQUIRED_TOOLS if name not in offered]
+    required = REQUIRED_TOOLS if with_hits else (ASK_TOOL,)
+    missing = [name for name in required if name not in offered]
     if missing:
         raise UnexpectedResult("the server does not offer: " + ", ".join(missing))
 
@@ -113,10 +120,13 @@ async def run_question(
     if doc_type is not None:
         options["doc_type"] = doc_type
 
-    searched = await _call(session, SEARCH_TOOL, {"query": question, **options}, search_timeout)
-    hits = _structured(SEARCH_TOOL, searched).get("result")
-    if not isinstance(hits, list):
-        raise UnexpectedResult("search returned no result list")
+    hits: list[dict] = []
+    if with_hits:
+        searched = await _call(session, SEARCH_TOOL, {"query": question, **options}, search_timeout)
+        found = _structured(SEARCH_TOOL, searched).get("result")
+        if not isinstance(found, list):
+            raise UnexpectedResult("search returned no result list")
+        hits = found
 
     asked = await _call(session, ASK_TOOL, {"question": question, **options}, ask_timeout)
     data = _structured(ASK_TOOL, asked)

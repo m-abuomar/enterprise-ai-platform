@@ -86,6 +86,7 @@ async def ask_through_server(
     *,
     k: int | None = None,
     doc_type: str | None = None,
+    with_hits: bool = False,
     start_timeout: float = DEFAULT_START_TIMEOUT,
     search_timeout: float = DEFAULT_SEARCH_TIMEOUT,
     ask_timeout: float = DEFAULT_ASK_TIMEOUT,
@@ -104,6 +105,7 @@ async def ask_through_server(
                         question,
                         k=k,
                         doc_type=doc_type,
+                        with_hits=with_hits,
                         search_timeout=search_timeout,
                         ask_timeout=ask_timeout,
                     )
