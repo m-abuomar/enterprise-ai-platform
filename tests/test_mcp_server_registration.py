@@ -101,6 +101,10 @@ def test_the_default_port_is_3001():
     assert server_module.build_parser().parse_args([]).port == 3001
 
 
+def test_the_default_host_is_loopback():
+    assert server_module.build_parser().parse_args([]).host == "127.0.0.1"
+
+
 def test_an_unknown_transport_is_rejected():
     with pytest.raises(SystemExit):
         server_module.build_parser().parse_args(["--transport", "sse"])
@@ -131,7 +135,23 @@ def test_main_runs_streamable_http_on_the_given_port(recording):
     code = server_module.main(["--transport", "streamable-http", "--port", "3055"])
 
     assert code == 0
-    assert recording.runs == [((), {"transport": "streamable-http", "port": 3055})]
+    expected = {"transport": "streamable-http", "host": "127.0.0.1", "port": 3055}
+    assert recording.runs == [((), expected)]
+
+
+def test_main_passes_the_host_to_streamable_http(recording):
+    code = server_module.main(
+        ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "3055"]
+    )
+
+    expected = {"transport": "streamable-http", "host": "0.0.0.0", "port": 3055}
+    assert code == 0
+    assert recording.runs == [((), expected)]
+
+
+def test_main_ignores_the_host_for_stdio(recording):
+    assert server_module.main(["--host", "0.0.0.0"]) == 0
+    assert recording.runs == [((), {})]
 
 
 def test_main_returns_1_and_logs_the_reason_when_setup_fails(monkeypatch, caplog):

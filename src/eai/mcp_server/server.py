@@ -16,6 +16,7 @@ from eai.mcp_server import SERVER_NAME, __version__, resources, tools
 from eai.mcp_server.context import build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
+DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 
 log = logging.getLogger("eai.mcp_server")
 
@@ -93,6 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eai.mcp_server", description="EAI MCP server")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="streamable-http only")
+    parser.add_argument(
+        "--host", default=DEFAULT_HOST, help="streamable-http only: the address to bind"
+    )
     return parser
 
 
@@ -110,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.transport == "stdio":
             server.run()
         else:
-            server.run(transport="streamable-http", port=args.port)
+            server.run(transport="streamable-http", host=args.host, port=args.port)
     except KeyboardInterrupt:
         log.info("stopped by Ctrl+C")
     return 0

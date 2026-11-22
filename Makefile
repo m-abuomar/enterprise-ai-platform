@@ -52,7 +52,7 @@ help:
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
-	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001]; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
+	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001] [MCP_HOST=127.0.0.1]; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
 	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true]; needs make up; starts its own server, about 30 s, then the model call)"
 build:
 	docker compose build
@@ -245,7 +245,7 @@ mcp-inspect:
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
 # streamable-http is tested inside the container; port 3001 is not published by docker-compose.yml, so the host cannot reach it.
 mcp-server:
-	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001)
+	@docker compose exec -T app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST))
 
 # One question through the MCP server's tools (needs `make up`). Each run starts its own
 # server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
