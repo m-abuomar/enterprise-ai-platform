@@ -4,7 +4,9 @@ Invalid mode: retrieval mode 'all' with the reranker off raises ValueError insid
 answer_question. No transport can set that config, so the case runs in memory with the real
 rag_pipeline and a fake adapter. LLM unreachable: the real server is started over stdio with
 OLLAMA_HOST pointing at a closed port, so the Ollama call fails with ConnectionError. Neither
-case needs Ollama, so both run in CI.
+case needs Ollama, so both run in CI. The ask success path (2.3.4) runs over stdio
+through the consumer: once with a stub on OLLAMA_HOST (runs in CI) and once with the real
+model (skipped where Ollama or its model is missing).
 """
 
 import asyncio
@@ -13,6 +15,7 @@ import sys
 import time
 from types import SimpleNamespace
 
+import ollama
 import pytest
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -31,6 +34,57 @@ from tests.paths import SRC
 pytestmark = pytest.mark.live
 
 CLOSED_PORT_HOST = "http://127.0.0.1:1"
+
+
+# Estimates, not documented limits: whole `make mcp-ask` runs on the fixture collection took
+# 124 s and 232.67 s (single runs) and one pytest run passed 300 s. The inner limit plus the
+# 150 s start limit stays below the outer one, so a slow model gives the consumer's readable
+# timeout message and not a bare TimeoutError.
+REAL_MODEL_ASK_TIMEOUT = 420.0
+REAL_MODEL_TEST_TIMEOUT = 600
+
+PRIMARY_SOURCES = {
+    "dev-environment.md",
+    "ml-fundamentals.md",
+    "cooking.md",
+    "astronomy.md",
+    "gardening.md",
+}
+
+
+def require_ollama_model():
+    """Skip unless Ollama is reachable and has the model the server will use.
+
+    Asks Ollama for its model list, which loads no model. Only a refused connection or a
+    missing model skips; any other failure is left to fail the test.
+    """
+    from eai.settings import AppConfig
+
+    llm = AppConfig.load().llm
+    if llm.provider != "ollama":
+        pytest.skip(f"the configured LLM provider is {llm.provider!r}, not Ollama")
+    try:
+        listed = ollama.Client().list()
+    except ConnectionError:
+        pytest.skip("Ollama not reachable: skipping the real-model ask test")
+    model = llm.model_name
+    names = [item.model for item in listed.models]
+    if not any(name == model or name.startswith(model + ":") for name in names):
+        pytest.skip(f"Ollama has no model {model!r} pulled")
+
+
+def assert_fixture_result(result, k):
+    """What cannot depend on model wording: k contexts and sources, all from primary files."""
+    assert len(result.contexts) == k
+    assert len(result.sources) == k
+    assert set(result.sources) <= PRIMARY_SOURCES
+
+
+def assert_no_leftover_server(before):
+    deadline = time.time() + 10
+    while real_server_processes() != before and time.time() < deadline:
+        time.sleep(0.2)
+    assert real_server_processes() == before
 
 
 def test_mode_all_without_the_reranker_is_a_readable_tool_error():
@@ -112,19 +166,32 @@ def test_ask_over_stdio_returns_the_stub_answer_with_sources_and_contexts():
     with ollama_stub() as (url, requests):
         result = asyncio.run(asyncio.wait_for(go(url), TIMEOUT_SECONDS))
 
-    primary = {
-        "dev-environment.md",
-        "ml-fundamentals.md",
-        "cooking.md",
-        "astronomy.md",
-        "gardening.md",
-    }
     assert result.answer == STUB_ANSWER
-    assert len(result.contexts) == 2
-    assert len(result.sources) == 2
-    assert set(result.sources) <= primary
+    assert_fixture_result(result, 2)
     assert [path for path, _body in requests] == ["/api/chat"]
-    deadline = time.time() + 10
-    while real_server_processes() != before and time.time() < deadline:
-        time.sleep(0.2)
-    assert real_server_processes() == before
+    assert_no_leftover_server(before)
+
+
+def test_ask_over_stdio_with_the_real_model_returns_an_answer_with_sources_and_contexts():
+    """The same path as the stub test, with the real model (2.3.4). Skipped without Ollama.
+
+    The answer text is not asserted, because it depends on model wording.
+    """
+    require_ollama_model()
+    build_fixture_collection()
+    before = real_server_processes()
+
+    async def go():
+        return await ask_through_server(
+            QUESTION,
+            k=2,
+            doc_type="primary",
+            params=fixture_server_params(),
+            ask_timeout=REAL_MODEL_ASK_TIMEOUT,
+        )
+
+    result = asyncio.run(asyncio.wait_for(go(), REAL_MODEL_TEST_TIMEOUT))
+
+    assert result.answer.strip()
+    assert_fixture_result(result, 2)
+    assert_no_leftover_server(before)
