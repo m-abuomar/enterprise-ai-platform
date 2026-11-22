@@ -10,14 +10,22 @@ case needs Ollama, so both run in CI.
 import asyncio
 import os
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from tests.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
+from eai.mcp_client.stdio import ask_through_server
+from tests.mcp_server_fixture import (
+    COLLECTION,
+    QUESTION,
+    build_fixture_collection,
+    fixture_server_params,
+)
 from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_server_processes
+from tests.ollama_stub import STUB_ANSWER, ollama_stub
 from tests.paths import SRC
 
 pytestmark = pytest.mark.live
@@ -84,4 +92,39 @@ def test_an_unreachable_llm_is_a_readable_error_and_the_server_keeps_answering()
     assert asked.is_error is True
     assert "ConnectionError: Failed to connect to Ollama" in asked.content[0].text
     assert searched.is_error is False
+    assert real_server_processes() == before
+
+
+def test_ask_over_stdio_returns_the_stub_answer_with_sources_and_contexts():
+    """The success path of ask over a real stdio server, through the consumer (2.3.4).
+
+    A stub on OLLAMA_HOST stands in for the model, so this runs without Ollama (CI included).
+    Nothing asserted depends on model wording: the answer is the stub's fixed text.
+    """
+    build_fixture_collection()
+    before = real_server_processes()
+
+    async def go(url):
+        return await ask_through_server(
+            QUESTION, k=2, doc_type="primary", params=fixture_server_params(url)
+        )
+
+    with ollama_stub() as (url, requests):
+        result = asyncio.run(asyncio.wait_for(go(url), TIMEOUT_SECONDS))
+
+    primary = {
+        "dev-environment.md",
+        "ml-fundamentals.md",
+        "cooking.md",
+        "astronomy.md",
+        "gardening.md",
+    }
+    assert result.answer == STUB_ANSWER
+    assert len(result.contexts) == 2
+    assert len(result.sources) == 2
+    assert set(result.sources) <= primary
+    assert [path for path, _body in requests] == ["/api/chat"]
+    deadline = time.time() + 10
+    while real_server_processes() != before and time.time() < deadline:
+        time.sleep(0.2)
     assert real_server_processes() == before
