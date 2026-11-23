@@ -1,11 +1,12 @@
 """python -m eai.mcp_client --question "..." [--k N] [--doc-type T] [--show-hits] [timeouts]
 
-Starts the MCP server over stdio, asks one question through its tools and prints the answer
-and the source names. The result goes to stdout, errors to stderr.
+Starts the MCP server over stdio, or with --url connects to one that is already running
+over streamable HTTP, asks one question through its tools and prints the answer and the
+source names. The result goes to stdout, errors to stderr.
 
 Exit codes: 0 success; 1 the server returned a tool error (its message is printed);
-2 bad arguments (argparse); 3 the server failed to start or closed the connection (the
-server's stderr is shown); 4 a timeout or an unexpected result.
+2 bad arguments (argparse); 3 the server failed to start or closed the connection (its
+stderr is shown) or, with --url, could not be reached; 4 a timeout or an unexpected result.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from eai.mcp_client.consumer import (
     ConsumerResult,
 )
 from eai.mcp_client.stdio import DEFAULT_START_TIMEOUT, ask_through_server
+from eai.mcp_client.streamable_http import ask_through_streamable_http
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,6 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--show-hits",
         action="store_true",
         help="also call search and print its hits in raw vector order",
+    )
+    parser.add_argument(
+        "--url",
+        default=None,
+        help="connect to a server that is already running (streamable HTTP, for example "
+        "http://127.0.0.1:3001/mcp) instead of starting one over stdio",
     )
     parser.add_argument("--start-timeout", type=float, default=DEFAULT_START_TIMEOUT)
     parser.add_argument("--search-timeout", type=float, default=DEFAULT_SEARCH_TIMEOUT)
@@ -72,20 +80,26 @@ def format_result(result: ConsumerResult, show_hits: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None, runner=ask_through_server) -> int:
+def main(
+    argv: list[str] | None = None,
+    runner=ask_through_server,
+    url_runner=ask_through_streamable_http,
+) -> int:
     args = build_parser().parse_args(argv)
+    options = {
+        "k": args.k,
+        "doc_type": args.doc_type,
+        "with_hits": args.show_hits,
+        "start_timeout": args.start_timeout,
+        "search_timeout": args.search_timeout,
+        "ask_timeout": args.ask_timeout,
+    }
     try:
-        result = asyncio.run(
-            runner(
-                args.question,
-                k=args.k,
-                doc_type=args.doc_type,
-                with_hits=args.show_hits,
-                start_timeout=args.start_timeout,
-                search_timeout=args.search_timeout,
-                ask_timeout=args.ask_timeout,
-            )
-        )
+        if args.url is not None:
+            running = url_runner(args.question, args.url, **options)
+        else:
+            running = runner(args.question, **options)
+        result = asyncio.run(running)
     except ConsumerError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return exc.exit_code

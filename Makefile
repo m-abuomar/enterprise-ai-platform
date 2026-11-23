@@ -53,7 +53,7 @@ help:
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
 	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001] [MCP_HOST=127.0.0.1]; HTTP mode needs a terminal and Ctrl+C stops it; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
-	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true]; needs make up; starts its own server, about 30 s, then the model call)"
+	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=http://127.0.0.1:3001/mcp]; needs make up; starts its own server (about 30 s) unless MCP_URL names one that is already running, then the model call)"
 build:
 	docker compose build
 up:
@@ -255,12 +255,16 @@ mcp-server:
 # One question through the MCP server's tools (needs `make up`). Each run starts its own
 # server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
 # Chroma collection (EAI_MCP_COLLECTION). The result goes to stdout, errors to stderr.
+# MCP_URL connects to a server that is already running (streamable HTTP) instead of starting
+# one, and MCP_COLLECTION then has no effect (that server chose its collection). The command
+# runs inside the app container, so 127.0.0.1 there is the container's own loopback.
 mcp-ask:
 	@if [ -z "$(QUESTION)" ]; then \
-		echo "Error: QUESTION not set. Usage: make mcp-ask QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true]"; \
+		echo "Error: QUESTION not set. Usage: make mcp-ask QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=http://127.0.0.1:3001/mcp]"; \
 		exit 1; \
 	fi
 	@docker compose exec -T $(if $(MCP_COLLECTION),-e EAI_MCP_COLLECTION=$(MCP_COLLECTION)) \
 		app python -m eai.mcp_client --question "$(QUESTION)" \
 		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
-		$(if $(filter true,$(SHOW_HITS)),--show-hits)
+		$(if $(filter true,$(SHOW_HITS)),--show-hits) \
+		$(if $(MCP_URL),--url $(MCP_URL))
