@@ -28,6 +28,7 @@ from eai.mcp_client.consumer import (
     ConsumerResult,
     ConsumerTimeout,
     ServerStartFailed,
+    exception_leaves,
     run_question,
 )
 
@@ -45,14 +46,6 @@ def server_parameters() -> StdioServerParameters:
     )
 
 
-def _leaves(exc):
-    if hasattr(exc, "exceptions"):  # an exception group
-        for sub in exc.exceptions:
-            yield from _leaves(sub)
-    else:
-        yield exc
-
-
 def stderr_tail(text: str, lines: int = STDERR_TAIL_LINES) -> str:
     kept = [line for line in text.splitlines() if line.strip()]
     return "\n".join(kept[-lines:])
@@ -62,7 +55,7 @@ def translate_failure(
     exc: BaseException, stderr_text: str, start_timeout: float, started: bool
 ) -> ConsumerError | None:
     """Map what left the client block to a ConsumerError; None means not recognised."""
-    leaves = list(_leaves(exc))
+    leaves = list(exception_leaves(exc))
     for leaf in leaves:
         if isinstance(leaf, ConsumerError):
             return leaf

@@ -47,6 +47,12 @@ class ServerStartFailed(ConsumerError):
     exit_code = 3
 
 
+class ServerUnreachable(ConsumerError):
+    """A server that is already running could not be reached over HTTP; exit code 3."""
+
+    exit_code = 3
+
+
 class ConsumerTimeout(ConsumerError):
     """A call or the connect exceeded its limit; exit code 4."""
 
@@ -65,6 +71,18 @@ class ConsumerResult:
     sources: list[str]
     contexts: list[str]
     hits: list[dict] = field(default_factory=list)
+
+
+def exception_leaves(exc: BaseException):
+    """Yield the exceptions at the bottom of an exception group (exc itself if it is not one).
+
+    An exception that leaves `async with Client(...)` arrives wrapped in exception groups.
+    """
+    if hasattr(exc, "exceptions"):  # an exception group
+        for sub in exc.exceptions:
+            yield from exception_leaves(sub)
+    else:
+        yield exc
 
 
 def _error_text(result) -> str:
