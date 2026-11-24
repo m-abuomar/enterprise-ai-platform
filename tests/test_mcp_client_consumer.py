@@ -146,7 +146,7 @@ def test_a_missing_ask_tool_fails_before_any_call_and_exits_4():
     with pytest.raises(UnexpectedResult) as caught:
         run(session)
     assert caught.value.exit_code == 4
-    assert "ask" in str(caught.value)
+    assert str(caught.value) == "the server does not offer: ask"
     assert [call[0] for call in session.calls] == ["list_tools"]
 
 
@@ -160,7 +160,7 @@ def test_hits_need_the_search_tool():
     with pytest.raises(UnexpectedResult) as caught:
         run(session, with_hits=True)
     assert caught.value.exit_code == 4
-    assert "search" in str(caught.value)
+    assert str(caught.value) == "the server does not offer: search"
     assert [call[0] for call in session.calls] == ["list_tools"]
 
 
@@ -205,6 +205,7 @@ def test_a_result_without_structured_content_exits_4():
     with pytest.raises(UnexpectedResult) as caught:
         run(session)
     assert caught.value.exit_code == 4
+    assert str(caught.value) == "ask returned no structured content"
 
 
 def test_an_ask_result_without_contexts_exits_4():
@@ -212,6 +213,7 @@ def test_an_ask_result_without_contexts_exits_4():
     with pytest.raises(UnexpectedResult) as caught:
         run(session)
     assert caught.value.exit_code == 4
+    assert str(caught.value) == "ask returned no answer, sources or contexts"
 
 
 def test_importing_the_consumer_loads_no_heavy_modules():
