@@ -11,6 +11,7 @@ services:
       - hf-cache:/hf-cache
     ports:
       - "127.0.0.1:8000:8000"
+      - "127.0.0.1:3001:3001"
     tty: true
     stdin_open: true
     extra_hosts:

@@ -13,6 +13,7 @@ from eai.mcp_client.consumer import (
     ConsumerResult,
     ConsumerTimeout,
     ServerStartFailed,
+    ServerUnreachable,
     ToolFailed,
     UnexpectedResult,
 )
@@ -152,3 +153,63 @@ def test_the_module_runs_and_prints_its_help():
     )
     assert "--question" in done.stdout
     assert "--show-hits" in done.stdout
+    assert "--url" in done.stdout
+
+
+def fake_url_runner(result=RESULT, error=None):
+    calls = []
+
+    async def runner(question, url, **kwargs):
+        calls.append((question, url, kwargs))
+        if error is not None:
+            raise error
+        return result
+
+    runner.calls = calls
+    return runner
+
+
+def test_url_sends_the_question_the_url_and_the_options_to_the_url_runner_only(capsys):
+    stdio_runner = fake_runner()
+    url_runner = fake_url_runner()
+    argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
+    code = main(
+        [*argv, "--k", "2", "--doc-type", "primary"], runner=stdio_runner, url_runner=url_runner
+    )
+    assert code == 0
+    assert stdio_runner.calls == []
+    assert url_runner.calls == [
+        (
+            QUESTION,
+            "http://127.0.0.1:3001/mcp",
+            {
+                "k": 2,
+                "doc_type": "primary",
+                "with_hits": False,
+                "start_timeout": 150.0,
+                "search_timeout": 60.0,
+                "ask_timeout": 300.0,
+            },
+        )
+    ]
+    assert capsys.readouterr().out == (
+        "No, it is redundant.\n\nSources:\n- dev-environment.md\n- gardening.md\n"
+    )
+
+
+def test_without_url_the_url_runner_is_not_used(capsys):
+    stdio_runner = fake_runner()
+    url_runner = fake_url_runner()
+    assert main(["--question", QUESTION], runner=stdio_runner, url_runner=url_runner) == 0
+    assert len(stdio_runner.calls) == 1
+    assert url_runner.calls == []
+
+
+def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys):
+    message = "could not connect to http://127.0.0.1:3001/mcp (All connection attempts failed)"
+    argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
+    code = main(argv, url_runner=fake_url_runner(error=ServerUnreachable(message)))
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert captured.err == f"Error: {message}\n"

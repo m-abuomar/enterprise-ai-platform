@@ -5,10 +5,16 @@ pointed at it with EAI_MCP_COLLECTION. The MCP server test files that start the 
 share this corpus.
 """
 
+import os
+import sys
+
+from mcp import StdioServerParameters
+
 import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.vector_db.adapters.chroma import ChromaAdapter
+from tests.paths import SRC
 
 COLLECTION = "mcp_server_live_test"
 QUESTION = "Should I create a venv inside the Dev Container?"
@@ -72,3 +78,15 @@ def build_fixture_collection():
 
 
 DEV_CHUNK_ID = make_chunk_id("dev-environment.md", CORPUS[0][2])
+
+
+def fixture_server_params(ollama_host=None):
+    """The real server over stdio on the fixture collection, as a child of this process.
+
+    The child gets this process's environment plus PYTHONPATH and EAI_MCP_COLLECTION.
+    ollama_host sets OLLAMA_HOST for the child; None leaves whatever the environment has.
+    """
+    env = {**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": COLLECTION}
+    if ollama_host is not None:
+        env["OLLAMA_HOST"] = ollama_host
+    return StdioServerParameters(command=sys.executable, args=["-m", "eai.mcp_server"], env=env)
