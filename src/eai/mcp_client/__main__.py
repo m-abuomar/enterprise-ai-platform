@@ -6,7 +6,8 @@ source names. The result goes to stdout, errors to stderr.
 
 Exit codes: 0 success; 1 the server returned a tool error (its message is printed);
 2 bad arguments (argparse); 3 the server failed to start or closed the connection (its
-stderr is shown) or, with --url, could not be reached; 4 a timeout or an unexpected result.
+stderr is shown) or, with --url, could not be reached; 4 a timeout, an unexpected result or any
+other exception (one Error line instead of a traceback; Ctrl+C is not caught).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from eai.mcp_client.consumer import (
     DEFAULT_SEARCH_TIMEOUT,
     ConsumerError,
     ConsumerResult,
+    exception_leaves,
 )
 from eai.mcp_client.stdio import DEFAULT_START_TIMEOUT, ask_through_server
 from eai.mcp_client.streamable_http import ask_through_streamable_http
@@ -103,6 +105,11 @@ def main(
     except ConsumerError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return exc.exit_code
+    except Exception as exc:
+        # Not mapped by a transport module: name the exceptions at the bottom of any group.
+        text = "; ".join(f"{type(leaf).__name__}: {leaf}" for leaf in exception_leaves(exc))
+        print(f"Error: {text}", file=sys.stderr)
+        return 4
     print(format_result(result, args.show_hits), end="")
     return 0
 
