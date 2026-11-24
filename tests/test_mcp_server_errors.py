@@ -4,9 +4,10 @@ Invalid mode: retrieval mode 'all' with the reranker off raises ValueError insid
 answer_question. No transport can set that config, so the case runs in memory with the real
 rag_pipeline and a fake adapter. LLM unreachable: the real server is started over stdio with
 OLLAMA_HOST pointing at a closed port, so the Ollama call fails with ConnectionError. Neither
-case needs Ollama, so both run in CI. The ask success path (2.3.4) runs over stdio
-through the consumer: once with a stub on OLLAMA_HOST (runs in CI) and once with the real
-model (skipped where Ollama or its model is missing).
+case needs Ollama, so both run in CI. The ask success path (2.3.4) runs through the
+consumer: over stdio once with a stub on OLLAMA_HOST (runs in CI) and once with the real
+model (skipped where Ollama or its model is missing), and over streamable HTTP to a server
+the test starts, with the stub (runs in CI).
 """
 
 import asyncio
@@ -21,13 +22,14 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from eai.mcp_client.stdio import ask_through_server
+from eai.mcp_client.streamable_http import ask_through_streamable_http
 from tests.mcp_server_fixture import (
     COLLECTION,
     QUESTION,
     build_fixture_collection,
     fixture_server_params,
 )
-from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_server_processes
+from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
 from tests.ollama_stub import STUB_ANSWER, ollama_stub
 from tests.paths import SRC
 
@@ -165,6 +167,32 @@ def test_ask_over_stdio_returns_the_stub_answer_with_sources_and_contexts():
 
     with ollama_stub() as (url, requests):
         result = asyncio.run(asyncio.wait_for(go(url), TIMEOUT_SECONDS))
+
+    assert result.answer == STUB_ANSWER
+    assert_fixture_result(result, 2)
+    assert [path for path, _body in requests] == ["/api/chat"]
+    assert_no_leftover_server(before)
+
+
+def test_ask_over_http_returns_the_stub_answer_with_sources_and_contexts(tmp_path, monkeypatch):
+    """The same check as the stdio stub test, over streamable HTTP (2.3.4).
+
+    The test starts the real server on a free port with OLLAMA_HOST pointing at the stub
+    (real_http_server copies os.environ when it starts), then asks through the URL consumer.
+    The port published on the host cannot be reached from here: that stays a manual check.
+    """
+    build_fixture_collection()
+    before = real_server_processes()
+
+    async def go(port):
+        return await ask_through_streamable_http(
+            QUESTION, f"http://127.0.0.1:{port}/mcp", k=2, doc_type="primary"
+        )
+
+    with ollama_stub() as (url, requests):
+        monkeypatch.setenv("OLLAMA_HOST", url)
+        with real_http_server(tmp_path, collection=COLLECTION) as (_proc, port, _stderr):
+            result = asyncio.run(asyncio.wait_for(go(port), TIMEOUT_SECONDS))
 
     assert result.answer == STUB_ANSWER
     assert_fixture_result(result, 2)
