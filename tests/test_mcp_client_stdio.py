@@ -12,8 +12,8 @@ import time
 import pytest
 from mcp import MCPError, StdioServerParameters
 
-from eai.mcp_client.consumer import ConsumerTimeout, ServerStartFailed, ToolFailed
-from eai.mcp_client.stdio import ask_through_server, stderr_tail, translate_failure
+from eai.mcp.client.consumer import ConsumerTimeout, ServerStartFailed, ToolFailed
+from eai.mcp.client.stdio import ask_through_server, stderr_tail, translate_failure
 from tests.mcp_test_helpers import find_processes
 
 QUESTION = "Should I create a venv inside the Dev Container?"
@@ -29,7 +29,7 @@ class Group(Exception):
 
 def test_connection_closed_becomes_exit_3_with_the_server_stderr():
     stderr = (
-        "INFO:eai.mcp_server:starting\nERROR:eai.mcp_server:cannot start: NotFoundError: gone\n"
+        "INFO:eai.mcp.server:starting\nERROR:eai.mcp.server:cannot start: NotFoundError: gone\n"
     )
     wrapped = Group(Group(MCPError(-32000, "Connection closed")))
     failure = translate_failure(wrapped, stderr, 150.0, started=False)

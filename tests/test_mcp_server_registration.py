@@ -1,4 +1,4 @@
-"""eai.mcp_server.server: registration, results through the SDK client, main() (2.2.3).
+"""eai.mcp.server.server: registration, results through the SDK client, main() (2.2.3).
 
 In-memory client and fakes only: no Chroma, no models, no subprocess server.
 """
@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import pytest
 from mcp import Client
 
-from eai.mcp_server import server as server_module
-from eai.mcp_server.context import collection_override
+from eai.mcp.server import server as server_module
+from eai.mcp.server.context import collection_override
 from eai.settings import AppConfig
 from tests.paths import SRC
 
@@ -167,7 +167,7 @@ def test_main_returns_1_and_logs_the_reason_when_setup_fails(monkeypatch, caplog
 def test_importing_the_server_and_context_modules_loads_no_heavy_modules():
     code = (
         "import sys\n"
-        "import eai.mcp_server.server, eai.mcp_server.context\n"
+        "import eai.mcp.server.server, eai.mcp.server.context\n"
         "heavy = [m for m in ('chromadb', 'sentence_transformers', 'torch') if m in sys.modules]\n"
         "print('HEAVY:' + ','.join(heavy))\n"
     )

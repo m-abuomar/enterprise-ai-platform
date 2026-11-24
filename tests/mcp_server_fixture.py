@@ -89,4 +89,4 @@ def fixture_server_params(ollama_host=None):
     env = {**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": COLLECTION}
     if ollama_host is not None:
         env["OLLAMA_HOST"] = ollama_host
-    return StdioServerParameters(command=sys.executable, args=["-m", "eai.mcp_server"], env=env)
+    return StdioServerParameters(command=sys.executable, args=["-m", "eai.mcp.server"], env=env)

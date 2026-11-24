@@ -24,9 +24,9 @@ def test_scan_sees_a_process_whose_command_line_names_the_hello_server():
 
 def test_scan_sees_a_process_whose_command_line_names_the_real_server():
     known = {pid for pid, _ in real_server_processes()}
-    # A dummy process: the extra arguments put "-m eai.mcp_server" into its command line.
+    # A dummy process: the extra arguments put "-m eai.mcp.server" into its command line.
     proc = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(30)", "-m", "eai.mcp_server"]
+        [sys.executable, "-c", "import time; time.sleep(30)", "-m", "eai.mcp.server"]
     )
     try:
         new = [pid for pid, _ in real_server_processes() if pid not in known]

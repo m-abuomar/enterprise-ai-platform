@@ -81,7 +81,7 @@ def show_requests():
 async def scenario(port):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env={
             **os.environ,
             "PYTHONPATH": str(SRC),

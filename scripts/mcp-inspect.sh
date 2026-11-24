@@ -2,7 +2,7 @@
 # Open the MCP Inspector (web UI) on one of the project's MCP servers.
 # Usage: scripts/mcp-inspect.sh [hello|eai] [inspector options...]
 #   hello (default): labs/mcp_hello_server.py through `mcp dev` (Story 2.1.4). No options.
-#   eai: the real server, `python -m eai.mcp_server` in the app container, through npx
+#   eai: the real server, `python -m eai.mcp.server` in the app container, through npx
 #        (Story 2.2.7). Options go to the Inspector before the server command.
 # Needs Node 22.19 or newer. Loads nvm itself when node is not on PATH.
 # The Inspector prints a session URL with a token: do not share it.
@@ -53,5 +53,5 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose exec -T app true >/de
   echo "Error: the app container is not running. Run make up first." >&2
   exit 2
 fi
-echo "Node $version: starting the Inspector on eai.mcp_server in the app container (Ctrl+C stops it)" >&2
-exec npx -y @modelcontextprotocol/inspector "$@" docker compose exec -T app python -m eai.mcp_server
+echo "Node $version: starting the Inspector on eai.mcp.server in the app container (Ctrl+C stops it)" >&2
+exec npx -y @modelcontextprotocol/inspector "$@" docker compose exec -T app python -m eai.mcp.server

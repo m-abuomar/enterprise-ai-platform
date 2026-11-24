@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-log = logging.getLogger("eai.mcp_server")
+log = logging.getLogger("eai.mcp.server")
 
 COLLECTION_ENV = "EAI_MCP_COLLECTION"
 

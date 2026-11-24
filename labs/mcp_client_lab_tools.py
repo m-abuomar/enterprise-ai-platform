@@ -103,7 +103,7 @@ async def one(label, question, tools, schemas, session, llm):
 async def scenario():
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env={**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": LAB_COLLECTION},
     )
     llm = ollama.Client()

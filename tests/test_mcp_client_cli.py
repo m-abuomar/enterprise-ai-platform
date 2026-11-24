@@ -8,8 +8,8 @@ import sys
 
 import pytest
 
-from eai.mcp_client.__main__ import main
-from eai.mcp_client.consumer import (
+from eai.mcp.client.__main__ import main
+from eai.mcp.client.consumer import (
     ConsumerResult,
     ConsumerTimeout,
     ServerStartFailed,
@@ -144,7 +144,7 @@ def test_a_missing_question_exits_2(capsys):
 
 def test_the_module_runs_and_prints_its_help():
     done = subprocess.run(
-        [sys.executable, "-m", "eai.mcp_client", "--help"],
+        [sys.executable, "-m", "eai.mcp.client", "--help"],
         env={"PATH": "/usr/bin:/usr/local/bin", "PYTHONPATH": str(SRC)},
         capture_output=True,
         text=True,

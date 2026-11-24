@@ -94,8 +94,8 @@ def results(request, tmp_path_factory):
     build_fixture_collection()
     before = real_server_processes()
     if request.param == "memory":
-        from eai.mcp_server.context import build_context
-        from eai.mcp_server.server import create_server
+        from eai.mcp.server.context import build_context
+        from eai.mcp.server.server import create_server
 
         patch = pytest.MonkeyPatch()
         patch.setenv("EAI_MCP_COLLECTION", COLLECTION)
@@ -108,7 +108,7 @@ def results(request, tmp_path_factory):
     if request.param == "stdio":
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "eai.mcp_server"],
+            args=["-m", "eai.mcp.server"],
             env={**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": COLLECTION},
         )
         out = _run(lambda: Client(stdio_client(params)))

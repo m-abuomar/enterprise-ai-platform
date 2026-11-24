@@ -12,13 +12,13 @@ import sys
 
 from mcp.server import MCPServer
 
-from eai.mcp_server import SERVER_NAME, __version__, resources, tools
-from eai.mcp_server.context import build_context
+from eai.mcp.server import SERVER_NAME, __version__, resources, tools
+from eai.mcp.server.context import build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 
-log = logging.getLogger("eai.mcp_server")
+log = logging.getLogger("eai.mcp.server")
 
 
 def create_server(context) -> MCPServer:
@@ -91,7 +91,7 @@ def create_server(context) -> MCPServer:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m eai.mcp_server", description="EAI MCP server")
+    parser = argparse.ArgumentParser(prog="python -m eai.mcp.server", description="EAI MCP server")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="streamable-http only")
     parser.add_argument(

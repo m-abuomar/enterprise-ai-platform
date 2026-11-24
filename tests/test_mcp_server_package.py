@@ -1,9 +1,9 @@
-"""Identity and import hygiene of eai.mcp_server (2.2.3)."""
+"""Identity and import hygiene of eai.mcp.server (2.2.3)."""
 
 import subprocess
 import sys
 
-from eai import mcp_server
+from eai.mcp import server as mcp_server
 from tests.paths import SRC
 
 
@@ -18,7 +18,7 @@ def test_server_name_is_pinned():
 def test_importing_the_package_loads_no_heavy_modules_and_prints_nothing():
     code = (
         "import sys\n"
-        "import eai.mcp_server\n"
+        "import eai.mcp.server\n"
         "heavy = [m for m in ('chromadb', 'sentence_transformers', 'torch') if m in sys.modules]\n"
         "print('HEAVY:' + ','.join(heavy))\n"
     )

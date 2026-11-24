@@ -50,7 +50,7 @@ def path_info(label, client):
 async def scenario(label, mode, short_ask):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env={**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": LAB_COLLECTION},
     )
     kwargs = {} if mode is None else {"mode": mode}

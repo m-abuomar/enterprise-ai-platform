@@ -1,4 +1,4 @@
-"""Unit tests for run_ask in eai.mcp_server.tools (Story 2.2.4).
+"""Unit tests for run_ask in eai.mcp.server.tools (Story 2.2.4).
 
 No Chroma, no models, no LLM: a fake adapter and a fake pipeline on the context. Messages and
 the doc_type value passed for "whole corpus" are literals on purpose, so a change fails loudly.
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from eai.mcp_server import tools
+from eai.mcp.server import tools
 from eai.settings import AppConfig
 
 LLM = object()
