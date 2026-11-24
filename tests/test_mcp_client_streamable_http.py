@@ -12,13 +12,13 @@ import threading
 import httpx2
 import pytest
 
-from eai.mcp_client.consumer import (
+from eai.mcp.client.consumer import (
     ConsumerTimeout,
     ServerUnreachable,
     ToolFailed,
     exception_leaves,
 )
-from eai.mcp_client.streamable_http import ask_through_streamable_http, translate_failure
+from eai.mcp.client.streamable_http import ask_through_streamable_http, translate_failure
 from tests.mcp_test_helpers import free_port
 
 # The bare name needs ruff's target version 3.11 (see tests/mcp_test_helpers.py).

@@ -13,7 +13,7 @@ import pytest
 from mcp import Client, MCPError
 
 from eai.chunking.base import Chunk
-from eai.mcp_server import server as server_module
+from eai.mcp.server import server as server_module
 from eai.settings import AppConfig
 
 

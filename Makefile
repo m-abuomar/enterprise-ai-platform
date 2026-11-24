@@ -250,7 +250,7 @@ mcp-inspect:
 # Ctrl+C in two runs (2.3.4, cause not observed). stdio keeps -T so stdout carries only the
 # protocol. Without -T the command needs a terminal.
 mcp-server:
-	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp_server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST))
+	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST))
 
 # One question through the MCP server's tools (needs `make up`). Each run starts its own
 # server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
@@ -264,7 +264,7 @@ mcp-ask:
 		exit 1; \
 	fi
 	@docker compose exec -T $(if $(MCP_COLLECTION),-e EAI_MCP_COLLECTION=$(MCP_COLLECTION)) \
-		app python -m eai.mcp_client --question "$(QUESTION)" \
+		app python -m eai.mcp.client --question "$(QUESTION)" \
 		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
 		$(if $(filter true,$(SHOW_HITS)),--show-hits) \
 		$(if $(MCP_URL),--url $(MCP_URL))

@@ -1,6 +1,6 @@
 """Throwaway lab for Story 2.3.2: use the real MCP server's tools from an SDK client.
 
-Starts `python -m eai.mcp_server` over stdio on a collection of its own, lists the tools,
+Starts `python -m eai.mcp.server` over stdio on a collection of its own, lists the tools,
 calls search twice and once more with other arguments, then calls ask once. Prints timings
 and result shapes as lines that start with "LAB ". Single run; nothing here is merged.
 
@@ -106,7 +106,7 @@ async def timed(label, awaitable):
 async def run_client():
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env={**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": LAB_COLLECTION},
     )
     start = time.perf_counter()

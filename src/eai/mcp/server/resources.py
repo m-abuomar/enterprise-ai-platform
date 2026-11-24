@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from mcp import MCPError
 from mcp.server.mcpserver.exceptions import ResourceError
 
-from eai.mcp_server.tools import DOC_TYPES
+from eai.mcp.server.tools import DOC_TYPES
 
 INVALID_PARAMS = -32602
 MIME_TYPE = "application/json"

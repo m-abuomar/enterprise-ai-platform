@@ -21,7 +21,7 @@ import tempfile
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from eai.mcp_client.consumer import (
+from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
     DEFAULT_SEARCH_TIMEOUT,
     ConsumerError,
@@ -41,7 +41,7 @@ def server_parameters() -> StdioServerParameters:
     """The real server as a child of this process, with this process's environment."""
     return StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env=dict(os.environ),
     )
 

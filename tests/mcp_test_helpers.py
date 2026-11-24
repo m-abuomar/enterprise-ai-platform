@@ -129,8 +129,8 @@ REAL_SERVER_START_TIMEOUT = 150  # a guess: the port opened after 27.5 s and 47.
 
 
 def real_server_processes():
-    """Return (pid, command line) for every running `-m eai.mcp_server`, except this process."""
-    return find_processes("-m eai.mcp_server")
+    """Return (pid, command line) for every running `-m eai.mcp.server`, except this process."""
+    return find_processes("-m eai.mcp.server")
 
 
 @contextmanager
@@ -148,7 +148,7 @@ def real_http_server(tmp_path, collection=None):
             [
                 sys.executable,
                 "-m",
-                "eai.mcp_server",
+                "eai.mcp.server",
                 "--transport",
                 "streamable-http",
                 "--port",

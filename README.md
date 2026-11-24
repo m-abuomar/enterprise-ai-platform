@@ -702,7 +702,7 @@ Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 
 ## MCP server (Story 2.2)
 
-`eai.mcp_server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 0.2.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
+`eai.mcp.server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 0.2.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
 
 **Run it** (host terminal, app container up):
 ```bash
@@ -729,9 +729,9 @@ make mcp-inspect MCP_INSPECT_SERVER=eai    # the Inspector's web UI on this serv
 It prints a session URL with a token: do not share it. In the web UI the server connected in under a minute and `search` and the resources worked, but the UI stops a tool call at 60 s and offers no setting for it, so `ask` (about 80 s or more) times out there. For `ask` and for one-off requests use the Inspector's CLI mode. It needs `--connect-timeout`, because the server starts slower than the CLI's 15 s default, and the method goes after the server command:
 ```bash
 npx -y @modelcontextprotocol/inspector --cli --protocol-era modern --connect-timeout 120000 \
-  docker compose exec -T app python -m eai.mcp_server --method tools/list
+  docker compose exec -T app python -m eai.mcp.server --method tools/list
 npx -y @modelcontextprotocol/inspector --cli --protocol-era modern --connect-timeout 120000 \
-  docker compose exec -T app python -m eai.mcp_server --method tools/call --tool-name search \
+  docker compose exec -T app python -m eai.mcp.server --method tools/call --tool-name search \
   --tool-arg query="docker restart policy" --tool-arg doc_type=primary
 ```
 `--protocol-era modern` makes the CLI send 2026-07-28 requests; without it the CLI uses the older handshake, and the server answered both in the runs recorded (stdio only). The Inspector is a reference client, not a host.

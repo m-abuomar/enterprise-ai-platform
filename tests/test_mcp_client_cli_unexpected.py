@@ -7,7 +7,7 @@ import builtins
 
 import pytest
 
-from eai.mcp_client.__main__ import main
+from eai.mcp.client.__main__ import main
 
 # The bare name needs ruff's target version 3.11 (see tests/mcp_test_helpers.py).
 ExceptionGroup = builtins.ExceptionGroup

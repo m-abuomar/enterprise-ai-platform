@@ -122,10 +122,10 @@ def test_eai_starts_the_inspector_on_the_real_server(tmp_path):
     )
 
     assert result.returncode == 0
-    assert "starting the Inspector on eai.mcp_server" in result.stderr
+    assert "starting the Inspector on eai.mcp.server" in result.stderr
     assert result.stdout.strip() == (
         "fake npx -y @modelcontextprotocol/inspector --cli --method tools/list "
-        "docker compose exec -T app python -m eai.mcp_server"
+        "docker compose exec -T app python -m eai.mcp.server"
     )
 
 
@@ -135,7 +135,7 @@ def test_eai_without_options_runs_only_the_server_command(tmp_path):
     assert result.returncode == 0
     assert result.stdout.strip() == (
         "fake npx -y @modelcontextprotocol/inspector "
-        "docker compose exec -T app python -m eai.mcp_server"
+        "docker compose exec -T app python -m eai.mcp.server"
     )
 
 

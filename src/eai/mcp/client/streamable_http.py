@@ -19,7 +19,7 @@ import asyncio
 import httpx2
 from mcp import Client
 
-from eai.mcp_client.consumer import (
+from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
     DEFAULT_SEARCH_TIMEOUT,
     ConsumerError,
@@ -29,7 +29,7 @@ from eai.mcp_client.consumer import (
     exception_leaves,
     run_question,
 )
-from eai.mcp_client.stdio import DEFAULT_START_TIMEOUT
+from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT
 
 
 def translate_failure(

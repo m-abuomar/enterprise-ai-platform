@@ -1,4 +1,4 @@
-"""python -m eai.mcp_client --question "..." [--k N] [--doc-type T] [--show-hits] [timeouts]
+"""python -m eai.mcp.client --question "..." [--k N] [--doc-type T] [--show-hits] [timeouts]
 
 Starts the MCP server over stdio, or with --url connects to one that is already running
 over streamable HTTP, asks one question through its tools and prints the answer and the
@@ -16,20 +16,20 @@ import argparse
 import asyncio
 import sys
 
-from eai.mcp_client.consumer import (
+from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
     DEFAULT_SEARCH_TIMEOUT,
     ConsumerError,
     ConsumerResult,
     exception_leaves,
 )
-from eai.mcp_client.stdio import DEFAULT_START_TIMEOUT, ask_through_server
-from eai.mcp_client.streamable_http import ask_through_streamable_http
+from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT, ask_through_server
+from eai.mcp.client.streamable_http import ask_through_streamable_http
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m eai.mcp_client",
+        prog="python -m eai.mcp.client",
         description="Ask one question through the EAI MCP server's tools.",
     )
     parser.add_argument("--question", required=True)

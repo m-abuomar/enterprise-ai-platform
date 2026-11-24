@@ -1,4 +1,4 @@
-"""Unit tests for eai.mcp_server.tools: flattening, validation, error mapping (2.2.3).
+"""Unit tests for eai.mcp.server.tools: flattening, validation, error mapping (2.2.3).
 
 No Chroma, no models, no server: fakes only.
 """
@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from eai.mcp_server import tools
+from eai.mcp.server import tools
 from eai.settings import AppConfig
 from eai.vector_db.adapters import chroma as chroma_module
 

@@ -21,8 +21,8 @@ import pytest
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from eai.mcp_client.stdio import ask_through_server
-from eai.mcp_client.streamable_http import ask_through_streamable_http
+from eai.mcp.client.stdio import ask_through_server
+from eai.mcp.client.streamable_http import ask_through_streamable_http
 from tests.mcp_server_fixture import (
     COLLECTION,
     QUESTION,
@@ -92,8 +92,8 @@ def assert_no_leftover_server(before):
 def test_mode_all_without_the_reranker_is_a_readable_tool_error():
     import eai.registrations  # noqa: F401
     from eai import rag_pipeline
-    from eai.mcp_server.context import ServerContext
-    from eai.mcp_server.server import create_server
+    from eai.mcp.server.context import ServerContext
+    from eai.mcp.server.server import create_server
     from eai.settings import AppConfig, RetrievalMode
 
     config = AppConfig.load()
@@ -126,7 +126,7 @@ def test_an_unreachable_llm_is_a_readable_error_and_the_server_keeps_answering()
     before = real_server_processes()
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "eai.mcp_server"],
+        args=["-m", "eai.mcp.server"],
         env={
             **os.environ,
             "PYTHONPATH": str(SRC),

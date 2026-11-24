@@ -12,7 +12,7 @@ from mcp import MCPError
 from mcp.server.mcpserver.exceptions import ResourceError
 
 from eai.chunking.base import Chunk
-from eai.mcp_server import resources
+from eai.mcp.server import resources
 
 
 def make_chunk(source, index, text="t", doc_type="primary"):

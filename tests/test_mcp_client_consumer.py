@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from mcp import MCPError
 
-from eai.mcp_client.consumer import (
+from eai.mcp.client.consumer import (
     ConsumerError,
     ConsumerTimeout,
     ToolFailed,
@@ -216,7 +216,7 @@ def test_an_ask_result_without_contexts_exits_4():
 
 def test_importing_the_consumer_loads_no_heavy_modules():
     code = (
-        "import sys; import eai.mcp_client.consumer; "
+        "import sys; import eai.mcp.client.consumer; "
         "print(sorted(m for m in ('chromadb', 'sentence_transformers', 'torch') "
         "if m in sys.modules))"
     )
