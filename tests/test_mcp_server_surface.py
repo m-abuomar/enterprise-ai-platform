@@ -13,7 +13,7 @@ import pytest
 from mcp import Client, MCPError
 
 from eai.chunking.base import Chunk
-from eai.mcp.server import server as server_module
+from eai.mcp.server import app as app_module
 from eai.settings import AppConfig
 
 
@@ -102,7 +102,7 @@ def make_server(adapter=None, pipeline=None):
         llm=None,
         pipeline=pipeline or FakePipeline(),
     )
-    return server_module.create_server(context)
+    return app_module.create_server(context)
 
 
 async def _read(server, uri):

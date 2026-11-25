@@ -1,7 +1,7 @@
 """Resource logic for the MCP server (Story 2.2.4).
 
 Plain functions over a context (duck typed: only `.adapter` is read), so this module can be
-tested without the SDK, Chroma or a model, and importing it loads nothing heavy. server.py
+tested without the SDK, Chroma or a model, and importing it loads nothing heavy. app.py
 registers these as the eight eai:// resources.
 
 Errors: an unknown source, chunk id or doc_type and a bad chunk_index are the caller's mistake,

@@ -17,7 +17,7 @@ from tests.paths import REPO_ROOT, SRC
 NEW_MODULES = [
     "eai.mcp",
     "eai.mcp.server",
-    "eai.mcp.server.server",
+    "eai.mcp.server.app",
     "eai.mcp.server.context",
     "eai.mcp.server.tools",
     "eai.mcp.server.resources",
@@ -26,7 +26,7 @@ NEW_MODULES = [
     "eai.mcp.client.stdio",
     "eai.mcp.client.streamable_http",
 ]
-OLD_MODULES = ["eai.mcp_server", "eai.mcp_client"]
+OLD_MODULES = ["eai.mcp_server", "eai.mcp_client", "eai.mcp.server.server"]
 
 
 @pytest.mark.parametrize("name", NEW_MODULES)

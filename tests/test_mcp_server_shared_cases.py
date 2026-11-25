@@ -94,8 +94,8 @@ def results(request, tmp_path_factory):
     build_fixture_collection()
     before = real_server_processes()
     if request.param == "memory":
+        from eai.mcp.server.app import create_server
         from eai.mcp.server.context import build_context
-        from eai.mcp.server.server import create_server
 
         patch = pytest.MonkeyPatch()
         patch.setenv("EAI_MCP_COLLECTION", COLLECTION)

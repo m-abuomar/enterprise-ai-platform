@@ -2,7 +2,7 @@
 
 import sys
 
-from eai.mcp.server.server import main
+from eai.mcp.server.app import main
 
 if __name__ == "__main__":
     sys.exit(main())
