@@ -1,4 +1,4 @@
-"""eai.mcp.server.server: registration, results through the SDK client, main() (2.2.3).
+"""eai.mcp.server.app: registration, results through the SDK client, main() (2.2.3).
 
 In-memory client and fakes only: no Chroma, no models, no subprocess server.
 """
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from mcp import Client
 
-from eai.mcp.server import server as server_module
+from eai.mcp.server import app as app_module
 from eai.mcp.server.context import collection_override
 from eai.settings import AppConfig
 from tests.paths import SRC
@@ -58,7 +58,7 @@ async def _call(server, name, arguments):
 
 
 def test_the_server_reports_its_name_and_version_and_offers_search_and_ask():
-    server = server_module.create_server(make_context(FakeAdapter()))
+    server = app_module.create_server(make_context(FakeAdapter()))
 
     info, names = asyncio.run(_describe(server))
 
@@ -68,7 +68,7 @@ def test_the_server_reports_its_name_and_version_and_offers_search_and_ask():
 
 def test_search_returns_hits_through_the_client_and_forwards_the_arguments():
     adapter = FakeAdapter()
-    server = server_module.create_server(make_context(adapter))
+    server = app_module.create_server(make_context(adapter))
 
     result = asyncio.run(_call(server, "search", {"query": "my question", "k": 2}))
 
@@ -80,7 +80,7 @@ def test_search_returns_hits_through_the_client_and_forwards_the_arguments():
 
 
 def test_an_empty_collection_comes_back_as_a_readable_error_result():
-    server = server_module.create_server(make_context(FakeAdapter(count=0)))
+    server = app_module.create_server(make_context(FakeAdapter(count=0)))
 
     result = asyncio.run(_call(server, "search", {"query": "q"}))
 
@@ -89,7 +89,7 @@ def test_an_empty_collection_comes_back_as_a_readable_error_result():
 
 
 def test_a_blank_query_comes_back_as_a_readable_error_result():
-    server = server_module.create_server(make_context(FakeAdapter()))
+    server = app_module.create_server(make_context(FakeAdapter()))
 
     result = asyncio.run(_call(server, "search", {"query": "   "}))
 
@@ -98,16 +98,16 @@ def test_a_blank_query_comes_back_as_a_readable_error_result():
 
 
 def test_the_default_port_is_3001():
-    assert server_module.build_parser().parse_args([]).port == 3001
+    assert app_module.build_parser().parse_args([]).port == 3001
 
 
 def test_the_default_host_is_loopback():
-    assert server_module.build_parser().parse_args([]).host == "127.0.0.1"
+    assert app_module.build_parser().parse_args([]).host == "127.0.0.1"
 
 
 def test_an_unknown_transport_is_rejected():
     with pytest.raises(SystemExit):
-        server_module.build_parser().parse_args(["--transport", "sse"])
+        app_module.build_parser().parse_args(["--transport", "sse"])
 
 
 class RecordingServer:
@@ -121,18 +121,18 @@ class RecordingServer:
 @pytest.fixture
 def recording(monkeypatch):
     fake = RecordingServer()
-    monkeypatch.setattr(server_module, "build_context", lambda: make_context(FakeAdapter()))
-    monkeypatch.setattr(server_module, "create_server", lambda context: fake)
+    monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
+    monkeypatch.setattr(app_module, "create_server", lambda context: fake)
     return fake
 
 
 def test_main_runs_stdio_by_default(recording):
-    assert server_module.main([]) == 0
+    assert app_module.main([]) == 0
     assert recording.runs == [((), {})]
 
 
 def test_main_runs_streamable_http_on_the_given_port(recording):
-    code = server_module.main(["--transport", "streamable-http", "--port", "3055"])
+    code = app_module.main(["--transport", "streamable-http", "--port", "3055"])
 
     assert code == 0
     expected = {"transport": "streamable-http", "host": "127.0.0.1", "port": 3055}
@@ -140,7 +140,7 @@ def test_main_runs_streamable_http_on_the_given_port(recording):
 
 
 def test_main_passes_the_host_to_streamable_http(recording):
-    code = server_module.main(
+    code = app_module.main(
         ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "3055"]
     )
 
@@ -150,7 +150,7 @@ def test_main_passes_the_host_to_streamable_http(recording):
 
 
 def test_main_ignores_the_host_for_stdio(recording):
-    assert server_module.main(["--host", "0.0.0.0"]) == 0
+    assert app_module.main(["--host", "0.0.0.0"]) == 0
     assert recording.runs == [((), {})]
 
 
@@ -158,16 +158,16 @@ def test_main_returns_1_and_logs_the_reason_when_setup_fails(monkeypatch, caplog
     def broken():
         raise RuntimeError("collection missing")
 
-    monkeypatch.setattr(server_module, "build_context", broken)
+    monkeypatch.setattr(app_module, "build_context", broken)
 
-    assert server_module.main([]) == 1
+    assert app_module.main([]) == 1
     assert "cannot start: RuntimeError: collection missing" in caplog.text
 
 
 def test_importing_the_server_and_context_modules_loads_no_heavy_modules():
     code = (
         "import sys\n"
-        "import eai.mcp.server.server, eai.mcp.server.context\n"
+        "import eai.mcp.server.app, eai.mcp.server.context\n"
         "heavy = [m for m in ('chromadb', 'sentence_transformers', 'torch') if m in sys.modules]\n"
         "print('HEAVY:' + ','.join(heavy))\n"
     )

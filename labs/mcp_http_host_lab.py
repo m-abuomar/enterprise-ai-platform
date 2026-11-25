@@ -11,8 +11,8 @@ import argparse
 import logging
 import sys
 
+from eai.mcp.server.app import create_server
 from eai.mcp.server.context import build_context
-from eai.mcp.server.server import create_server
 
 
 def main():
