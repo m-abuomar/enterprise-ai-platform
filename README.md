@@ -127,7 +127,7 @@ and `git` command below from a host terminal, not inside the container.
 | `chroma` | the production vector store (`chromadb/chroma:1.5.9`) | `make up` |
 | `qdrant`, `pgvector` | comparison backends for tests and `make compare-dbs` (`dbs` profile) | `make up-dbs` |
 
-All published ports are bound to `127.0.0.1` only; pgvector's host port is `5433` (a Windows
+All published ports are bound to `127.0.0.1` only (the `app` service's port 3001 is the MCP server over HTTP, see "MCP server (Story 2.2)"); pgvector's host port is `5433` (a Windows
 Postgres can already hold `5432`; inside the Compose network the app still uses
 `pgvector:5432`). Memory limits: app 2g, qdrant 1g, chroma 512m, pgvector 512m. WSL2 gets
 about 6.7GiB of the host's 13.85GB, so the whole stack fits, but a 1GB server does not
@@ -695,7 +695,7 @@ Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and clien
 
 - **Server:** `labs/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
 - **Client:** `labs/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
-- **Make targets** (run in the host venv, because the compose file does not map port 3001): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector on the hello server, which needs Node 22.19 or newer; `make mcp-inspect MCP_INSPECT_SERVER=eai` opens the real server, see "MCP server (Story 2.2)").
+- **Make targets** (run in the host venv; host port 3001 is also published by the `app` service for `make mcp-server`, so the hello server and the real server over HTTP cannot run together): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector on the hello server, which needs Node 22.19 or newer; `make mcp-inspect MCP_INSPECT_SERVER=eai` opens the real server, see "MCP server (Story 2.2)").
 - **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP, the Inspector script and a smoke test of the hello client in stdio mode.
 
 Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
@@ -708,8 +708,9 @@ Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 ```bash
 make mcp-server                                            # stdio (default)
 make mcp-server MCP_TRANSPORT=streamable-http MCP_PORT=3001   # streamable HTTP, endpoint /mcp
+make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0   # streamable HTTP, reachable from the host terminal
 ```
-Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP binds `127.0.0.1` inside the app container; the compose file publishes only ports 8000 and 8001, so port 3001 is reachable from inside the container, not from the host (`main()` takes no host argument). Over stdio, logs go to stderr and nothing else prints to stdout. The MCP Inspector is covered under "Inspect it" below.
+Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP binds `127.0.0.1` inside the app container by default, and the `app` service publishes `127.0.0.1:3001`. A server bound to `127.0.0.1` inside the container got no reply from the host through that port; bound to `0.0.0.0` (`MCP_HOST=0.0.0.0`) it answered (single runs, 2.3.4), and the published port stays on the host's loopback either way. HTTP mode runs `docker compose exec` without `-T` so that Ctrl+C reaches the server, so it needs a terminal; stdio keeps `-T`. Over stdio, logs go to stderr and nothing else prints to stdout. The MCP Inspector is covered under "Inspect it" below.
 
 | Tool | Inputs | Returns |
 |---|---|---|
@@ -736,6 +737,17 @@ npx -y @modelcontextprotocol/inspector --cli --protocol-era modern --connect-tim
 ```
 `--protocol-era modern` makes the CLI send 2026-07-28 requests; without it the CLI uses the older handshake, and the server answered both in the runs recorded (stdio only). The Inspector is a reference client, not a host.
 
+**Ask through a client** (Story 2.3). `eai.mcp.client` starts the server over stdio, or with `--url` connects to one that is already running over streamable HTTP, lists the tools, calls `ask` (and `search` with `--show-hits`) and prints the answer and the source names:
+```bash
+make mcp-ask QUESTION='your question' [K=5] [DOC_TYPE=primary|meta] [SHOW_HITS=true]
+make mcp-ask QUESTION='your question' MCP_URL=http://127.0.0.1:3001/mcp   # a server that is already running
+```
+Each run over stdio starts its own server (17 to 47 s of start-up in the runs recorded) and `ask` calls the model, so `make mcp-ask` took 124 s and 233 s over stdio and 61 s through `MCP_URL` in the single runs recorded. `MCP_COLLECTION=<name>` points the server it starts at another Chroma collection and has no effect with `MCP_URL`. The command runs inside the app container, so `127.0.0.1` in `MCP_URL` is the container's own loopback and the server must be running there, in another terminal (`make mcp-server MCP_TRANSPORT=streamable-http`). To call the module directly: `docker compose exec -T app python -m eai.mcp.client --question "..." [--k N] [--doc-type T] [--show-hits] [--url URL]`, with `--start-timeout`, `--search-timeout` and `--ask-timeout` for the limits (defaults 150, 60 and 300 s).
+
+Exit codes: `0` success; `1` the server returned a tool error (its message is printed); `2` bad arguments; `3` the server failed to start or closed the connection (its stderr is shown) or, with `--url`, could not be reached; `4` a timeout, an unexpected result or any other exception (one `Error:` line, no traceback). `make` reports any non-zero exit as its own status 2, so run the module directly to see the literal code. The answer goes to stdout and errors to stderr.
+
+Reaching the server from other machines or from a VM is not supported yet: the server has no authentication and the VM setup publishes only SSH. It is planned as a follow-up story (see `notes/mcp-overview.md`, "Remote access is a planned follow-up").
+
 Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 
 | Area | Files |
@@ -744,10 +756,13 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Registration and results through the SDK client (in memory) | `test_mcp_server_registration.py`, `test_mcp_server_surface.py`, `test_mcp_server_package.py` |
 | Real server: same cases in memory, stdio and HTTP (`live`) | `test_mcp_server_shared_cases.py` |
 | Real server: raw HTTP requests and header rules (`live`) | `test_mcp_server_http_raw.py` |
-| Real server: unreachable model, invalid mode (`live`) | `test_mcp_server_errors.py` |
-| Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `paths.py` |
+| Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `test_mcp_server_errors.py` |
+| The Ollama stub for the `ask` tests | `test_ollama_stub.py` (the stub is `ollama_stub.py`) |
+| The client: consumer, stdio, streamable HTTP, command line | `test_mcp_client_consumer.py`, `test_mcp_client_stdio.py`, `test_mcp_client_streamable_http.py`, `test_mcp_client_cli.py`, `test_mcp_client_cli_unexpected.py` |
+| Module paths and `import mcp` | `test_mcp_package_paths.py` |
+| Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `ollama_stub.py`, `paths.py` |
 
-Not covered: a real MCP host (only the Inspector was used), `ask` over a transport in the suite (needs Ollama), and the Qdrant and pgvector backends.
+Not covered: a real MCP host (only the Inspector and the in-repo client were used), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 
 ## Azure Foundations
 
@@ -818,6 +833,9 @@ enterprise-ai-platform/
 │       │   ├── hybrid.py           # Reciprocal Rank Fusion, RetrievalMode candidate resolution
 │       │   └── reranking.py        # cross-encoder reranker
 │       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6)
+│       ├── mcp/
+│       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py
+│       │   └── client/             # MCP client (Story 2.3): consumer.py, stdio.py, streamable_http.py
 │       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —
