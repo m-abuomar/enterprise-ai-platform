@@ -170,6 +170,12 @@ All notable changes to this project will be documented in this file.
 - `MAX_ATTEMPTS` (default 0 = no limit; exit code 3 when the limit stops the script) and overridable retry intervals in `scripts/launch-oci-instance.sh`; `tests/test_launch_oci_instance_script.py` (7 tests with fake terraform and OCI CLI commands) (2.2.7)
 - README "Inspect it" under "MCP server (Story 2.2)": the Inspector's web UI and CLI commands, the CLI's `--connect-timeout` and `--protocol-era modern`, and the web UI's fixed 60 s tool-call limit (2.2.7)
 - `notes/mcp-overview.md` and `notes/oci-deployment-overview.md`: 2.2.7 sections (the Inspector run, protocol era findings, the VM refresh, the swap-off run, the A1.Flex run and the model comparison), an updated carried-forward table and new known limitations (2.2.7)
+- `eai.mcp.client` (`python -m eai.mcp.client`, `make mcp-ask QUESTION='...' [K=] [DOC_TYPE=] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=<url>]`): a small client that starts the MCP server over stdio, calls `ask` (and `search` with `--show-hits`) and prints the answer and the source names; failures map to exit codes 1 (tool error), 3 (server failed to start or unreachable) and 4 (timeout, unexpected result or any other exception); 29 tests (21 consumer, 8 stdio); built as `eai.mcp_client` (2.3.3)
+- `--url` / `MCP_URL`: the client can connect to a server that is already running over streamable HTTP (`eai/mcp/client/streamable_http.py`); every `httpx2.NetworkError` becomes `ServerUnreachable` (exit 3) with the class name in the message, and `main()` prints any other exception as one `Error:` line with exit 4 instead of a traceback; 21 tests (17 for the HTTP transport, 4 for the catch-all) (2.3.4)
+- `--host` for the MCP server (default `127.0.0.1`) and `MCP_HOST` in `make mcp-server`; the `app` service publishes `127.0.0.1:3001:3001`. A server bound to `127.0.0.1` inside the container got no reply from the host through that port; bound to `0.0.0.0` it answered (single runs) (2.3.4)
+- `tests/ollama_stub.py` (a fake Ollama chat endpoint) with 2 tests, two stub-backed `ask` tests (over stdio and over HTTP) and a real-model `ask` test that skips when Ollama is unreachable or the model is not pulled, all in `tests/test_mcp_server_errors.py` (5 tests, marked `live`); `make test-fast` went from 616 to 645 passed (2.3.4)
+- `tests/test_mcp_package_paths.py`: pins the module paths under `eai.mcp`, that the old paths are gone, the folder layout, that `import mcp` reaches the SDK from the project folder and from `src/`, and that `python -m eai.mcp.server --help` runs (15 tests, 16 after 2.3.6) (2.3.5)
+- `notes/mcp-overview.md`: the 2.3.3 to 2.3.6 sections (design, results, the table of eight deliberate breaks, the `import mcp` measurement), the Story 2.3 outcome with the remote-access follow-up, updated known limitations and open questions; `notes/capstone-progress-log.md`: the Story 2.3 entry and the CI figures of #147 to #154; README: `make mcp-ask`, `MCP_URL`, `MCP_HOST`, the exit codes and the `eai/mcp` tree (2.3.6)
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -225,6 +231,12 @@ All notable changes to this project will be documented in this file.
 - `make deploy-image` now ends with `docker image prune -f` on the VM: each send left the previous image behind (about 3 GB when few layers are shared). Tested once on the first VM; it removed one image and two layers (22.12 MB) (2.2.7)
 - `scripts/vm-smoke.sh` prints the first 120 characters of the error when it cannot read the collection, as the model checks already did; with a collection that does not exist it read `NotFoundError: Collection [...] does not exist` (2.2.7)
 - The comment above the `mcp-server` Makefile target no longer calls streamable HTTP untested (it is tested inside the container; port 3001 is not published) (2.2.7)
+- MCP packages regrouped (Story 2.3, sub-tasks 2.3.5 and 2.3.6), behaviour unchanged (moves, renames and import updates only). Old -> new:
+  - `eai.mcp_server` -> `eai.mcp.server`; `eai.mcp_client` -> `eai.mcp.client`; only a docstring `__init__.py` sits directly under `eai/mcp/` (2.3.5)
+  - `eai.mcp.server.server` -> `eai.mcp.server.app`; the test alias `server_module` became `app_module` (2.3.6)
+  - `python -m eai.mcp_server` -> `python -m eai.mcp.server` and `python -m eai.mcp_client` -> `python -m eai.mcp.client` in the Makefile, the README, `scripts/mcp-inspect.sh`, the labs scripts and the tests; the process-scan marker is `-m eai.mcp.server` and the logger name is `eai.mcp.server`
+  - test file names (`test_mcp_server_*`, `test_mcp_client_*`, `mcp_server_fixture.py`) and the labs file names were kept; `notes/`, this file and `docs/` keep the old names in their history
+- `make mcp-server` in HTTP mode runs `docker compose exec` without `-T`, so Ctrl+C reaches the server (with `-T` a server process stayed running after Ctrl+C in two runs, cause not observed); the command needs a terminal, and stdio keeps `-T` (2.3.4)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
@@ -305,6 +317,9 @@ All notable changes to this project will be documented in this file.
 - Four stale cross-references in `notes/oci-deployment-overview.md` and the image-transfer timing note corrected, and the Decisions rows for image delivery, exposure and the Chroma memory limit brought up to date (1.8.6)
 - `scripts/wait-for-a1-capacity.sh` reset its unknown-error streak on every pass, so the stop after 3 unrecognised errors in a row never triggered (1.8.7)
 - The README told you to switch to offline mode right after indexing; on a freshly deployed VM a query then failed loading the reranker model until one query had run with offline mode off. The README now documents that order
+- Four consumer tests asserted only an exception class, an exit code and a fragment of the message, so a wrong tool name passed them. A deliberate break failed 16 of 21 consumer tests with 4 wrong passes; the tests now assert the full error text, and the same break fails 20 of 21 (2.3.5)
+- A search for the dotted old module name missed `from eai import mcp_server`, and one test file failed at collection; the rename script now counts every form per file and refuses on a mismatch (32 of 32 counts matched) (2.3.5)
+- README and notes lines that said the compose file publishes only ports 8000 and 8001, that `main()` takes no host argument and that `ask` over a transport is not in the suite were out of date and are corrected (2.3.6)
 
 ### Known Issues
 - `SemanticChunkingStrategy` depends on `langchain-experimental`, which is sunset/unmaintained.
@@ -323,3 +338,6 @@ All notable changes to this project will be documented in this file.
 - Indexing on the 952 MB VM with host swap off stalls the machine: in one run memory ran out within about a minute, SSH timed out, and a soft reset took about 17 minutes. Keep the permanent swap; the cause of the slow reset was not found (2.2.7)
 - The MCP Inspector's web UI stops a tool call at 60 s and has no setting for it, so `ask` (81 s or more) only completes in its CLI mode; the CLI needs `--connect-timeout` for this server's start-up (2.2.7)
 - A1.Flex capacity was not found in two runs (15 attempts at 2 OCPUs, 5 at 1 OCPU), so the launch script's success path on that shape and terminating such an instance were never exercised (2.2.7)
+- The MCP server has no authentication. It answers from inside the container and, when bound to `0.0.0.0` inside the container, from the host's loopback; reaching it from other machines or from a VM is a planned follow-up story, not built (2.3.4, 2.3.6)
+- `import mcp` resolves to `eai/mcp` instead of the SDK for a script started from inside `src/eai/` (single run); nothing in the repository starts from there (2.3.5)
+- No real MCP host has been used, only the Inspector and the in-repo client. The real-model `ask` test skips without Ollama, and which hosts speak revision 2026-07-28 and what limits they apply is still unknown (2.3.2, 2.3.4)
