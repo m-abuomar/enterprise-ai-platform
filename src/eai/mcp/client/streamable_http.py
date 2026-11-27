@@ -52,7 +52,7 @@ def translate_failure(
     return None
 
 
-async def ask_through_streamable_http(
+async def ask_through_http(
     question: str,
     url: str,
     *,

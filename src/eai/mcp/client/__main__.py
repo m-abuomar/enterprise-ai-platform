@@ -23,8 +23,8 @@ from eai.mcp.client.consumer import (
     ConsumerResult,
     exception_leaves,
 )
-from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT, ask_through_server
-from eai.mcp.client.streamable_http import ask_through_streamable_http
+from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT, ask_through_stdio
+from eai.mcp.client.streamable_http import ask_through_http
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -84,8 +84,8 @@ def format_result(result: ConsumerResult, show_hits: bool = False) -> str:
 
 def main(
     argv: list[str] | None = None,
-    runner=ask_through_server,
-    url_runner=ask_through_streamable_http,
+    stdio_runner=ask_through_stdio,
+    http_runner=ask_through_http,
 ) -> int:
     args = build_parser().parse_args(argv)
     options = {
@@ -98,9 +98,9 @@ def main(
     }
     try:
         if args.url is not None:
-            running = url_runner(args.question, args.url, **options)
+            running = http_runner(args.question, args.url, **options)
         else:
-            running = runner(args.question, **options)
+            running = stdio_runner(args.question, **options)
         result = asyncio.run(running)
     except ConsumerError as exc:
         print(f"Error: {exc}", file=sys.stderr)

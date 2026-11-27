@@ -18,7 +18,7 @@ URL_ARGS = ["--url", "http://h.example:1/mcp"]
 
 @pytest.mark.parametrize(
     ("extra", "runner_name"),
-    [([], "runner"), (URL_ARGS, "url_runner")],
+    [([], "stdio_runner"), (URL_ARGS, "http_runner")],
 )
 def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, runner_name, capsys):
     async def failing(question, *args, **options):
@@ -39,7 +39,7 @@ def test_the_exceptions_at_the_bottom_of_a_group_are_named(capsys):
             [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")],
         )
 
-    code = main(ARGS + URL_ARGS, url_runner=failing)
+    code = main(ARGS + URL_ARGS, http_runner=failing)
 
     captured = capsys.readouterr()
     assert code == 4
@@ -52,4 +52,4 @@ def test_ctrl_c_is_not_swallowed():
         raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        main(ARGS, runner=interrupted)
+        main(ARGS, stdio_runner=interrupted)

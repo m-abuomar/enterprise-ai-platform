@@ -19,8 +19,8 @@ import pytest
 from mcp import Client
 from mcp.client.stdio import stdio_client
 
-from eai.mcp.client.stdio import ask_through_server
-from eai.mcp.client.streamable_http import ask_through_streamable_http
+from eai.mcp.client.stdio import ask_through_stdio
+from eai.mcp.client.streamable_http import ask_through_http
 from tests.mcp_server_fixture import (
     COLLECTION,
     QUESTION,
@@ -149,7 +149,7 @@ def test_ask_over_stdio_returns_the_stub_answer_with_sources_and_contexts():
     before = real_server_processes()
 
     async def go(url):
-        return await ask_through_server(
+        return await ask_through_stdio(
             QUESTION, k=2, doc_type="primary", params=fixture_server_params(url)
         )
 
@@ -173,7 +173,7 @@ def test_ask_over_http_returns_the_stub_answer_with_sources_and_contexts(tmp_pat
     before = real_server_processes()
 
     async def go(port):
-        return await ask_through_streamable_http(
+        return await ask_through_http(
             QUESTION, f"http://127.0.0.1:{port}/mcp", k=2, doc_type="primary"
         )
 
@@ -198,7 +198,7 @@ def test_ask_over_stdio_with_the_real_model_returns_an_answer_with_sources_and_c
     before = real_server_processes()
 
     async def go():
-        return await ask_through_server(
+        return await ask_through_stdio(
             QUESTION,
             k=2,
             doc_type="primary",

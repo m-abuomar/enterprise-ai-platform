@@ -31,7 +31,7 @@ RESULT = ConsumerResult(
 )
 
 
-def fake_runner(result=RESULT, error=None):
+def fake_stdio_runner(result=RESULT, error=None):
     calls = []
 
     async def runner(question, **kwargs):
@@ -45,7 +45,7 @@ def fake_runner(result=RESULT, error=None):
 
 
 def test_success_prints_the_answer_and_the_unique_sources_and_returns_0(capsys):
-    code = main(["--question", QUESTION], runner=fake_runner())
+    code = main(["--question", QUESTION], stdio_runner=fake_stdio_runner())
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out == (
@@ -55,8 +55,8 @@ def test_success_prints_the_answer_and_the_unique_sources_and_returns_0(capsys):
 
 
 def test_the_options_reach_the_runner_with_the_default_timeouts(capsys):
-    runner = fake_runner()
-    main(["--question", QUESTION, "--k", "3", "--doc-type", "primary"], runner=runner)
+    runner = fake_stdio_runner()
+    main(["--question", QUESTION, "--k", "3", "--doc-type", "primary"], stdio_runner=runner)
     assert runner.calls == [
         (
             QUESTION,
@@ -73,16 +73,16 @@ def test_the_options_reach_the_runner_with_the_default_timeouts(capsys):
 
 
 def test_options_left_out_are_passed_as_none(capsys):
-    runner = fake_runner()
-    main(["--question", QUESTION], runner=runner)
+    runner = fake_stdio_runner()
+    main(["--question", QUESTION], stdio_runner=runner)
     assert runner.calls[0][1]["k"] is None
     assert runner.calls[0][1]["doc_type"] is None
 
 
 def test_the_timeout_options_reach_the_runner(capsys):
-    runner = fake_runner()
+    runner = fake_stdio_runner()
     argv = ["--question", QUESTION, "--start-timeout", "1", "--search-timeout", "2"]
-    main([*argv, "--ask-timeout", "3"], runner=runner)
+    main([*argv, "--ask-timeout", "3"], stdio_runner=runner)
     kwargs = runner.calls[0][1]
     assert (kwargs["start_timeout"], kwargs["search_timeout"], kwargs["ask_timeout"]) == (
         1.0,
@@ -92,8 +92,8 @@ def test_the_timeout_options_reach_the_runner(capsys):
 
 
 def test_show_hits_asks_for_hits_and_prints_them_after_the_sources(capsys):
-    runner = fake_runner()
-    code = main(["--question", QUESTION, "--show-hits"], runner=runner)
+    runner = fake_stdio_runner()
+    code = main(["--question", QUESTION, "--show-hits"], stdio_runner=runner)
     captured = capsys.readouterr()
     assert code == 0
     assert runner.calls[0][1]["with_hits"] is True
@@ -106,13 +106,13 @@ def test_show_hits_asks_for_hits_and_prints_them_after_the_sources(capsys):
 
 def test_no_sources_prints_none(capsys):
     empty = ConsumerResult(answer="x", sources=[], contexts=[])
-    main(["--question", QUESTION], runner=fake_runner(empty))
+    main(["--question", QUESTION], stdio_runner=fake_stdio_runner(empty))
     assert capsys.readouterr().out == "x\n\nSources: (none)\n"
 
 
 def test_a_tool_error_returns_1_and_prints_the_server_message_to_stderr(capsys):
     message = "Error executing tool ask: unknown doc_type 'nope'; use 'primary' or 'meta'"
-    code = main(["--question", QUESTION], runner=fake_runner(error=ToolFailed(message)))
+    code = main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=ToolFailed(message)))
     captured = capsys.readouterr()
     assert code == 1
     assert captured.out == ""
@@ -121,24 +121,24 @@ def test_a_tool_error_returns_1_and_prints_the_server_message_to_stderr(capsys):
 
 def test_a_server_that_failed_to_start_returns_3(capsys):
     error = ServerStartFailed("the server closed the connection before answering")
-    assert main(["--question", QUESTION], runner=fake_runner(error=error)) == 3
+    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 3
     assert "closed the connection" in capsys.readouterr().err
 
 
 def test_a_timeout_returns_4(capsys):
     error = ConsumerTimeout("ask did not answer within 5 s")
-    assert main(["--question", QUESTION], runner=fake_runner(error=error)) == 4
+    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 4
     assert capsys.readouterr().err == "Error: ask did not answer within 5 s\n"
 
 
 def test_an_unexpected_result_returns_4(capsys):
     error = UnexpectedResult("ask returned no answer, sources or contexts")
-    assert main(["--question", QUESTION], runner=fake_runner(error=error)) == 4
+    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 4
 
 
 def test_a_missing_question_exits_2(capsys):
     with pytest.raises(SystemExit) as caught:
-        main([], runner=fake_runner())
+        main([], stdio_runner=fake_stdio_runner())
     assert caught.value.code == 2
 
 
@@ -156,7 +156,7 @@ def test_the_module_runs_and_prints_its_help():
     assert "--url" in done.stdout
 
 
-def fake_url_runner(result=RESULT, error=None):
+def fake_http_runner(result=RESULT, error=None):
     calls = []
 
     async def runner(question, url, **kwargs):
@@ -169,16 +169,18 @@ def fake_url_runner(result=RESULT, error=None):
     return runner
 
 
-def test_url_sends_the_question_the_url_and_the_options_to_the_url_runner_only(capsys):
-    stdio_runner = fake_runner()
-    url_runner = fake_url_runner()
+def test_url_sends_the_question_the_url_and_the_options_to_the_http_runner_only(capsys):
+    stdio_runner = fake_stdio_runner()
+    http_runner = fake_http_runner()
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
     code = main(
-        [*argv, "--k", "2", "--doc-type", "primary"], runner=stdio_runner, url_runner=url_runner
+        [*argv, "--k", "2", "--doc-type", "primary"],
+        stdio_runner=stdio_runner,
+        http_runner=http_runner,
     )
     assert code == 0
     assert stdio_runner.calls == []
-    assert url_runner.calls == [
+    assert http_runner.calls == [
         (
             QUESTION,
             "http://127.0.0.1:3001/mcp",
@@ -197,18 +199,18 @@ def test_url_sends_the_question_the_url_and_the_options_to_the_url_runner_only(c
     )
 
 
-def test_without_url_the_url_runner_is_not_used(capsys):
-    stdio_runner = fake_runner()
-    url_runner = fake_url_runner()
-    assert main(["--question", QUESTION], runner=stdio_runner, url_runner=url_runner) == 0
+def test_without_url_the_http_runner_is_not_used(capsys):
+    stdio_runner = fake_stdio_runner()
+    http_runner = fake_http_runner()
+    assert main(["--question", QUESTION], stdio_runner=stdio_runner, http_runner=http_runner) == 0
     assert len(stdio_runner.calls) == 1
-    assert url_runner.calls == []
+    assert http_runner.calls == []
 
 
 def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys):
     message = "could not connect to http://127.0.0.1:3001/mcp (All connection attempts failed)"
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
-    code = main(argv, url_runner=fake_url_runner(error=ServerUnreachable(message)))
+    code = main(argv, http_runner=fake_http_runner(error=ServerUnreachable(message)))
     captured = capsys.readouterr()
     assert code == 3
     assert captured.out == ""
