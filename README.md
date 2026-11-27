@@ -758,7 +758,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Real server: raw HTTP requests and header rules (`live`) | `test_mcp_server_http_raw.py` |
 | Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `test_mcp_server_errors.py` |
 | The Ollama stub for the `ask` tests | `test_ollama_stub.py` (the stub is `ollama_stub.py`) |
-| The client: consumer, stdio, streamable HTTP, command line | `test_mcp_client_consumer.py`, `test_mcp_client_stdio.py`, `test_mcp_client_streamable_http.py`, `test_mcp_client_cli.py`, `test_mcp_client_cli_unexpected.py` |
+| The client: consumer, stdio, streamable HTTP, command line | `test_mcp_client_consumer.py`, `test_mcp_client_stdio.py`, `test_mcp_client_streamable_http.py`, `test_mcp_client_cli.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
 | Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `ollama_stub.py`, `paths.py` |
 

@@ -3,6 +3,7 @@
 Exit codes, option names and the printed layout are literals on purpose.
 """
 
+import builtins
 import subprocess
 import sys
 
@@ -29,6 +30,12 @@ RESULT = ConsumerResult(
         {"source": "gardening.md", "chunk_index": 0, "distance": 1.7056},
     ],
 )
+
+# The bare name needs ruff's target version 3.11, so it comes from builtins.
+ExceptionGroup = builtins.ExceptionGroup
+
+ARGS = ["--question", "anything"]
+URL_ARGS = ["--url", "http://h.example:1/mcp"]
 
 
 def fake_stdio_runner(result=RESULT, error=None):
@@ -215,3 +222,43 @@ def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys
     assert code == 3
     assert captured.out == ""
     assert captured.err == f"Error: {message}\n"
+
+
+# An exception no transport module maps ends as one Error line and exit code 4 (2.3.4).
+@pytest.mark.parametrize(
+    ("extra", "runner_name"),
+    [([], "stdio_runner"), (URL_ARGS, "http_runner")],
+)
+def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, runner_name, capsys):
+    async def failing(question, *args, **options):
+        raise ValueError("boom")
+
+    code = main(ARGS + extra, **{runner_name: failing})
+
+    captured = capsys.readouterr()
+    assert code == 4
+    assert captured.err == "Error: ValueError: boom\n"
+    assert captured.out == ""
+
+
+def test_the_exceptions_at_the_bottom_of_a_group_are_named(capsys):
+    async def failing(question, *args, **options):
+        raise ExceptionGroup(
+            "outer",
+            [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")],
+        )
+
+    code = main(ARGS + URL_ARGS, http_runner=failing)
+
+    captured = capsys.readouterr()
+    assert code == 4
+    assert captured.err == "Error: ValueError: a; TypeError: b\n"
+    assert captured.out == ""
+
+
+def test_ctrl_c_is_not_swallowed():
+    def interrupted(question, *args, **options):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        main(ARGS, stdio_runner=interrupted)
