@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_client_lab import (
     LAB_COLLECTION,
     SRC,
@@ -32,7 +33,7 @@ from labs.mcp_client_lab import (
     timed,
 )
 from tests.mcp_server_fixture import QUESTION
-from tests.mcp_test_helpers import leaf_exceptions, real_server_processes
+from tests.mcp_test_helpers import real_server_processes
 
 STUB_ANSWER = "STUB ANSWER from the lab"
 ASK = {"question": QUESTION, "k": 2, "doc_type": "primary"}
@@ -119,7 +120,7 @@ def main():
         say(f"timed out after {OVERALL_TIMEOUT} s (overall guard, not an SDK limit)")
         status = 1
     except Exception as exc:
-        for leaf in leaf_exceptions(exc):
+        for leaf in exception_leaves(exc):
             say(f"failed: {type(leaf).__name__}: {leaf}")
         status = 1
     finally:

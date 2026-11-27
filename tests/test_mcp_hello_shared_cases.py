@@ -12,12 +12,12 @@ import pytest
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_hello_server import mcp
 from tests.mcp_test_helpers import (
     REPO_ROOT,
     hello_http_server,
     hello_server_processes,
-    leaf_exceptions,
 )
 
 PARAMS = StdioServerParameters(
@@ -115,7 +115,7 @@ def test_unknown_resource_escaping_the_client_block_is_wrapped(open_client):
         run(open_client, action)
 
     assert hasattr(info.value, "exceptions")  # a (nested) exception group, not a bare MCPError
-    leaves = list(leaf_exceptions(info.value))
+    leaves = list(exception_leaves(info.value))
     assert len(leaves) == 1
     assert isinstance(leaves[0], MCPError)
     assert leaves[0].error.code == -32602

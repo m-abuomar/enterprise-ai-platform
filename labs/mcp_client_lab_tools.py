@@ -22,6 +22,7 @@ import ollama
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_client_lab import (
     LAB_COLLECTION,
     SRC,
@@ -31,7 +32,7 @@ from labs.mcp_client_lab import (
     production_counts,
     say,
 )
-from tests.mcp_test_helpers import leaf_exceptions, real_server_processes
+from tests.mcp_test_helpers import real_server_processes
 
 MODEL = "llama3.2"
 QUESTIONS = [
@@ -118,7 +119,7 @@ async def scenario():
             try:
                 await one(label, question, tools, schemas, session, llm)
             except Exception as exc:
-                for leaf in leaf_exceptions(exc):
+                for leaf in exception_leaves(exc):
                     say(f"{label}: failed: {type(leaf).__name__}: {str(leaf)[:300]}")
     say(f"client block took {time.perf_counter() - start:.2f} s")
 
@@ -139,7 +140,7 @@ def main():
         say(f"timed out after {OVERALL_TIMEOUT} s (overall guard, not an SDK limit)")
         status = 1
     except Exception as exc:
-        for leaf in leaf_exceptions(exc):
+        for leaf in exception_leaves(exc):
             say(f"failed: {type(leaf).__name__}: {leaf}")
         status = 1
     finally:

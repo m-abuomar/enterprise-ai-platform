@@ -24,10 +24,11 @@ from mcp.client.stdio import stdio_client
 import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
+from eai.mcp.client.consumer import exception_leaves
 from eai.settings import DeploymentSettings
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.mcp_server_fixture import CORPUS, QUESTION
-from tests.mcp_test_helpers import leaf_exceptions, real_server_processes
+from tests.mcp_test_helpers import real_server_processes
 
 LAB_COLLECTION = "lab_2_3_2_client"
 PRODUCTION = "capstone_docs"
@@ -148,7 +149,7 @@ def main():
         say(f"timed out after {OVERALL_TIMEOUT} s (overall guard, not an SDK limit)")
         status = 1
     except Exception as exc:
-        for leaf in leaf_exceptions(exc):
+        for leaf in exception_leaves(exc):
             say(f"failed: {type(leaf).__name__}: {leaf}")
         status = 1
     finally:
