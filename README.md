@@ -758,7 +758,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Real server: raw HTTP requests and header rules (`live`) | `test_mcp_server_http_raw.py` |
 | Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `test_mcp_server_errors.py` |
 | The Ollama stub for the `ask` tests | `test_ollama_stub.py` (the stub is `ollama_stub.py`) |
-| The client: consumer, stdio, streamable HTTP, command line | `test_mcp_client_consumer.py`, `test_mcp_client_stdio.py`, `test_mcp_client_streamable_http.py`, `test_mcp_client_cli.py` |
+| The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `test_mcp_client_consumer.py`, `test_mcp_client_transport_base.py`, `test_mcp_client_stdio.py`, `test_mcp_client_streamable_http.py`, `test_mcp_client_cli.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
 | Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `ollama_stub.py`, `paths.py` |
 
@@ -835,7 +835,10 @@ enterprise-ai-platform/
 │       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6)
 │       ├── mcp/
 │       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py
-│       │   └── client/             # MCP client (Story 2.3): consumer.py, stdio.py, streamable_http.py
+│       │   └── client/             # MCP client (Story 2.3): consumer.py (the call sequence), __main__.py (the command line)
+│       │       └── transport/            # how the client reaches the server (2.3.7)
+│       │           ├── base.py           # Connection base class, registry (register_connection, get_connection)
+│       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
 │       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —
