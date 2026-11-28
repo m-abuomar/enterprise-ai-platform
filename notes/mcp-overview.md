@@ -823,7 +823,29 @@ Single local runs, 2026-11-25.
 - `src/eai/mcp/server/server.py` became `app.py` with `git mv` (a 100% rename); `create_server`, `build_parser` and `main` stay in it. Design judgment: `eai.mcp.server.server` repeated itself. The names producer, generator and handler were considered and rejected: MCP calls the two sides client and server; "consumer" is what `eai.mcp.client.consumer` does, and this module is not a producer; "handler" suggests per-request code, which lives in `tools.py` and `resources.py`.
 - 8 files were edited besides the move (27 insertions and 27 deletions in all): the import in `__main__.py`, the labs host script and the two live test files, the import and the test alias in the registration and surface tests (`server_module` became `app_module`), a docstring in `resources.py` that named the file, and `tests/test_mcp_package_paths.py`, which now pins `eai.mcp.server.app` and checks that `eai.mcp.server.server` is gone (16 tests). The logger name `eai.mcp.server` did not change.
 - Checks: `ruff check` and `ruff format --check` clean (191 files); `make test-fast` 661 passed, 84 deselected in 160.58 s (660 before plus the new `OLD_MODULES` case); the three live files 69 passed in 360.81 s with 0 leftover server processes; CI 738 passed, 6 skipped, 1 xfailed in 271.02 s. The full suite and the golden-set evaluation were not run again, because nothing in retrieval or generation changed (decision).
-- Not done: moving `build_parser` and `main` into `__main__.py`, as the client does, with the registration kept in a separate module. The layouts of the two packages differ (the server's command line is in `app.py`, the client's in `__main__.py`); this option is on the 2.3.6 review list.
+- Not done: moving `build_parser` and `main` into `__main__.py`, as the client does, with the registration kept in a separate module. The layouts of the two packages differ (the server's command line is in `app.py`, the client's in `__main__.py`); the 2.3.6 review decided to keep them (see the Review part below).
+
+### Review (2.3.6, part b)
+Single local runs, 2026-11-27 and 2026-11-28, on the branch `review/2.3.6-mcp-notes-readme-changelog`. The review went through the duplication list; each case was decided separately, and cases were merged only where they were really shared.
+
+Done:
+- `leaf_exceptions` (a test helper) and `exception_leaves` (in the client) were the same recursion. The helper was deleted, and its users (the hello shared cases and four lab scripts) import `exception_leaves` from `eai.mcp.client.consumer`. The tests now depend on the client package for this one function; that module imports only the SDK and the standard library, and a test pins this.
+- The two inline copies of the stdio server parameters (the shared cases and the unreachable-model test) use `fixture_server_params`, and the imports that became unused (`os`, `sys`, `SRC`, `StdioServerParameters`) went with them. `stdio.server_parameters` stays: it is the client's own default (the process environment only, with no `PYTHONPATH` and no collection setting). The hello `PARAMS`, the `-c` child in `tests/test_mcp_client_stdio.py` and the lab scripts stay, because they start other servers or are history.
+- Names: `ask_through_server` became `ask_through_stdio` and `ask_through_streamable_http` became `ask_through_http` (the module stays `streamable_http.py`, because a module named `http.py` would shadow the standard library module). The `main()` keywords `runner` and `url_runner` became `stdio_runner` and `http_runner`, and the CLI test helpers became `fake_stdio_runner` and `fake_http_runner`. The 2.3.4 section above keeps the names that were true then.
+- `tests/test_mcp_client_cli_unexpected.py` (3 tests, 4 cases) was merged into `tests/test_mcp_client_cli.py`, and its comment that pointed at the removed helper was reworded.
+
+Kept, with the reason (design judgment):
+- The test file names (`test_mcp_server_*`, `mcp_server_fixture.py`): they describe the MCP server tests and still read correctly next to `eai.mcp.server`; a rename would touch many files and the README table.
+- The layout difference between the two packages (the server's command line in `app.py`, the client's in `__main__.py`): moving `build_parser` and `main` would change about 15 lines of patch targets in the registration tests for symmetry only.
+- The five `FakeAdapter` classes and the base folder constant in `tests/test_path_constants.py`: unchanged from the 2.2.6 decision.
+
+Checks:
+- The non-live MCP tests (`tests/test_mcp_*.py`, live tests deselected): 240 passed and 69 deselected after each of the three code commits, in 84.23 s, 136.01 s and 52.29 s. The spread of times is not explained.
+- Live files: the shared cases and the errors file 62 passed in 357.72 s after the helper change; the errors file 5 passed in 212.49 s after the renames; 0 leftover server processes both times.
+- `ruff check` and `ruff format --check` clean (191 files, then 190 after the merge of the two test files).
+
+Open for 2.3.7:
+- A plugin layout for the client transports (design judgment, the same pattern as the five plugin domains): a `transports` folder with a base class, a registration decorator and the two modules as registered classes, and `main()` picking the transport by `--url`. It would also merge the roughly 12 duplicated lines of the two `ask_through_*` functions behind two hooks (how to open the client, how to read a failure). It was not done here because it is a refactor with a new abstraction (about 15 files, the live files to re-run), the protocol revision in use has two transports (HTTP+SSE is deprecated), and the transport is chosen by `--url` and not by `config.yml`. Decided on 2026-11-28: do it in 2.3.7 as its own pull request after this one merges; the `main()` keywords above would then be replaced by a registry lookup.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
