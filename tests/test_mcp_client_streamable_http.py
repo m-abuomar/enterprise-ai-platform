@@ -18,7 +18,8 @@ from eai.mcp.client.consumer import (
     ToolFailed,
     exception_leaves,
 )
-from eai.mcp.client.streamable_http import ask_through_http, translate_failure
+from eai.mcp.client.transport.base import get_connection
+from eai.mcp.client.transport.connections.streamable_http import HttpConnection
 from tests.mcp_test_helpers import free_port
 
 # The bare name needs ruff's target version 3.11 (see tests/mcp_test_helpers.py).
@@ -27,11 +28,16 @@ ExceptionGroup = builtins.ExceptionGroup
 URL = "http://h.example:1/mcp"
 
 
+def translate_failure(exc, url, start_timeout, started):
+    """The mapping as one call: a connection to `url`, then translate."""
+    return HttpConnection(url).translate_failure(exc, start_timeout, started)
+
+
 def test_a_closed_port_is_reported_as_unreachable_with_the_url_and_exit_code_3():
     url = f"http://127.0.0.1:{free_port()}/mcp"
 
     with pytest.raises(ServerUnreachable) as info:
-        asyncio.run(asyncio.wait_for(ask_through_http("anything", url), 60))
+        asyncio.run(asyncio.wait_for(HttpConnection(url).ask("anything"), 60))
 
     assert info.value.exit_code == 3
     assert url in str(info.value)
@@ -105,7 +111,7 @@ def test_a_server_that_accepts_and_resets_the_connection_is_reported_as_unreacha
     thread.start()
     try:
         with pytest.raises(ServerUnreachable) as info:
-            asyncio.run(asyncio.wait_for(ask_through_http("anything", url), 60))
+            asyncio.run(asyncio.wait_for(HttpConnection(url).ask("anything"), 60))
     finally:
         stop.set()
         thread.join(timeout=5)
@@ -143,3 +149,11 @@ def test_exception_leaves_flattens_nested_groups_in_order():
 
     assert list(exception_leaves(group)) == [first, second, third]
     assert list(exception_leaves(first)) == [first]
+
+
+def test_the_http_connection_is_registered_under_the_name_http():
+    assert type(get_connection("http", url=URL)) is HttpConnection
+
+
+def test_the_url_setting_reaches_the_http_connection():
+    assert get_connection("http", url=URL).url == URL

@@ -16,6 +16,8 @@ import argparse
 import asyncio
 import sys
 
+# Importing the connections package registers every connection (stdio, http).
+import eai.mcp.client.transport.connections  # noqa: F401
 from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
     DEFAULT_SEARCH_TIMEOUT,
@@ -23,8 +25,7 @@ from eai.mcp.client.consumer import (
     ConsumerResult,
     exception_leaves,
 )
-from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT, ask_through_stdio
-from eai.mcp.client.streamable_http import ask_through_http
+from eai.mcp.client.transport.base import DEFAULT_START_TIMEOUT, get_connection
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -82,11 +83,7 @@ def format_result(result: ConsumerResult, show_hits: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(
-    argv: list[str] | None = None,
-    stdio_runner=ask_through_stdio,
-    http_runner=ask_through_http,
-) -> int:
+def main(argv: list[str] | None = None, connection_getter=get_connection) -> int:
     args = build_parser().parse_args(argv)
     options = {
         "k": args.k,
@@ -98,10 +95,10 @@ def main(
     }
     try:
         if args.url is not None:
-            running = http_runner(args.question, args.url, **options)
+            connection = connection_getter("http", url=args.url)
         else:
-            running = stdio_runner(args.question, **options)
-        result = asyncio.run(running)
+            connection = connection_getter("stdio")
+        result = asyncio.run(connection.ask(args.question, **options))
     except ConsumerError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return exc.exit_code

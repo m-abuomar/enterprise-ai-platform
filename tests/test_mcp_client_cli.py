@@ -1,4 +1,4 @@
-"""Tests for the command line of the MCP consumer (Story 2.3.3): a fake runner, no server.
+"""Tests for the command line of the MCP consumer (Story 2.3.3): a fake connection, no server.
 
 Exit codes, option names and the printed layout are literals on purpose.
 """
@@ -38,21 +38,29 @@ ARGS = ["--question", "anything"]
 URL_ARGS = ["--url", "http://h.example:1/mcp"]
 
 
-def fake_stdio_runner(result=RESULT, error=None):
-    calls = []
+def fake_connection_getter(result=RESULT, error=None):
+    """A stand-in for get_connection: records the names asked for and the questions asked."""
+    requests = []
+    asks = []
 
-    async def runner(question, **kwargs):
-        calls.append((question, kwargs))
-        if error is not None:
-            raise error
-        return result
+    class FakeConnection:
+        async def ask(self, question, **options):
+            asks.append((question, options))
+            if error is not None:
+                raise error
+            return result
 
-    runner.calls = calls
-    return runner
+    def getter(name, **settings):
+        requests.append((name, settings))
+        return FakeConnection()
+
+    getter.requests = requests
+    getter.asks = asks
+    return getter
 
 
 def test_success_prints_the_answer_and_the_unique_sources_and_returns_0(capsys):
-    code = main(["--question", QUESTION], stdio_runner=fake_stdio_runner())
+    code = main(["--question", QUESTION], connection_getter=fake_connection_getter())
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out == (
@@ -61,10 +69,12 @@ def test_success_prints_the_answer_and_the_unique_sources_and_returns_0(capsys):
     assert captured.err == ""
 
 
-def test_the_options_reach_the_runner_with_the_default_timeouts(capsys):
-    runner = fake_stdio_runner()
-    main(["--question", QUESTION, "--k", "3", "--doc-type", "primary"], stdio_runner=runner)
-    assert runner.calls == [
+def test_the_options_reach_the_connection_with_the_default_timeouts(capsys):
+    getter = fake_connection_getter()
+    argv = ["--question", QUESTION, "--k", "3", "--doc-type", "primary"]
+    main(argv, connection_getter=getter)
+    assert getter.requests == [("stdio", {})]
+    assert getter.asks == [
         (
             QUESTION,
             {
@@ -80,17 +90,17 @@ def test_the_options_reach_the_runner_with_the_default_timeouts(capsys):
 
 
 def test_options_left_out_are_passed_as_none(capsys):
-    runner = fake_stdio_runner()
-    main(["--question", QUESTION], stdio_runner=runner)
-    assert runner.calls[0][1]["k"] is None
-    assert runner.calls[0][1]["doc_type"] is None
+    getter = fake_connection_getter()
+    main(["--question", QUESTION], connection_getter=getter)
+    assert getter.asks[0][1]["k"] is None
+    assert getter.asks[0][1]["doc_type"] is None
 
 
-def test_the_timeout_options_reach_the_runner(capsys):
-    runner = fake_stdio_runner()
+def test_the_timeout_options_reach_the_connection(capsys):
+    getter = fake_connection_getter()
     argv = ["--question", QUESTION, "--start-timeout", "1", "--search-timeout", "2"]
-    main([*argv, "--ask-timeout", "3"], stdio_runner=runner)
-    kwargs = runner.calls[0][1]
+    main([*argv, "--ask-timeout", "3"], connection_getter=getter)
+    kwargs = getter.asks[0][1]
     assert (kwargs["start_timeout"], kwargs["search_timeout"], kwargs["ask_timeout"]) == (
         1.0,
         2.0,
@@ -99,11 +109,11 @@ def test_the_timeout_options_reach_the_runner(capsys):
 
 
 def test_show_hits_asks_for_hits_and_prints_them_after_the_sources(capsys):
-    runner = fake_stdio_runner()
-    code = main(["--question", QUESTION, "--show-hits"], stdio_runner=runner)
+    getter = fake_connection_getter()
+    code = main(["--question", QUESTION, "--show-hits"], connection_getter=getter)
     captured = capsys.readouterr()
     assert code == 0
-    assert runner.calls[0][1]["with_hits"] is True
+    assert getter.asks[0][1]["with_hits"] is True
     assert captured.out.endswith(
         "\nSearch hits (raw vector order):\n"
         "- dev-environment.md chunk 0 distance 0.3281\n"
@@ -113,13 +123,14 @@ def test_show_hits_asks_for_hits_and_prints_them_after_the_sources(capsys):
 
 def test_no_sources_prints_none(capsys):
     empty = ConsumerResult(answer="x", sources=[], contexts=[])
-    main(["--question", QUESTION], stdio_runner=fake_stdio_runner(empty))
+    main(["--question", QUESTION], connection_getter=fake_connection_getter(empty))
     assert capsys.readouterr().out == "x\n\nSources: (none)\n"
 
 
 def test_a_tool_error_returns_1_and_prints_the_server_message_to_stderr(capsys):
     message = "Error executing tool ask: unknown doc_type 'nope'; use 'primary' or 'meta'"
-    code = main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=ToolFailed(message)))
+    getter = fake_connection_getter(error=ToolFailed(message))
+    code = main(["--question", QUESTION], connection_getter=getter)
     captured = capsys.readouterr()
     assert code == 1
     assert captured.out == ""
@@ -128,24 +139,27 @@ def test_a_tool_error_returns_1_and_prints_the_server_message_to_stderr(capsys):
 
 def test_a_server_that_failed_to_start_returns_3(capsys):
     error = ServerStartFailed("the server closed the connection before answering")
-    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 3
+    getter = fake_connection_getter(error=error)
+    assert main(["--question", QUESTION], connection_getter=getter) == 3
     assert "closed the connection" in capsys.readouterr().err
 
 
 def test_a_timeout_returns_4(capsys):
     error = ConsumerTimeout("ask did not answer within 5 s")
-    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 4
+    getter = fake_connection_getter(error=error)
+    assert main(["--question", QUESTION], connection_getter=getter) == 4
     assert capsys.readouterr().err == "Error: ask did not answer within 5 s\n"
 
 
 def test_an_unexpected_result_returns_4(capsys):
     error = UnexpectedResult("ask returned no answer, sources or contexts")
-    assert main(["--question", QUESTION], stdio_runner=fake_stdio_runner(error=error)) == 4
+    getter = fake_connection_getter(error=error)
+    assert main(["--question", QUESTION], connection_getter=getter) == 4
 
 
 def test_a_missing_question_exits_2(capsys):
     with pytest.raises(SystemExit) as caught:
-        main([], stdio_runner=fake_stdio_runner())
+        main([], connection_getter=fake_connection_getter())
     assert caught.value.code == 2
 
 
@@ -163,34 +177,15 @@ def test_the_module_runs_and_prints_its_help():
     assert "--url" in done.stdout
 
 
-def fake_http_runner(result=RESULT, error=None):
-    calls = []
-
-    async def runner(question, url, **kwargs):
-        calls.append((question, url, kwargs))
-        if error is not None:
-            raise error
-        return result
-
-    runner.calls = calls
-    return runner
-
-
-def test_url_sends_the_question_the_url_and_the_options_to_the_http_runner_only(capsys):
-    stdio_runner = fake_stdio_runner()
-    http_runner = fake_http_runner()
+def test_url_asks_for_the_http_connection_with_the_url_and_sends_it_the_options(capsys):
+    getter = fake_connection_getter()
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
-    code = main(
-        [*argv, "--k", "2", "--doc-type", "primary"],
-        stdio_runner=stdio_runner,
-        http_runner=http_runner,
-    )
+    code = main([*argv, "--k", "2", "--doc-type", "primary"], connection_getter=getter)
     assert code == 0
-    assert stdio_runner.calls == []
-    assert http_runner.calls == [
+    assert getter.requests == [("http", {"url": "http://127.0.0.1:3001/mcp"})]
+    assert getter.asks == [
         (
             QUESTION,
-            "http://127.0.0.1:3001/mcp",
             {
                 "k": 2,
                 "doc_type": "primary",
@@ -206,18 +201,18 @@ def test_url_sends_the_question_the_url_and_the_options_to_the_http_runner_only(
     )
 
 
-def test_without_url_the_http_runner_is_not_used(capsys):
-    stdio_runner = fake_stdio_runner()
-    http_runner = fake_http_runner()
-    assert main(["--question", QUESTION], stdio_runner=stdio_runner, http_runner=http_runner) == 0
-    assert len(stdio_runner.calls) == 1
-    assert http_runner.calls == []
+def test_without_url_only_the_stdio_connection_is_requested(capsys):
+    getter = fake_connection_getter()
+    assert main(["--question", QUESTION], connection_getter=getter) == 0
+    assert getter.requests == [("stdio", {})]
+    assert len(getter.asks) == 1
 
 
 def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys):
     message = "could not connect to http://127.0.0.1:3001/mcp (All connection attempts failed)"
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
-    code = main(argv, http_runner=fake_http_runner(error=ServerUnreachable(message)))
+    getter = fake_connection_getter(error=ServerUnreachable(message))
+    code = main(argv, connection_getter=getter)
     captured = capsys.readouterr()
     assert code == 3
     assert captured.out == ""
@@ -225,15 +220,11 @@ def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys
 
 
 # An exception no transport module maps ends as one Error line and exit code 4 (2.3.4).
-@pytest.mark.parametrize(
-    ("extra", "runner_name"),
-    [([], "stdio_runner"), (URL_ARGS, "http_runner")],
-)
-def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, runner_name, capsys):
-    async def failing(question, *args, **options):
-        raise ValueError("boom")
+@pytest.mark.parametrize("extra", [[], URL_ARGS])
+def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, capsys):
+    getter = fake_connection_getter(error=ValueError("boom"))
 
-    code = main(ARGS + extra, **{runner_name: failing})
+    code = main(ARGS + extra, connection_getter=getter)
 
     captured = capsys.readouterr()
     assert code == 4
@@ -242,13 +233,9 @@ def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, runn
 
 
 def test_the_exceptions_at_the_bottom_of_a_group_are_named(capsys):
-    async def failing(question, *args, **options):
-        raise ExceptionGroup(
-            "outer",
-            [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")],
-        )
+    error = ExceptionGroup("outer", [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")])
 
-    code = main(ARGS + URL_ARGS, http_runner=failing)
+    code = main(ARGS + URL_ARGS, connection_getter=fake_connection_getter(error=error))
 
     captured = capsys.readouterr()
     assert code == 4
@@ -257,8 +244,7 @@ def test_the_exceptions_at_the_bottom_of_a_group_are_named(capsys):
 
 
 def test_ctrl_c_is_not_swallowed():
-    def interrupted(question, *args, **options):
-        raise KeyboardInterrupt
+    getter = fake_connection_getter(error=KeyboardInterrupt())
 
     with pytest.raises(KeyboardInterrupt):
-        main(ARGS, stdio_runner=interrupted)
+        main(ARGS, connection_getter=getter)

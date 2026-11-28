@@ -23,10 +23,19 @@ NEW_MODULES = [
     "eai.mcp.server.resources",
     "eai.mcp.client",
     "eai.mcp.client.consumer",
+    "eai.mcp.client.transport",
+    "eai.mcp.client.transport.base",
+    "eai.mcp.client.transport.connections",
+    "eai.mcp.client.transport.connections.stdio",
+    "eai.mcp.client.transport.connections.streamable_http",
+]
+OLD_MODULES = [
+    "eai.mcp_server",
+    "eai.mcp_client",
+    "eai.mcp.server.server",
     "eai.mcp.client.stdio",
     "eai.mcp.client.streamable_http",
 ]
-OLD_MODULES = ["eai.mcp_server", "eai.mcp_client", "eai.mcp.server.server"]
 
 
 @pytest.mark.parametrize("name", NEW_MODULES)
