@@ -29,7 +29,7 @@ from eai.mcp.client.consumer import (
     exception_leaves,
     run_question,
 )
-from eai.mcp.client.stdio import DEFAULT_START_TIMEOUT
+from eai.mcp.client.transport.base import DEFAULT_START_TIMEOUT
 
 
 def translate_failure(

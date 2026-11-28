@@ -13,7 +13,8 @@ import pytest
 from mcp import MCPError, StdioServerParameters
 
 from eai.mcp.client.consumer import ConsumerTimeout, ServerStartFailed, ToolFailed
-from eai.mcp.client.stdio import ask_through_stdio, stderr_tail, translate_failure
+from eai.mcp.client.transport.base import get_connection
+from eai.mcp.client.transport.connections.stdio import StdioConnection, stderr_tail
 from tests.mcp_test_helpers import find_processes
 
 QUESTION = "Should I create a venv inside the Dev Container?"
@@ -25,6 +26,13 @@ class Group(Exception):
     def __init__(self, *exceptions):
         super().__init__("group")
         self.exceptions = exceptions
+
+
+def translate_failure(exc, stderr_text, start_timeout, started):
+    """The mapping as one call: a connection that captured `stderr_text`, then translate."""
+    connection = StdioConnection()
+    connection.stderr_text = stderr_text
+    return connection.translate_failure(exc, start_timeout, started)
 
 
 def test_connection_closed_becomes_exit_3_with_the_server_stderr():
@@ -74,7 +82,7 @@ def child(code):
 def test_a_child_that_dies_shows_its_stderr_and_exits_3():
     params = child("import sys; sys.stderr.write('boom from the child\\n'); sys.exit(1)")
     with pytest.raises(ServerStartFailed) as caught:
-        asyncio.run(asyncio.wait_for(ask_through_stdio(QUESTION, params=params), 60))
+        asyncio.run(asyncio.wait_for(StdioConnection(params=params).ask(QUESTION), 60))
     assert caught.value.exit_code == 3
     assert "Connection closed" in str(caught.value)
     assert "boom from the child" in str(caught.value)
@@ -83,12 +91,20 @@ def test_a_child_that_dies_shows_its_stderr_and_exits_3():
 def test_a_child_that_never_answers_hits_the_start_limit_and_is_not_left_running():
     params = child("import time; time.sleep(987)")
     with pytest.raises(ConsumerTimeout) as caught:
-        asyncio.run(
-            asyncio.wait_for(ask_through_stdio(QUESTION, params=params, start_timeout=1.0), 60)
-        )
+        connection = StdioConnection(params=params)
+        asyncio.run(asyncio.wait_for(connection.ask(QUESTION, start_timeout=1.0), 60))
     assert caught.value.exit_code == 4
     assert str(caught.value) == "the server did not start within 1 s"
     deadline = time.time() + 5
     while find_processes("sleep(987)") and time.time() < deadline:
         time.sleep(0.2)
     assert find_processes("sleep(987)") == []
+
+
+def test_the_stdio_connection_is_registered_under_the_name_stdio():
+    assert type(get_connection("stdio")) is StdioConnection
+
+
+def test_the_params_setting_reaches_the_stdio_connection():
+    params = child("pass")
+    assert get_connection("stdio", params=params).params is params
