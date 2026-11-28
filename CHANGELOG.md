@@ -237,6 +237,8 @@ All notable changes to this project will be documented in this file.
   - `python -m eai.mcp_server` -> `python -m eai.mcp.server` and `python -m eai.mcp_client` -> `python -m eai.mcp.client` in the Makefile, the README, `scripts/mcp-inspect.sh`, the labs scripts and the tests; the process-scan marker is `-m eai.mcp.server` and the logger name is `eai.mcp.server`
   - test file names (`test_mcp_server_*`, `test_mcp_client_*`, `mcp_server_fixture.py`) and the labs file names were kept; `notes/`, this file and `docs/` keep the old names in their history
 - `make mcp-server` in HTTP mode runs `docker compose exec` without `-T`, so Ctrl+C reaches the server (with `-T` a server process stayed running after Ctrl+C in two runs, cause not observed); the command needs a terminal, and stdio keeps `-T` (2.3.4)
+- MCP client entry points named after their transport (2.3.6): `ask_through_server` -> `ask_through_stdio` and `ask_through_streamable_http` -> `ask_through_http` (the module stays `streamable_http.py`); the `main()` keywords `runner` and `url_runner` -> `stdio_runner` and `http_runner`; the CLI test helpers `fake_runner` and `fake_url_runner` -> `fake_stdio_runner` and `fake_http_runner`
+- Test helpers (2.3.6): `leaf_exceptions` removed from `tests/mcp_test_helpers.py` (the tests and the lab scripts use `exception_leaves` from `eai.mcp.client.consumer`); the shared cases and the unreachable-model test use `fixture_server_params`; `tests/test_mcp_client_cli_unexpected.py` merged into `tests/test_mcp_client_cli.py`
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
