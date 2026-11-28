@@ -74,7 +74,7 @@ def translate_failure(
     return None
 
 
-async def ask_through_server(
+async def ask_through_stdio(
     question: str,
     *,
     k: int | None = None,

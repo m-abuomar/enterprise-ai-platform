@@ -13,7 +13,7 @@ import pytest
 from mcp import MCPError, StdioServerParameters
 
 from eai.mcp.client.consumer import ConsumerTimeout, ServerStartFailed, ToolFailed
-from eai.mcp.client.stdio import ask_through_server, stderr_tail, translate_failure
+from eai.mcp.client.stdio import ask_through_stdio, stderr_tail, translate_failure
 from tests.mcp_test_helpers import find_processes
 
 QUESTION = "Should I create a venv inside the Dev Container?"
@@ -74,7 +74,7 @@ def child(code):
 def test_a_child_that_dies_shows_its_stderr_and_exits_3():
     params = child("import sys; sys.stderr.write('boom from the child\\n'); sys.exit(1)")
     with pytest.raises(ServerStartFailed) as caught:
-        asyncio.run(asyncio.wait_for(ask_through_server(QUESTION, params=params), 60))
+        asyncio.run(asyncio.wait_for(ask_through_stdio(QUESTION, params=params), 60))
     assert caught.value.exit_code == 3
     assert "Connection closed" in str(caught.value)
     assert "boom from the child" in str(caught.value)
@@ -84,7 +84,7 @@ def test_a_child_that_never_answers_hits_the_start_limit_and_is_not_left_running
     params = child("import time; time.sleep(987)")
     with pytest.raises(ConsumerTimeout) as caught:
         asyncio.run(
-            asyncio.wait_for(ask_through_server(QUESTION, params=params, start_timeout=1.0), 60)
+            asyncio.wait_for(ask_through_stdio(QUESTION, params=params, start_timeout=1.0), 60)
         )
     assert caught.value.exit_code == 4
     assert str(caught.value) == "the server did not start within 1 s"

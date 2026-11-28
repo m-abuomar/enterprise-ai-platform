@@ -712,19 +712,176 @@ The pages came from search results and were not opened in full. No host was trie
 - Which protocol revision each host speaks, whether any host works with this server, and the licence or plan of each: none was read or tried.
 - Whether the reranker model is available on CI, and whether `errlog` captures the start-up failure (not tried).
 
+## Story 2.3 build and test (2.3.3 to 2.3.6)
+Naming: the packages were `eai.mcp_server` and `eai.mcp_client` until 2.3.5. They are `eai.mcp.server` and `eai.mcp.client` now, and in 2.3.6 the module `eai.mcp.server.server` became `eai.mcp.server.app`. The sections above this one, and the commands in them, keep the names that were true when they were written.
+
+Source: the hand-over files written at the end of 2.3.4 and 2.3.5 and in the first part of 2.3.6, which record the Jira comments, the command output and the decisions. Every figure is a single local run taken at the time (CI figures are marked); none was re-measured while this section was written. Code is described as those files describe it, except where a line says "read in code" (read in 2.3.6 from the Makefile and from `src/eai/mcp/client/__main__.py`).
+
+### Consumer (2.3.3, PR #150)
+- Package `src/eai/mcp/client/` (built as `src/eai/mcp_client/`): a docstring-only `__init__.py` and the modules `consumer.py`, `stdio.py`, `streamable_http.py` (added in 2.3.4) and `__main__.py`. A test checks that a fresh process importing the consumer loads none of `chromadb`, `sentence_transformers` and `torch`.
+- `run_question(session, question, ...)` works over any object with `list_tools()` and `call_tool(...)`, so the tests use a fake session. It lists the tools, then calls `ask`; with `with_hits` it calls `search` first and keeps the hits. It returns the answer, the sources, the contexts and the hits. The defaults are 60 s for `search`, 300 s for `ask` and 150 s for the server to start. **Estimate**: they were chosen above the times seen in 2.3.2, not derived from a measurement of their own.
+- The error classes carry the exit code: `ToolFailed` 1, `ServerStartFailed` 3, `ServerUnreachable` 3 (added in 2.3.4), `ConsumerTimeout` 4 (an MCP error with code -32001 becomes "<tool> did not answer within <n> s"), `UnexpectedResult` 4 and `ConsumerError` 4.
+- `stdio.py` turns the SDK's `MCPError(-32000, "Connection closed")` from a server that died at start-up into `ServerStartFailed` with the last 15 non-empty stderr lines, because the SDK client reports nothing else. A timeout before the connect becomes `ConsumerTimeout`.
+- `python -m eai.mcp.client --question Q [--k N] [--doc-type T] [--show-hits] [--url URL] [--start-timeout S] [--search-timeout S] [--ask-timeout S]`. The answer goes to stdout, then a blank line and `Sources:` with the unique names in order (or `Sources: (none)`); with `--show-hits` a list of search hits in raw vector order follows. Errors go to stderr as one `Error:` line. **Read in code.**
+- `make mcp-ask QUESTION='...' [K=] [DOC_TYPE=] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=<url>]` runs the client in the app container with `docker compose exec -T`. Make reports any non-zero exit of the client as its own status 2. **Read in code.**
+- Design change from the 2.3.2 plan (design judgment): `ask` is the default call and `search` is optional behind `--show-hits`. A model-driven loop was not built: the local 3B model made 4 unusable calls out of 4 in 2.3.2 (single setup).
+- Tests: `tests/test_mcp_client_consumer.py` (21 tests) and `tests/test_mcp_client_stdio.py` (8 tests, including two real child processes that are not the server). Tool names, argument names, timeouts and exit codes are literals.
+
+Real runs on the fixture collection (single runs, 2026-11-21):
+
+| Run | Result |
+|---|---|
+| success, `K=2 DOC_TYPE=primary SHOW_HITS=true` | exit 0 in 124 s; sources `dev-environment.md` and `cooking.md`; raw hits `dev-environment.md` chunk 0 (distance 0.3281) and `gardening.md` chunk 0 (distance 1.7056) |
+| a bad `doc_type` | exit 1 in 40 s |
+| a collection that does not exist | exit 3 in 25 s |
+| `--ask-timeout 5` | exit 4 in 36 s |
+
+CI for PR #150: 691 passed, 5 skipped, 1 xfailed in 412.60 s (single run).
+
+### Ask coverage and HTTP (2.3.4, PR #151)
+Figures are single runs from 2026-11-22 to 2026-11-24, local unless marked.
+
+What was built:
+- `tests/ollama_stub.py`: a small HTTP stub that stands in for Ollama's chat endpoint. `ollama_stub()` yields its URL and the list of requests it received, and `STUB_ANSWER` is the fixed reply. `tests/test_ollama_stub.py` has 2 tests.
+- `tests/test_mcp_server_errors.py` has 5 tests, all marked `live`: the two failure tests from 2.2.5, a stdio `ask` test and an HTTP `ask` test that point `OLLAMA_HOST` at the stub, and a real-model `ask` test. The real-model test skips when Ollama is unreachable or the model is not pulled; its skip check lists the models through the Ollama client and matches a name prefix, so it loads no model. The HTTP test starts the real server over HTTP on a free port; the stub received exactly one chat request, which shows the environment variable reached the server process. The assertions are literals that do not depend on the model's wording (from the sub-task text).
+- Server: a `--host` argument (default 127.0.0.1) passed to the SDK's `run`, and `MCP_HOST` in `make mcp-server`. Compose: the `app` service publishes `127.0.0.1:3001:3001`, so the host side stays loopback. HTTP mode of `make mcp-server` runs `docker compose exec` without `-T`, so the command needs a terminal; stdio keeps `-T` so that stdout carries only the protocol. To reach the server from the host terminal use `make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0` (**read in code**: the Makefile comment).
+- Client: `streamable_http.py` with `ask_through_streamable_http`, the `--url` option and `MCP_URL`, `ServerUnreachable` (exit 3), and `exception_leaves` in `consumer.py`, which flattens the nested exception groups the SDK raises.
+- Error mapping (`translate_failure` in `streamable_http.py`): a `ConsumerError` leaf passes through; any `httpx2.NetworkError` leaf becomes `ServerUnreachable` with the text `<what> <url> (<ClassName>: <message>)`, where `<what>` is "could not connect to" only for a `ConnectError` before the session is up and "lost the connection to" otherwise; a `TimeoutError` before the session is up becomes `ConsumerTimeout`; anything else is re-raised and caught by `main()`, which prints `Error: <Class>: <message>` and returns 4.
+- Exit codes of `python -m eai.mcp.client`: 0 success; 1 tool error; 2 bad arguments; 3 the server failed to start or closed the connection, or with `--url` could not be reached; 4 a timeout, an unexpected result or any other exception. **Read in code.**
+
+Who can reach what. Two settings decide it: the address the server binds inside the container (`--host`) and the host side of the compose mapping (loopback). `0.0.0.0` is a bind setting ("all interfaces"), not an address a client connects to.
+
+| Client | Server bound to 127.0.0.1 inside | Server bound to 0.0.0.0 inside |
+|---|---|---|
+| Same container (tests, probes), `http://127.0.0.1:3001/mcp` | works (observed) | works (observed) |
+| Host terminal through the published port | no reply (observed) | works (observed) |
+| Another container on the compose network | not reachable (inference) | reachable, with no authentication (inference) |
+| Another machine or VM | not reachable (general knowledge) | only if the host side of the mapping is changed from loopback and a firewall allows it (general knowledge) |
+
+pytest runs inside the app container, so a test cannot reach the host side of the mapping; the host check is a recorded manual run. Programs on Windows outside WSL were not tested. Docker forwards a host request with a bridge source address (seen in the server log; the address is not recorded here).
+
+Results:
+- `ruff check` and `ruff format --check`: clean (189 files).
+- `make test-fast`: 645 passed, 84 deselected in 122.51 s (2m20.5s wall clock), against 616 passed, 81 deselected in 146.87 s before 2.3.4. The prediction of 29 new non-live tests (2 stub, 3 registration, 3 CLI, 17 streamable HTTP, 4 in the new CLI file) matched, and the deselected count rose by 3, the new live tests.
+- `tests/test_mcp_server_errors.py` with Ollama running: 5 passed in 176.33 s (3m10.46s wall clock), no skip. Earlier single runs: the stdio stub test took 97.08 s (the estimate was 40 to 70 s, so the estimate was wrong); the real-model test failed on its first run at the outer 300 s guard (the estimate was too tight) and passed after the limits were raised to 420 s inside and 600 s outside, in 196.05 s; the HTTP stub test took 57.76 s (the estimate was about 100 s). The limits stay estimates.
+- Skip paths run on purpose: `OLLAMA_HOST` on a closed port gave a skip whose reason names Ollama (64.81 s); an unknown model name in `EAI_LLM_MODEL_NAME` gave a skip whose reason names the missing model (41.86 s).
+- Production collection `capstone_docs`: 1177 total and 98 primary before and after the errors-file run; fixture collection `mcp_server_live_test` 6 both times. The reading was taken after `make test-fast`, so the pair brackets the errors-file run only.
+- CI for PR #151: 722 passed, 6 skipped, 1 xfailed in 362.26 s (PR #150: 691 passed, 5 skipped, 1 xfailed in 412.60 s). The change, +31 passed and +1 skipped, is 32, the count of new tests (29 non-live and 3 live). The numbers fit the two stub tests having run on CI and the real-model test being the extra skip. **Inference**: the per-test list of the CI log was not read, so it is also not known whether CI has the reranker and embedding models.
+- HTTP bind probes (a manual script that waits until the server answers inside the container and then asks from the host): the default host gave `inside=406 host=000`; `--host 0.0.0.0` gave `inside=406 host=400`. A plain GET got 406 from Python `urllib` and 400 from `curl`; the headers were not compared.
+- Host client over `--url` through the published port, on the production collection, k=2, primary: 76.6 s, exit 0, one source `dev-environment.md`. `make mcp-ask MCP_URL=http://127.0.0.1:3001/mcp K=2 DOC_TYPE=primary` with the client in the app container and the server in another terminal: 60.768 s, exit 0, an answer citing `dev-environment.md`. The whole `make mcp-ask` over stdio on the fixture took 232.67 s (earlier runs: 124 s, and 81.65 s for `ask` alone). The spread is not explained.
+- A stopped server behind the still-published port: before the fix the client printed a traceback ending in `httpx2.ReadError` and exited 1; after the fix it prints `Error: lost the connection to http://127.0.0.1:3001/mcp (ReadError: )` and exits 3. The message after the class name is empty, so the class name in the text is what makes it readable.
+- `httpx2` classes (read from the pinned `httpx2==2.16.0`): `ConnectError`, `ReadError`, `WriteError` and `CloseError` sit directly under `NetworkError`; `RemoteProtocolError` is under `ProtocolError`; `ReadTimeout` and `ConnectTimeout` are under `TimeoutException`. The tests cover made-up exceptions, a closed port, `ReadError`, `WriteError` and `CloseError` in both phases (before and after the session is up), `RemoteProtocolError` and `ReadTimeout` as not recognised, and a real socket server that accepts and resets. The last one passed; which `httpx2` class its leaf was is covered under 2.3.5.
+- Ctrl+C on `make mcp-server`: without `-T` the server shut down cleanly and no server process was left (three runs, the last one through make); with `-T` one server process stayed running in both earlier runs. The cause was not observed.
+- During an `ask` through `make mcp-ask MCP_URL=...` the server log showed the cross-encoder reranker model loading, with HEAD and GET requests to huggingface.co. What triggers the load, whether offline mode is set in the local app container and how long the load took were not checked.
+- The empty `/app` mount in the app container happened a fifth time on 2026-11-24 (a test run and a host client run earlier that evening were fine). `docker compose up -d --force-recreate --no-deps app` fixed it. The cause is still unknown.
+
+Decisions (mine, with the reason):
+- The scope stayed small: reaching the server from other machines is a separate follow-up story (see the Story 2.3 outcome).
+- Both `ask` variants exist: a stub test that runs everywhere and a real-model test that skips without Ollama.
+- Host port 3001 is shared with `make mcp-hello-server` in the host venv, so the two cannot run together (accepted).
+- Client modules are named after the transport (`streamable_http.py`); the CLI option stays `--url`.
+
+### Package rename and break checks (2.3.5, PRs #152 and #153)
+Single local runs, 2026-11-25, with Ollama running unless marked.
+
+Rename:
+- `eai.mcp_server` became `eai.mcp.server` and `eai.mcp_client` became `eai.mcp.client`: 32 files edited (29 Python files) and `git mv` of both packages; only a docstring `__init__.py` sits directly under `src/eai/mcp/`. `python -m eai.mcp.server` and `python -m eai.mcp.client` replace the old commands in the Makefile, the README, `scripts/mcp-inspect.sh`, the labs scripts and the tests. The process-scan marker is `-m eai.mcp.server`, and the logger name `eai.mcp.server` follows the package. Test file names (`test_mcp_server_*`, `test_mcp_client_*`, `mcp_server_fixture.py`) and the labs file names were kept on purpose.
+- Git shows `src/eai/mcp/server/__main__.py` as a delete plus a create, because the file is five lines and its edited lines fall under the similarity threshold. The content is fine.
+- `tests/test_mcp_package_paths.py` pins the new module paths, that the old paths are gone, the folder layout, that `import mcp` from the project folder reaches the SDK and that `python -m eai.mcp.server --help` runs (15 tests then, 16 now).
+- A grep for the dotted old name missed `from eai import mcp_server` (a space instead of a dot) and one test file failed at collection; the edit script now counts every form per file and refuses on a mismatch (all 32 counts matched).
+- `notes/`, `CHANGELOG.md` and `docs/` keep the old module names as history (decision); the naming line at the top of this part says so.
+- `import mcp` next to `eai/mcp/` (**single run**, Python 3.12 in the app container, a throwaway tree under /tmp): from the project folder, from `src/` and after `import eai.mcp` it reaches the SDK (the `mcp` package in site-packages); a `python -c` run with the working folder `src/eai`, and a script file inside `src/eai/`, resolve `mcp` to `eai/mcp` and shadow the SDK. Nothing in the repo starts from inside `src/eai/`. This is a known limitation, in the same family as the reason `streamable_http.py` is not called `http.py`.
+
+Deliberate breaks (a local branch that was never pushed; nothing was committed for them; each was undone with `git checkout -- <file>` and checked with a clean `git status --short`):
+
+| # | Break (file) | Failed (single run) |
+|---|---|---|
+| 1 | tool name `ask` changed to `ask_question` (`consumer.py`) | 16 of 21, 5 passed; four of the passes were wrong passes (same exception class and code, message fragment still matched). After PR #153 the same break fails 20 of 21; the one pass checks imports only |
+| 2 | `k` not put into the arguments (`consumer.py`) | 2 (the two `k` tests) |
+| 3 | `ask` returns without `contexts` (`tools.py`) | 2: `test_mcp_server_ask.py::test_ask_returns_answer_sources_and_contexts_only` and `test_mcp_server_surface.py::test_ask_returns_the_answer_sources_and_contexts` |
+| 4 | `translate_failure` maps only `ConnectError` (`streamable_http.py`) | 7: `ReadError`, `WriteError` and `CloseError` in both phases (6) plus the reset-socket test. So that test's leaf is a `NetworkError` but not a `ConnectError`; the exact class stays undetermined |
+| 5 | `host=args.host` removed from `server.run` (`server.py`, now `app.py`) | 2 (the default-host and the `--host 0.0.0.0` tests) |
+| 6 | the `main()` catch-all changed to catch only `ZeroDivisionError` (`client/__main__.py`) | 3; the Ctrl+C test passed |
+| 7 | `run_ask` without `tool_errors()` (`tools.py`) | 5: three in `test_mcp_server_ask.py` and both live error tests (73.25 s) |
+| 8 | scan marker `-m eai.mcp_server` (`mcp_test_helpers.py`) | 1: the real-server scan test (the hello-server scan test passed) |
+
+Finding: a test that asserts only an exception class, an exit code or a message fragment can pass for the wrong reason. Break 1 showed it for four consumer tests, and PR #153 made them assert the full error text (test-only change).
+
+Predictions that were wrong: break 1 (I predicted most tests would fail; four wrong passes were a surprise), break 4 (one more failure than the six I predicted), the time of the live run (I said 8 to 10 minutes; it took 349.94 s), the time of the full suite (I said 25 to 30 minutes; it took 1090.96 s) and the diff stat of the break-1 fix (I said 6 insertions; it was 4).
+
+Final checks:
+- `ruff check` and `ruff format --check`: clean (191 files).
+- `make test-fast` after the rename: 660 passed, 84 deselected in 149.07 s (2m29s); that is 645 before plus the 15 new tests.
+- The three live files that start the real server: 69 passed in 349.94 s (6m11s wall clock), no skips.
+- Full suite on main after both PRs: 742 passed, 1 xfailed, 1 xpassed in 1090.96 s (18m10s; 19m33s wall clock); 744 collected against 656 in 2.2.7; no skips. The xpass is the generation case with the unassisted weakness, as in earlier runs; the xfail is the long-standing retrieval marker in `tests/test_retrieval_quality.py`.
+- The golden-set evaluation (3 repeats, no output file): 7 pass, 0 fail, 2 xfail, 0 xpass, keyphrase 1.00, hit 1.00, recall 1.00, MRR 0.81, 0 flaky, in 6m58.220s (7m16s before); identical to the baseline.
+- Production collection `capstone_docs`: 1177 total and 98 primary before and after every run; fixture collection 6; 0 leftover server processes.
+- CI: PR #152 737 passed, 6 skipped, 1 xfailed in 479.61 s; PR #153 the same counts in 511.40 s (the 722 of PR #151 plus the 15 new tests; CI has no Ollama, hence the 6 skips).
+
+### Module rename to `app` (2.3.6, PR #154)
+Single local runs, 2026-11-25.
+- `src/eai/mcp/server/server.py` became `app.py` with `git mv` (a 100% rename); `create_server`, `build_parser` and `main` stay in it. Design judgment: `eai.mcp.server.server` repeated itself. The names producer, generator and handler were considered and rejected: MCP calls the two sides client and server; "consumer" is what `eai.mcp.client.consumer` does, and this module is not a producer; "handler" suggests per-request code, which lives in `tools.py` and `resources.py`.
+- 8 files were edited besides the move (27 insertions and 27 deletions in all): the import in `__main__.py`, the labs host script and the two live test files, the import and the test alias in the registration and surface tests (`server_module` became `app_module`), a docstring in `resources.py` that named the file, and `tests/test_mcp_package_paths.py`, which now pins `eai.mcp.server.app` and checks that `eai.mcp.server.server` is gone (16 tests). The logger name `eai.mcp.server` did not change.
+- Checks: `ruff check` and `ruff format --check` clean (191 files); `make test-fast` 661 passed, 84 deselected in 160.58 s (660 before plus the new `OLD_MODULES` case); the three live files 69 passed in 360.81 s with 0 leftover server processes; CI 738 passed, 6 skipped, 1 xfailed in 271.02 s. The full suite and the golden-set evaluation were not run again, because nothing in retrieval or generation changed (decision).
+- Not done: moving `build_parser` and `main` into `__main__.py`, as the client does, with the registration kept in a separate module. The layouts of the two packages differ (the server's command line is in `app.py`, the client's in `__main__.py`); the 2.3.6 review decided to keep them (see the Review part below).
+
+### Review (2.3.6, part b)
+Single local runs, 2026-11-27 and 2026-11-28, on the branch `review/2.3.6-mcp-notes-readme-changelog`. The review went through the duplication list; each case was decided separately, and cases were merged only where they were really shared.
+
+Done:
+- `leaf_exceptions` (a test helper) and `exception_leaves` (in the client) were the same recursion. The helper was deleted, and its users (the hello shared cases and four lab scripts) import `exception_leaves` from `eai.mcp.client.consumer`. The tests now depend on the client package for this one function; that module imports only the SDK and the standard library, and a test pins this.
+- The two inline copies of the stdio server parameters (the shared cases and the unreachable-model test) use `fixture_server_params`, and the imports that became unused (`os`, `sys`, `SRC`, `StdioServerParameters`) went with them. `stdio.server_parameters` stays: it is the client's own default (the process environment only, with no `PYTHONPATH` and no collection setting). The hello `PARAMS`, the `-c` child in `tests/test_mcp_client_stdio.py` and the lab scripts stay, because they start other servers or are history.
+- Names: `ask_through_server` became `ask_through_stdio` and `ask_through_streamable_http` became `ask_through_http` (the module stays `streamable_http.py`, because a module named `http.py` would shadow the standard library module). The `main()` keywords `runner` and `url_runner` became `stdio_runner` and `http_runner`, and the CLI test helpers became `fake_stdio_runner` and `fake_http_runner`. The 2.3.4 section above keeps the names that were true then.
+- `tests/test_mcp_client_cli_unexpected.py` (3 tests, 4 cases) was merged into `tests/test_mcp_client_cli.py`, and its comment that pointed at the removed helper was reworded.
+
+Kept, with the reason (design judgment):
+- The test file names (`test_mcp_server_*`, `mcp_server_fixture.py`): they describe the MCP server tests and still read correctly next to `eai.mcp.server`; a rename would touch many files and the README table.
+- The layout difference between the two packages (the server's command line in `app.py`, the client's in `__main__.py`): moving `build_parser` and `main` would change about 15 lines of patch targets in the registration tests for symmetry only.
+- The five `FakeAdapter` classes and the base folder constant in `tests/test_path_constants.py`: unchanged from the 2.2.6 decision.
+
+Checks:
+- The non-live MCP tests (`tests/test_mcp_*.py`, live tests deselected): 240 passed and 69 deselected after each of the three code commits, in 84.23 s, 136.01 s and 52.29 s. The spread of times is not explained.
+- Live files: the shared cases and the errors file 62 passed in 357.72 s after the helper change; the errors file 5 passed in 212.49 s after the renames; 0 leftover server processes both times.
+- `ruff check` and `ruff format --check` clean (191 files, then 190 after the merge of the two test files).
+
+Open for 2.3.7:
+- A plugin layout for the client transports (design judgment, the same pattern as the five plugin domains): a `transports` folder with a base class, a registration decorator and the two modules as registered classes, and `main()` picking the transport by `--url`. It would also merge the roughly 12 duplicated lines of the two `ask_through_*` functions behind two hooks (how to open the client, how to read a failure). It was not done here because it is a refactor with a new abstraction (about 15 files, the live files to re-run), the protocol revision in use has two transports (HTTP+SSE is deprecated), and the transport is chosen by `--url` and not by `config.yml`. Decided on 2026-11-28: do it in 2.3.7 as its own pull request after this one merges; the `main()` keywords above would then be replaced by a registry lookup.
+
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
 - Covered by unit tests with fakes and by live tests over memory, stdio and HTTP on a fixture collection of its own. The production collection was only read, by hand, in 2.2.4.
 - Not done: a real MCP host, the Qdrant and pgvector backends against real services, a deployment on a VM.
 
+## Outcome (Story 2.3)
+Written during 2.3.6; the review of open items in 2.3.7 can change the last two bullets.
+- A small client in the repository (`python -m eai.mcp.client`, `make mcp-ask`) answers one question through the server's `ask` tool and can show the `search` hits. It starts the server over stdio, or with `--url` connects to a server that is already running over streamable HTTP. Exit codes 0 to 4 are listed under 2.3.4.
+- The success path of `ask` is in the suite over stdio and over HTTP with a stub model, and with the real model in a test that skips without Ollama (single runs).
+- The server takes a host from `--host` (default 127.0.0.1) and the `app` service publishes `127.0.0.1:3001`; from the host terminal the server answered only when it was bound to 0.0.0.0 inside the container (single run).
+- The packages are `eai.mcp.server` and `eai.mcp.client`, and the server module is `app` (2.3.5, 2.3.6).
+- Eight deliberate breaks were run. One of them showed four tests that passed for the wrong reason; they now assert the full error text (PR #153).
+- Not done: a real MCP host (only documentation was read, in 2.3.2); reaching the server from other machines or from a VM; the Qdrant and pgvector backends.
+
+### Remote access is a planned follow-up
+The requirement behind it: any machine or host that has network access to the port, on the local app container (development and tests) and on a VM (deployment). It is out of Story 2.3 for these reasons:
+- The server has no authentication, and `ask` triggers the language model and, on the VMs, the Cloudflare daily allowance. The authentication work comes later in the plan (the README roadmap lists it as Stage 7).
+- The VM setup publishes only SSH and runs one-off containers, so a permanent server container would change it, and the server's start-up memory on the 952 MB VMs was never measured.
+- A reverse proxy (TLS, a key header, rate limits, an address allowlist) was considered and not built. It is untested, it overlaps the authentication work, it would cost memory (not measured), and TLS needs a certificate and a domain name (not checked).
+- Untested alternative (inference, from 2.3.2): stdio over SSH would reach the server without opening a port.
+
+Placement (design judgment, not settled): a new story after 2.5 in two parts, or a sub-task of 2.4 or 2.5 if one of them already covers deployment or HTTP exposure; their titles were not seen in this review. Part one, before authentication: bind and publish options, the Host-header question, an SSH-tunnel check and a VM service with a memory measurement, limited to a named address. Part two, after the authentication work: open the port to any host with authentication in front.
+
 ## Known limitations
 Each is tagged **measured**, **single run**, **estimate**, **untested**, **by design** or **read in code**.
 - Start-up is slow: the port opened after 27.5 s and 47.3 s (single runs), and imports took 16.7 to 35.8 s across runs; the cause of the variation was not found. **Measured.**
 - `ask` took 102.6 s over HTTP and 129.8 s over stdio on the production collection, one question and one run per path; the split between model loading and generation was not measured. **Single run.**
-- HTTP binds 127.0.0.1 only, and `main()` takes no host argument, so a VM needs a code change before it can be reached from outside. **Read in code.**
+- HTTP: `--host` defaults to 127.0.0.1 and is passed to the SDK (`MCP_HOST` in `make mcp-server`). A server bound to 127.0.0.1 inside the container got no reply from the host through the published port; bound to 0.0.0.0 it answered (single runs, 2.3.4). **Single run.**
+- There is no authentication, so anything that can reach the port can call `ask`; other machines and the VMs are out of scope until the follow-up story. **By design.**
+- `make mcp-server` in HTTP mode runs without `-T`, so it needs a terminal, and host port 3001 is shared with `make mcp-hello-server`, so the two cannot run together. **By design.**
 - `eai://chunks` returns the whole collection in one reply (about 460 KB for 886 chunks) with no pagination; the spec's pagination page lists no paginated read operation. **Measured** (size), **read live** (spec).
 - A chunk id is a content hash, so an id taken from a search result stops resolving after the source is edited; source plus index keeps resolving but may point at different text. **By design.**
-- The success path of `ask` over a transport is not in the automated suite (it needs a working model); it was run by hand over stdio and HTTP and through the Inspector CLI. The failure paths are covered: an unreachable model over stdio and an invalid mode in memory (`tests/test_mcp_server_errors.py`), and `ask` through the SDK client in memory (`tests/test_mcp_server_surface.py`). **Untested** for the success path.
+- The success path of `ask` is in the suite over stdio and over HTTP with a stub model on `OLLAMA_HOST` (the stub tests run without Ollama) and with the real model in a test that skips when Ollama is missing. The assertions avoid the answer wording by design. On CI the stub tests are inferred to run, from the counts; the per-test list was not read. **Single run.**
+- `import mcp` is shadowed by `eai/mcp` for a script started from inside `src/eai/`; the repository starts everything from the project folder or `src/`. **Single run.**
+- The consumer's default limits (60 s for `search`, 300 s for `ask`, 150 s to start) and the test limits (420 s inside, 600 s outside for the real-model test) are guesses; the first 300 s guard failed once. **Estimate.**
 - A hung model server and a missing model were never tried; no timeout was seen in the Ollama provider. **Untested.**
 - The unreachable-model test has no wait before its leftover-process check; it passed once. **Single run.**
 - `count()` and the four lookups were not run on Qdrant or pgvector. **Untested.**
@@ -737,7 +894,9 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 ## Open questions
 - Decided in 2.2.7: see the Open items review (2.2.7) section for what was closed, accepted or left open, and the deployment notes for the VM items.
 - Whether a walk up the folder tree is a safe way to find the base folder in the production image (cleanup story).
-- Whether the server should be deployed to a VM, and with which host argument.
+- Whether and how the server should be reachable from other machines and from a VM: a follow-up story, see "Remote access is a planned follow-up" under the Story 2.3 outcome.
+- Open after 2.3.4 and 2.3.5, none investigated: why `-T` leaves the server running after Ctrl+C; why a plain GET gets 406 from `urllib` and 400 from `curl`; why the server log shows session-ID lines under a revision without sessions; the spread of real-model times (60.8, 76.6 and over 300 s across runs; 124 and 232.67 s for the same `make mcp-ask`); why the stdio stub test took 97 s; the 14 to 27 s between pytest's time and the wall-clock time; skip runs of 42 to 65 s; what triggers the reranker load with requests to huggingface.co during an `ask`, whether offline mode is set in the local container and how long the load takes; which `httpx2` class the reset-socket test produced (a `NetworkError` that is not a `ConnectError`); the empty message after `ReadError:`; the fifth empty `/app` mount.
+- Open from 2.3.5: why CI time differs between pull requests (270.71 s for #145, then 452.43, 337.35, 533.03, 412.60, 362.26, 479.61, 511.40 and 271.02 s for #147 to #154); why the full suite took 1090.96 s against 1255.00 s in 2.2.7 although 88 more tests were collected; why the golden-set evaluation took 6m58s against 7m16s; whether anything other than a script started from inside `src/eai/` can shadow `import mcp`; whether CI has the reranker and embedding models.
 
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
@@ -754,3 +913,9 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.2.5 Test done: tests over real stdio and HTTP, error cases and the helpers (see the 2.2.5 section).
 - 2.2.6 Review done: cleanup, notes, README, CHANGELOG, portfolio and progress log (PR #146).
 - 2.2.7 Rest done: the Inspector was run against the real server, and the deferred items were closed, accepted or left open with a reason (see the 2.2.7 section here and in the deployment notes).
+- 2.3.1 Study done: the scope of Story 2.3 was read against what Story 2.2 delivered.
+- 2.3.2 Lab done: a stdio client, connect modes, model-chosen tool calls, a stub model and HTTP from the host were tried.
+- 2.3.3 Build done: the consumer, its command line and `make mcp-ask` (PR #150).
+- 2.3.4 Build done: stub and real-model `ask` tests, `--host`, the published loopback port and the HTTP consumer (PR #151).
+- 2.3.5 Test done: the packages renamed to `eai.mcp.server` and `eai.mcp.client`, the break table and the full checks (PRs #152 and #153).
+- 2.3.6 Review in progress: the server module renamed to `app` (PR #154); the notes, README, CHANGELOG, portfolio and progress log are being brought up to date.

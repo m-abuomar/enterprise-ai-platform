@@ -19,6 +19,7 @@ import time
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_client_lab import (
     LAB_COLLECTION,
     SRC,
@@ -30,7 +31,7 @@ from labs.mcp_client_lab import (
     timed,
 )
 from tests.mcp_server_fixture import QUESTION
-from tests.mcp_test_helpers import leaf_exceptions, real_server_processes
+from tests.mcp_test_helpers import real_server_processes
 
 SEARCH = {"query": QUESTION, "k": 2, "doc_type": "primary"}
 ASK = {"question": QUESTION, "k": 2, "doc_type": "primary"}
@@ -68,7 +69,7 @@ async def scenario(label, mode, short_ask):
                 say(f"{label}: is_error={result.is_error}")
             except Exception as exc:
                 elapsed = time.perf_counter() - t
-                for leaf in leaf_exceptions(exc):
+                for leaf in exception_leaves(exc):
                     say(f"{label}: 5 s limit, ask raised after {elapsed:.2f} s")
                     say(
                         f"{label}: {type(leaf).__name__} code={getattr(leaf, 'code', None)} "
@@ -85,7 +86,7 @@ def run(label, mode, short_ask, procs_before):
         say(f"{label}: timed out after {OVERALL_TIMEOUT} s (overall guard, not an SDK limit)")
         return 1
     except Exception as exc:
-        for leaf in leaf_exceptions(exc):
+        for leaf in exception_leaves(exc):
             say(f"{label}: failed: {type(leaf).__name__}: {leaf}")
         return 1
     finally:

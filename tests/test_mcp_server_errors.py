@@ -11,18 +11,16 @@ the test starts, with the stub (runs in CI).
 """
 
 import asyncio
-import os
-import sys
 import time
 from types import SimpleNamespace
 
 import ollama
 import pytest
-from mcp import Client, StdioServerParameters
+from mcp import Client
 from mcp.client.stdio import stdio_client
 
-from eai.mcp.client.stdio import ask_through_server
-from eai.mcp.client.streamable_http import ask_through_streamable_http
+from eai.mcp.client.stdio import ask_through_stdio
+from eai.mcp.client.streamable_http import ask_through_http
 from tests.mcp_server_fixture import (
     COLLECTION,
     QUESTION,
@@ -31,7 +29,6 @@ from tests.mcp_server_fixture import (
 )
 from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
 from tests.ollama_stub import STUB_ANSWER, ollama_stub
-from tests.paths import SRC
 
 pytestmark = pytest.mark.live
 
@@ -124,16 +121,7 @@ def test_mode_all_without_the_reranker_is_a_readable_tool_error():
 def test_an_unreachable_llm_is_a_readable_error_and_the_server_keeps_answering():
     build_fixture_collection()
     before = real_server_processes()
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "eai.mcp.server"],
-        env={
-            **os.environ,
-            "PYTHONPATH": str(SRC),
-            "EAI_MCP_COLLECTION": COLLECTION,
-            "OLLAMA_HOST": CLOSED_PORT_HOST,
-        },
-    )
+    params = fixture_server_params(ollama_host=CLOSED_PORT_HOST)
 
     async def go():
         async with Client(stdio_client(params)) as client:
@@ -161,7 +149,7 @@ def test_ask_over_stdio_returns_the_stub_answer_with_sources_and_contexts():
     before = real_server_processes()
 
     async def go(url):
-        return await ask_through_server(
+        return await ask_through_stdio(
             QUESTION, k=2, doc_type="primary", params=fixture_server_params(url)
         )
 
@@ -185,7 +173,7 @@ def test_ask_over_http_returns_the_stub_answer_with_sources_and_contexts(tmp_pat
     before = real_server_processes()
 
     async def go(port):
-        return await ask_through_streamable_http(
+        return await ask_through_http(
             QUESTION, f"http://127.0.0.1:{port}/mcp", k=2, doc_type="primary"
         )
 
@@ -210,7 +198,7 @@ def test_ask_over_stdio_with_the_real_model_returns_an_answer_with_sources_and_c
     before = real_server_processes()
 
     async def go():
-        return await ask_through_server(
+        return await ask_through_stdio(
             QUESTION,
             k=2,
             doc_type="primary",

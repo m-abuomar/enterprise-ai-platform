@@ -9,18 +9,21 @@ fixture collection, never the production one.
 
 import asyncio
 import json
-import os
-import sys
 import time
 from urllib.parse import quote
 
 import pytest
-from mcp import Client, MCPError, StdioServerParameters
+from mcp import Client, MCPError
 from mcp.client.stdio import stdio_client
 
-from tests.mcp_server_fixture import COLLECTION, DEV_CHUNK_ID, QUESTION, build_fixture_collection
+from tests.mcp_server_fixture import (
+    COLLECTION,
+    DEV_CHUNK_ID,
+    QUESTION,
+    build_fixture_collection,
+    fixture_server_params,
+)
 from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
-from tests.paths import SRC
 
 pytestmark = pytest.mark.live
 
@@ -106,11 +109,7 @@ def results(request, tmp_path_factory):
         server = create_server(context)
         return _run(lambda: Client(server))
     if request.param == "stdio":
-        params = StdioServerParameters(
-            command=sys.executable,
-            args=["-m", "eai.mcp.server"],
-            env={**os.environ, "PYTHONPATH": str(SRC), "EAI_MCP_COLLECTION": COLLECTION},
-        )
+        params = fixture_server_params()
         out = _run(lambda: Client(stdio_client(params)))
         _wait_for_no_new_servers(before)
         return out

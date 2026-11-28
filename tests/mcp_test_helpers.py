@@ -1,7 +1,7 @@
 """Shared helpers for the MCP hello-server tests (Story 2.1.5, merged in 2.1.6).
 
 The /proc scan exists because the app image has no pgrep or ps (Linux only). The HTTP helpers
-start the hello server on a free port. leaf_exceptions flattens an exception group.
+start the hello server on a free port.
 """
 
 import os
@@ -102,14 +102,6 @@ def hello_http_server(tmp_path):
             yield proc, port, stderr_path
         finally:
             stop(proc)
-
-
-def leaf_exceptions(exc):
-    if hasattr(exc, "exceptions"):  # an exception group; the built-in name needs ruff target 3.11
-        for sub in exc.exceptions:
-            yield from leaf_exceptions(sub)
-    else:
-        yield exc
 
 
 def tool_call(request_id, name, arguments, meta=None):

@@ -18,7 +18,7 @@ from eai.mcp.client.consumer import (
     ToolFailed,
     exception_leaves,
 )
-from eai.mcp.client.streamable_http import ask_through_streamable_http, translate_failure
+from eai.mcp.client.streamable_http import ask_through_http, translate_failure
 from tests.mcp_test_helpers import free_port
 
 # The bare name needs ruff's target version 3.11 (see tests/mcp_test_helpers.py).
@@ -31,7 +31,7 @@ def test_a_closed_port_is_reported_as_unreachable_with_the_url_and_exit_code_3()
     url = f"http://127.0.0.1:{free_port()}/mcp"
 
     with pytest.raises(ServerUnreachable) as info:
-        asyncio.run(asyncio.wait_for(ask_through_streamable_http("anything", url), 60))
+        asyncio.run(asyncio.wait_for(ask_through_http("anything", url), 60))
 
     assert info.value.exit_code == 3
     assert url in str(info.value)
@@ -105,7 +105,7 @@ def test_a_server_that_accepts_and_resets_the_connection_is_reported_as_unreacha
     thread.start()
     try:
         with pytest.raises(ServerUnreachable) as info:
-            asyncio.run(asyncio.wait_for(ask_through_streamable_http("anything", url), 60))
+            asyncio.run(asyncio.wait_for(ask_through_http("anything", url), 60))
     finally:
         stop.set()
         thread.join(timeout=5)
