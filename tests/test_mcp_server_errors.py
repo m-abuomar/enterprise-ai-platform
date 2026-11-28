@@ -19,8 +19,8 @@ import pytest
 from mcp import Client
 from mcp.client.stdio import stdio_client
 
-from eai.mcp.client.streamable_http import ask_through_http
 from eai.mcp.client.transport.connections.stdio import StdioConnection
+from eai.mcp.client.transport.connections.streamable_http import HttpConnection
 from tests.mcp_server_fixture import (
     COLLECTION,
     QUESTION,
@@ -172,9 +172,8 @@ def test_ask_over_http_returns_the_stub_answer_with_sources_and_contexts(tmp_pat
     before = real_server_processes()
 
     async def go(port):
-        return await ask_through_http(
-            QUESTION, f"http://127.0.0.1:{port}/mcp", k=2, doc_type="primary"
-        )
+        connection = HttpConnection(f"http://127.0.0.1:{port}/mcp")
+        return await connection.ask(QUESTION, k=2, doc_type="primary")
 
     with ollama_stub() as (url, requests):
         monkeypatch.setenv("OLLAMA_HOST", url)

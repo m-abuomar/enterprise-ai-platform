@@ -10,6 +10,6 @@ Adding a new connection:
 No existing connection file or src/eai/mcp/client/transport/base.py needs to change.
 """
 
-from . import stdio  # noqa: F401 — imported for registration side effect
+from . import stdio, streamable_http  # noqa: F401 — imported for registration side effect
 
-__all__ = ["stdio"]
+__all__ = ["stdio", "streamable_http"]

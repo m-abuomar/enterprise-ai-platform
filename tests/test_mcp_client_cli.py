@@ -177,34 +177,15 @@ def test_the_module_runs_and_prints_its_help():
     assert "--url" in done.stdout
 
 
-def fake_http_runner(result=RESULT, error=None):
-    calls = []
-
-    async def runner(question, url, **kwargs):
-        calls.append((question, url, kwargs))
-        if error is not None:
-            raise error
-        return result
-
-    runner.calls = calls
-    return runner
-
-
-def test_url_sends_the_question_the_url_and_the_options_to_the_http_runner_only(capsys):
+def test_url_asks_for_the_http_connection_with_the_url_and_sends_it_the_options(capsys):
     getter = fake_connection_getter()
-    http_runner = fake_http_runner()
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
-    code = main(
-        [*argv, "--k", "2", "--doc-type", "primary"],
-        connection_getter=getter,
-        http_runner=http_runner,
-    )
+    code = main([*argv, "--k", "2", "--doc-type", "primary"], connection_getter=getter)
     assert code == 0
-    assert getter.requests == []
-    assert http_runner.calls == [
+    assert getter.requests == [("http", {"url": "http://127.0.0.1:3001/mcp"})]
+    assert getter.asks == [
         (
             QUESTION,
-            "http://127.0.0.1:3001/mcp",
             {
                 "k": 2,
                 "doc_type": "primary",
@@ -220,19 +201,18 @@ def test_url_sends_the_question_the_url_and_the_options_to_the_http_runner_only(
     )
 
 
-def test_without_url_the_http_runner_is_not_used(capsys):
+def test_without_url_only_the_stdio_connection_is_requested(capsys):
     getter = fake_connection_getter()
-    http_runner = fake_http_runner()
-    assert main(["--question", QUESTION], connection_getter=getter, http_runner=http_runner) == 0
+    assert main(["--question", QUESTION], connection_getter=getter) == 0
     assert getter.requests == [("stdio", {})]
     assert len(getter.asks) == 1
-    assert http_runner.calls == []
 
 
 def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys):
     message = "could not connect to http://127.0.0.1:3001/mcp (All connection attempts failed)"
     argv = ["--question", QUESTION, "--url", "http://127.0.0.1:3001/mcp"]
-    code = main(argv, http_runner=fake_http_runner(error=ServerUnreachable(message)))
+    getter = fake_connection_getter(error=ServerUnreachable(message))
+    code = main(argv, connection_getter=getter)
     captured = capsys.readouterr()
     assert code == 3
     assert captured.out == ""
@@ -240,15 +220,11 @@ def test_a_server_that_cannot_be_reached_returns_3_and_prints_the_message(capsys
 
 
 # An exception no transport module maps ends as one Error line and exit code 4 (2.3.4).
-@pytest.mark.parametrize("over_http", [False, True])
-def test_an_unexpected_exception_prints_one_error_line_and_returns_4(over_http, capsys):
-    async def failing(question, *args, **options):
-        raise ValueError("boom")
+@pytest.mark.parametrize("extra", [[], URL_ARGS])
+def test_an_unexpected_exception_prints_one_error_line_and_returns_4(extra, capsys):
+    getter = fake_connection_getter(error=ValueError("boom"))
 
-    if over_http:
-        code = main(ARGS + URL_ARGS, http_runner=failing)
-    else:
-        code = main(ARGS, connection_getter=fake_connection_getter(error=ValueError("boom")))
+    code = main(ARGS + extra, connection_getter=getter)
 
     captured = capsys.readouterr()
     assert code == 4
@@ -257,13 +233,9 @@ def test_an_unexpected_exception_prints_one_error_line_and_returns_4(over_http, 
 
 
 def test_the_exceptions_at_the_bottom_of_a_group_are_named(capsys):
-    async def failing(question, *args, **options):
-        raise ExceptionGroup(
-            "outer",
-            [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")],
-        )
+    error = ExceptionGroup("outer", [ExceptionGroup("inner", [ValueError("a")]), TypeError("b")])
 
-    code = main(ARGS + URL_ARGS, http_runner=failing)
+    code = main(ARGS + URL_ARGS, connection_getter=fake_connection_getter(error=error))
 
     captured = capsys.readouterr()
     assert code == 4
