@@ -712,8 +712,8 @@ The pages came from search results and were not opened in full. No host was trie
 - Which protocol revision each host speaks, whether any host works with this server, and the licence or plan of each: none was read or tried.
 - Whether the reranker model is available on CI, and whether `errlog` captures the start-up failure (not tried).
 
-## Story 2.3 build and test (2.3.3 to 2.3.6)
-Naming: the packages were `eai.mcp_server` and `eai.mcp_client` until 2.3.5. They are `eai.mcp.server` and `eai.mcp.client` now, and in 2.3.6 the module `eai.mcp.server.server` became `eai.mcp.server.app`. The sections above this one, and the commands in them, keep the names that were true when they were written.
+## Story 2.3 build and test (2.3.3 to 2.3.7)
+Naming: the packages were `eai.mcp_server` and `eai.mcp_client` until 2.3.5. They are `eai.mcp.server` and `eai.mcp.client` now, and in 2.3.6 the module `eai.mcp.server.server` became `eai.mcp.server.app`. The sections above this one, and the commands in them, keep the names that were true when they were written. In 2.3.7 the client modules `stdio.py` and `streamable_http.py` moved to `eai.mcp.client.transport.connections`, and `ask_through_stdio` and `ask_through_http` became `StdioConnection` and `HttpConnection` (see the section on the client transport plugins below).
 
 Source: the hand-over files written at the end of 2.3.4 and 2.3.5 and in the first part of 2.3.6, which record the Jira comments, the command output and the decisions. Every figure is a single local run taken at the time (CI figures are marked); none was re-measured while this section was written. Code is described as those files describe it, except where a line says "read in code" (read in 2.3.6 from the Makefile and from `src/eai/mcp/client/__main__.py`).
 
@@ -845,7 +845,37 @@ Checks:
 - `ruff check` and `ruff format --check` clean (191 files, then 190 after the merge of the two test files).
 
 Open for 2.3.7:
-- A plugin layout for the client transports (design judgment, the same pattern as the five plugin domains): a `transports` folder with a base class, a registration decorator and the two modules as registered classes, and `main()` picking the transport by `--url`. It would also merge the roughly 12 duplicated lines of the two `ask_through_*` functions behind two hooks (how to open the client, how to read a failure). It was not done here because it is a refactor with a new abstraction (about 15 files, the live files to re-run), the protocol revision in use has two transports (HTTP+SSE is deprecated), and the transport is chosen by `--url` and not by `config.yml`. Decided on 2026-11-28: do it in 2.3.7 as its own pull request after this one merges; the `main()` keywords above would then be replaced by a registry lookup.
+- A plugin layout for the client transports (design judgment, the same pattern as the five plugin domains): a `transports` folder with a base class, a registration decorator and the two modules as registered classes, and `main()` picking the transport by `--url`. It would also merge the roughly 12 duplicated lines of the two `ask_through_*` functions behind two hooks (how to open the client, how to read a failure). It was not done here because it is a refactor with a new abstraction (about 15 files, the live files to re-run), the protocol revision in use has two transports (HTTP+SSE is deprecated), and the transport is chosen by `--url` and not by `config.yml`. Decided on 2026-11-28: do it in 2.3.7 as its own pull request after this one merges; the `main()` keywords above would then be replaced by a registry lookup. Done in 2.3.7 (PR #156): the next section records what was built and where it differs from this proposal.
+
+### Client transport plugins (2.3.7, PR #156)
+Single local runs, 2026-11-28 and 2026-11-29, on the branch `refactor/2.3.7-mcp-client-transports` (three commits, one per step). The client was meant to behave as before: the changes are moves, renames and a shared base.
+
+Built:
+- The layout follows the other plugin domains, with the base outside the plugin package. `src/eai/mcp/client/transport/base.py` holds the `Connection` base class, `register_connection`, `get_connection` and `DEFAULT_START_TIMEOUT`. The plugin package `src/eai/mcp/client/transport/connections/` holds `stdio.py` (`StdioConnection`, registered as `stdio`) and `streamable_http.py` (`HttpConnection`, registered as `http`). Its `__init__.py` imports both modules and lists them in `__all__`, as the other plugin packages do. The old-to-new table is in the CHANGELOG.
+- The shared flow is written once in `Connection.ask`: the start limit that is switched off when the client is up, the call to `run_question` and the failure translation. A plugin supplies two hooks, `open_client()` and `map_leaves()`. A `ConsumerError` among the leaves passes through in the base, so a plugin never sees it.
+- `main(argv, connection_getter=get_connection)` asks for `http` with `url=` when `--url` is given and for `stdio` otherwise. The keywords `stdio_runner` and `http_runner` are gone, and the command line tests use one fake getter that records the names and settings it was asked for.
+- `StdioConnection.open_client()` creates the temporary file for the child's stderr and, when it ends, reads the text into `stderr_text`, which `map_leaves` adds to the error. This works because one instance serves one call (design judgment).
+- `register_connection` raises `ValueError` for a name that is already registered, and `get_connection` raises `ValueError` for an unknown name and lists the available ones. The `llm` registry (read in `eai/llm/base.py`) overwrites a duplicate silently; the other registries were not read. Making the five consistent is a separate pull request (decided 2026-11-28).
+- `consumer.py` is unchanged and `eai/registrations.py` is untouched. The base imports only the consumer and the standard library, and the command line imports the connections package directly. The existing test that checks that importing the consumer loads no heavy module was part of the passing runs.
+
+Decided on 2026-11-28, against the proposal in the 2.3.6 review above:
+- The class is `Connection` and the plugin package is `connections`, because the `client` package already says what they belong to (the proposal said `transports` and `ClientTransport`).
+- Common code goes in the base, and each plugin file holds only what differs.
+- There is no `--transport` option: `--url` keeps meaning http, so there is no case of http without a URL to validate.
+- One commit per step, and the file `streamable_http.py` keeps its name.
+
+Checks (single runs):
+- The 16 new tests in `tests/test_mcp_client_transport_base.py` use fakes only. The non-live MCP tests (`tests/test_mcp_*.py`, live deselected) went from 240 to 256 passed after the base, 262 after the stdio move and 265 after the http move, with 69 deselected each time (70.25 s, 63.46 s and 82.90 s).
+- `make test-fast` 686 passed, 84 deselected in 368.20 s (661 in 160.58 s before). The difference in time is not explained.
+- `tests/test_mcp_server_errors.py` (live, real servers): 5 passed in 188.19 s after the stdio move (second run, see below) and 5 passed in 414.13 s after the http move, with 0 leftover server processes each time.
+- `ruff check` and `ruff format --check` clean (193 files after the first commit, 194 after the others). CI for PR #156: 763 passed, 6 skipped, 1 xfailed in 492.33 s.
+
+Seen once and not explained:
+- After the stdio move, the stdio stub test in `tests/test_mcp_server_errors.py` failed once with `ConsumerTimeout: the server did not start within 150 s` (the file: 4 passed, 1 failed in 524.78 s, 0 leftover processes). The server stderr tail in the message showed name resolution to huggingface.co failing, with retries. The next run of the file passed. The cause was reported as a network problem on the machine; it was not otherwise checked, and no run on the code from before the move was made for comparison.
+
+Not done:
+- Deliberate breaks of the new code in the repository (the 2.3.5 practice); only the new tests exist.
+- Reading the other four registries for their duplicate-name behaviour.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
@@ -858,6 +888,7 @@ Written during 2.3.6; the review of open items in 2.3.7 can change the last two 
 - The success path of `ask` is in the suite over stdio and over HTTP with a stub model, and with the real model in a test that skips without Ollama (single runs).
 - The server takes a host from `--host` (default 127.0.0.1) and the `app` service publishes `127.0.0.1:3001`; from the host terminal the server answered only when it was bound to 0.0.0.0 inside the container (single run).
 - The packages are `eai.mcp.server` and `eai.mcp.client`, and the server module is `app` (2.3.5, 2.3.6).
+- The client's two ways of reaching the server are plugins (`eai.mcp.client.transport`: a `Connection` base class, a registry, and the `stdio` and `http` connections; 2.3.7, PR #156).
 - Eight deliberate breaks were run. One of them showed four tests that passed for the wrong reason; they now assert the full error text (PR #153).
 - Not done: a real MCP host (only documentation was read, in 2.3.2); reaching the server from other machines or from a VM; the Qdrant and pgvector backends.
 
@@ -868,7 +899,7 @@ The requirement behind it: any machine or host that has network access to the po
 - A reverse proxy (TLS, a key header, rate limits, an address allowlist) was considered and not built. It is untested, it overlaps the authentication work, it would cost memory (not measured), and TLS needs a certificate and a domain name (not checked).
 - Untested alternative (inference, from 2.3.2): stdio over SSH would reach the server without opening a port.
 
-Placement (design judgment, not settled): a new story after 2.5 in two parts, or a sub-task of 2.4 or 2.5 if one of them already covers deployment or HTTP exposure; their titles were not seen in this review. Part one, before authentication: bind and publish options, the Host-header question, an SSH-tunnel check and a VM service with a memory measurement, limited to a named address. Part two, after the authentication work: open the port to any host with authentication in front.
+Placement (decided 2026-11-29): a new story of its own, after Story 2.5. Story 2.4 (test and document the MCP integration end to end) and Story 2.5 (repository review and cleanup, with new features out of scope) do not cover deployment or HTTP exposure. The split into two parts is a proposal (design judgment, not settled). Part one, before authentication: bind and publish options, the Host-header question, an SSH-tunnel check and a VM service with a memory measurement, limited to a named address. Part two, after the authentication work: open the port to any host with authentication in front.
 
 ## Known limitations
 Each is tagged **measured**, **single run**, **estimate**, **untested**, **by design** or **read in code**.
@@ -888,6 +919,7 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - No real MCP host was used, so how a host treats the result schemas or the mime type is unknown. The Inspector (CLI and web UI, stdio only, single runs) read the schemas, the mime types and the results without trouble, but it is a reference client and not a host. The Inspector's web UI stops `ask` at a fixed 60 s. **Untested** for hosts.
 - The test timeouts (150 s start-up, 300 s per test) are guesses. **Estimate.**
 - Every server start makes requests to huggingface.co; offline mode was not set locally. **Observed in 2.2.3**, relevance on a VM untested.
+- A server start that cannot resolve huggingface.co can pass the 150 s start limit: one stdio stub test failed with `ConsumerTimeout` while the server's stderr showed name resolution to huggingface.co failing and retrying (2.3.7); the cause was reported as a network problem on the machine. **Single run.**
 - The fixture collection stays in Chroma after the tests. **Observed.**
 - A local full run showed an unexpected pass of the primacy-bias generation case; it did not appear in CI and which notes edit changed it was not isolated. **Single run.**
 
