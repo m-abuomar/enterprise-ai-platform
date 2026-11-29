@@ -869,13 +869,27 @@ Checks (single runs):
 - `make test-fast` 686 passed, 84 deselected in 368.20 s (661 in 160.58 s before). The difference in time is not explained.
 - `tests/test_mcp_server_errors.py` (live, real servers): 5 passed in 188.19 s after the stdio move (second run, see below) and 5 passed in 414.13 s after the http move, with 0 leftover server processes each time.
 - `ruff check` and `ruff format --check` clean (193 files after the first commit, 194 after the others). CI for PR #156: 763 passed, 6 skipped, 1 xfailed in 492.33 s.
+- The CI log of #156 was read in the browser (searches for the test names and the skip lines). `tests/test_mcp_server_errors.py` showed `....s`. The 6 skips add up from the lines of three files (1 in the live evaluation file, 4 in the generation quality file, 1 in the errors file). The two stub `ask` tests are the third and fourth tests defined in the errors file and show as passed; the skipped one is inferred to be the real-model test, which skips when Ollama or its model is missing (the log gives no skip reasons, and the order is the default one). Searches for the two model names and for `huggingface` found nothing in the log.
+- Twelve deliberate breaks of the new code were run in the repository on 2026-11-29 (single run), one at a time, each in one source file and restored with `git checkout` afterwards. After each, the six non-live client test files were run with `-x` (`test_mcp_client_cli.py`, `_consumer.py`, `_stdio.py`, `_streamable_http.py`, `_transport_base.py` and `test_mcp_package_paths.py`). All 12 were caught by at least one test, and the tree was clean afterwards. The breaks: the start limit not switched off; `ask()` catching only `RuntimeError`; a duplicate name not refused; an unknown name giving a `KeyError`; `get_connection` dropping its settings; the stderr text not kept; the stderr tail keeping the first lines; a dead server not recognised; a refused HTTP connection not mapped; the two unreachable messages swapped; the timeout message changed; `--url` ignored. `-x` stops at the first failing test, so only that test is known for each break (the stdio dead-child test caught two of them). The live errors file was not run against the breaks.
 
 Seen once and not explained:
 - After the stdio move, the stdio stub test in `tests/test_mcp_server_errors.py` failed once with `ConsumerTimeout: the server did not start within 150 s` (the file: 4 passed, 1 failed in 524.78 s, 0 leftover processes). The server stderr tail in the message showed name resolution to huggingface.co failing, with retries. The next run of the file passed. The cause was reported as a network problem on the machine; it was not otherwise checked, and no run on the code from before the move was made for comparison.
 
 Not done:
-- Deliberate breaks of the new code in the repository (the 2.3.5 practice); only the new tests exist.
 - Reading the other four registries for their duplicate-name behaviour.
+- The breaks against the live errors file, and a break of the shared flow that is checked only by a real server.
+- The real `ask` path in offline mode, and any check on a VM.
+
+Open items at close-out (2.3.7):
+- CI log of #156: closed (see the checks above). The stub `ask` tests ran and passed in CI. Whether the models are downloaded in CI is not recorded in the log: the compose file keeps them in a named volume and the workflow (`dev-env.yml`) shows no cache step, so a fresh runner most likely downloads them (inference).
+- Offline mode in the app container: it is not set there (`HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` are empty), and the models are in `/hf-cache`, which `HF_HOME` points to. The stdio client starts the server with a copy of its own environment, so the setting reaches the server (read in code, not observed in the server). With `HF_HUB_OFFLINE=1` set in the test process, the errors file gave 5 passed in 233.21 s and 0 leftover server processes (single run, no control run, so no speed-up is shown).
+- `-T` and Ctrl+C: after Ctrl+C on `docker compose exec -T app pytest tests/test_mcp_server_errors.py`, the prompt returned but pytest kept running in the container, and it had ended by itself a few minutes later with 0 leftover server processes (single run). An interrupt in the middle of a run was not tested. Accepted as it is.
+- Deliberate breaks of the new code: done, see the checks above.
+- The first-run start failure: seen once, not explained (see above).
+- The time spreads: open, not explained (see the open questions).
+- The two VM indexes: open. The refresh (`make deploy-index`, once per VM) is planned for after this pull request merges, so that it indexes the final notes; it has not been run.
+- Duplicate-name behaviour of the older registries: a separate pull request (decided 2026-11-28).
+- Remote access: a new story after Story 2.5 (decided 2026-11-29).
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
@@ -883,13 +897,13 @@ Not done:
 - Not done: a real MCP host, the Qdrant and pgvector backends against real services, a deployment on a VM.
 
 ## Outcome (Story 2.3)
-Written during 2.3.6; the review of open items in 2.3.7 can change the last two bullets.
+Written during 2.3.6 and reviewed in 2.3.7: the last two bullets still hold, with the 2.3.7 breaks added to the first of them.
 - A small client in the repository (`python -m eai.mcp.client`, `make mcp-ask`) answers one question through the server's `ask` tool and can show the `search` hits. It starts the server over stdio, or with `--url` connects to a server that is already running over streamable HTTP. Exit codes 0 to 4 are listed under 2.3.4.
 - The success path of `ask` is in the suite over stdio and over HTTP with a stub model, and with the real model in a test that skips without Ollama (single runs).
 - The server takes a host from `--host` (default 127.0.0.1) and the `app` service publishes `127.0.0.1:3001`; from the host terminal the server answered only when it was bound to 0.0.0.0 inside the container (single run).
 - The packages are `eai.mcp.server` and `eai.mcp.client`, and the server module is `app` (2.3.5, 2.3.6).
 - The client's two ways of reaching the server are plugins (`eai.mcp.client.transport`: a `Connection` base class, a registry, and the `stdio` and `http` connections; 2.3.7, PR #156).
-- Eight deliberate breaks were run. One of them showed four tests that passed for the wrong reason; they now assert the full error text (PR #153).
+- Eight deliberate breaks were run. One of them showed four tests that passed for the wrong reason; they now assert the full error text (PR #153). Twelve more were run on the client plugin code in 2.3.7 and all were caught (single run).
 - Not done: a real MCP host (only documentation was read, in 2.3.2); reaching the server from other machines or from a VM; the Qdrant and pgvector backends.
 
 ### Remote access is a planned follow-up
@@ -927,8 +941,9 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - Decided in 2.2.7: see the Open items review (2.2.7) section for what was closed, accepted or left open, and the deployment notes for the VM items.
 - Whether a walk up the folder tree is a safe way to find the base folder in the production image (cleanup story).
 - Whether and how the server should be reachable from other machines and from a VM: a follow-up story, see "Remote access is a planned follow-up" under the Story 2.3 outcome.
-- Open after 2.3.4 and 2.3.5, none investigated: why `-T` leaves the server running after Ctrl+C; why a plain GET gets 406 from `urllib` and 400 from `curl`; why the server log shows session-ID lines under a revision without sessions; the spread of real-model times (60.8, 76.6 and over 300 s across runs; 124 and 232.67 s for the same `make mcp-ask`); why the stdio stub test took 97 s; the 14 to 27 s between pytest's time and the wall-clock time; skip runs of 42 to 65 s; what triggers the reranker load with requests to huggingface.co during an `ask`, whether offline mode is set in the local container and how long the load takes; which `httpx2` class the reset-socket test produced (a `NetworkError` that is not a `ConnectError`); the empty message after `ReadError:`; the fifth empty `/app` mount.
-- Open from 2.3.5: why CI time differs between pull requests (270.71 s for #145, then 452.43, 337.35, 533.03, 412.60, 362.26, 479.61, 511.40 and 271.02 s for #147 to #154); why the full suite took 1090.96 s against 1255.00 s in 2.2.7 although 88 more tests were collected; why the golden-set evaluation took 6m58s against 7m16s; whether anything other than a script started from inside `src/eai/` can shadow `import mcp`; whether CI has the reranker and embedding models.
+- Open after 2.3.4 and 2.3.5, none investigated: why `-T` leaves the server running after Ctrl+C (2.3.7: the test process itself kept running in the container after Ctrl+C and ended on its own with 0 leftover servers; single run); why a plain GET gets 406 from `urllib` and 400 from `curl`; why the server log shows session-ID lines under a revision without sessions; the spread of real-model times (60.8, 76.6 and over 300 s across runs; 124 and 232.67 s for the same `make mcp-ask`); why the stdio stub test took 97 s; the 14 to 27 s between pytest's time and the wall-clock time; skip runs of 42 to 65 s; what triggers the reranker load with requests to huggingface.co during an `ask`, whether offline mode is set in the local container (2.3.7: it is not; the errors file passed with `HF_HUB_OFFLINE=1` in the test process, 5 passed in 233.21 s, single run; the real `ask` path was not tried offline) and how long the load takes; which `httpx2` class the reset-socket test produced (a `NetworkError` that is not a `ConnectError`); the empty message after `ReadError:`; the fifth empty `/app` mount.
+- Open from 2.3.5: why CI time differs between pull requests (270.71 s for #145, then 452.43, 337.35, 533.03, 412.60, 362.26, 479.61, 511.40 and 271.02 s for #147 to #154); why the full suite took 1090.96 s against 1255.00 s in 2.2.7 although 88 more tests were collected; why the golden-set evaluation took 6m58s against 7m16s; whether anything other than a script started from inside `src/eai/` can shadow `import mcp`; whether CI has the reranker and embedding models (2.3.7: the compose file keeps them in a named volume and the workflow shows no cache step, so they are most likely downloaded on a fresh runner; the log shows no download lines; inference).
+- Open from 2.3.7: the time spreads continued, none explained (the errors file took 188.19 s, 233.21 s with offline mode, 414.13 s and 524.78 s for a run with one failure; `make test-fast` took 368.20 s against 160.58 s before the pull request; CI took 492.33 s for #156); why the first run after the stdio move waited 150 s on name resolution to huggingface.co (reported as a network problem, no control run); the two VM indexes (refresh planned after the merge, not run); the duplicate-name behaviour of the older registries (separate pull request); remote access (a new story after 2.5).
 
 ## Status
 - 2.1.1 Study done: spec and SDK documentation read, notes written.
@@ -950,4 +965,5 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.3.3 Build done: the consumer, its command line and `make mcp-ask` (PR #150).
 - 2.3.4 Build done: stub and real-model `ask` tests, `--host`, the published loopback port and the HTTP consumer (PR #151).
 - 2.3.5 Test done: the packages renamed to `eai.mcp.server` and `eai.mcp.client`, the break table and the full checks (PRs #152 and #153).
-- 2.3.6 Review in progress: the server module renamed to `app` (PR #154); the notes, README, CHANGELOG, portfolio and progress log are being brought up to date.
+- 2.3.6 Review done: the server module renamed to `app` (PR #154); the notes, README, CHANGELOG, portfolio and progress log were brought up to date (see the Review (2.3.6, part b) section).
+- 2.3.7 Rest done, except the refresh of the two VM indexes (planned after the merge): the client transports became plugins (PR #156); the open items were closed, accepted or left open with a reason; twelve deliberate breaks were run; the notes, README, CHANGELOG, portfolio and progress log were brought up to date.
