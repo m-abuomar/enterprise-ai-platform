@@ -896,6 +896,69 @@ After the merge of #157 (2026-11-30, single runs, no timings were taken):
 - The pipeline demo (the local re-index): 18 files loaded, 1 skipped, 0 errored; 1367 chunks upserted and 14 orphaned chunks cleaned up. `capstone_docs` went from 1177 to 1367 chunks, with 98 primary before and after (read with a probe that does not use `adapter.connect()`).
 - The golden-set evaluation with three repeats and no output file: 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error, MRR 0.81, flaky 0, the same as the baseline, with the same two expected failures as before; the baseline stays as it is.
 - The two VM indexes: the production image was built from the project folder at the #157 merge (the production stage copies the whole folder, `notes/` included; read in the `Dockerfile`) and sent with `make deploy-image`, then `make deploy-index` ran on each VM, one at a time. First VM: 18 files loaded, 1 skipped, 0 errored, 1367 chunks upserted and no orphan clause in the output; the smoke check passed with 1367 chunks and 712 MB of memory available. Second VM: 1367 chunks upserted and 18 orphaned chunks cleaned (3, 10 and 5 in three files); the smoke check passed with 1367 chunks and 693 MB available. Why the first VM showed no orphans and the second 18 is not explained. The smoke check makes one 16-token call to the Cloudflare model.
+- CI for #158 (merged after the items in this list; its figure was added on 2026-12-02): 763 passed, 6 skipped, 1 xfailed in 376.90 s.
+
+## Story 2.4 study (2.4.1)
+Written on 2026-12-01 and 2026-12-02. Single runs on the local machine unless marked; no code or test changed in this sub-task. A statement that is an inference or a design judgment says so.
+
+### Baselines on `main` after #158 (before any Story 2.4 change)
+- `ruff check .` clean; `ruff format --check .`: 194 files already formatted.
+- `make test-fast`: 686 passed, 84 deselected in 215.50 s (pytest's time; 4 m 7.8 s wall-clock).
+- `make test`: 768 passed, 1 xfailed, 1 xpassed in 2980.17 s (49 m 40 s; 53 m 9.6 s wall-clock); 770 collected, which equals the CI total for #157 (763 passed, 6 skipped, 1 xfailed); 0 leftover server processes. Nothing is skipped locally because the real-model test ran. The unexpected pass is in `tests/test_generation_quality.py`; which case it is was not read (an unexpected pass seen locally and not in CI is recorded under the known limitations).
+- The production-data guard printed `capstone_docs = 1367 total / 98 primary`.
+- CI for #158: 763 passed, 6 skipped, 1 xfailed in 376.90 s (no repository file held this figure before).
+
+### Time spread after the WSL settings change (unexplained)
+- `.wslconfig` was changed on Saturday 2026-11-28 around 8 am: memory 8 GB, processors 8, swap 4 GB, autoMemoryReclaim gradual. The values before it were not recorded (an earlier note says WSL2 had about 6.7 GiB). The machine is an AMD Ryzen 7 5800H with 16 threads, so WSL uses half of them: `nproc` printed 8 and Task Manager showed half of the CPU in use during the run below.
+- Before the change: full suite 1090.96 s (2026-11-25); `make test-fast` 160.58 s (661 tests); the three live files (`tests/test_mcp_server_shared_cases.py`, `tests/test_mcp_server_http_raw.py`, `tests/test_mcp_server_errors.py`: 69 tests) 360.81 s.
+- After the change: `make test-fast` 368.20 s (686 tests, during 2.3.7; its time against 8 am on the 28th was not recorded) and 215.50 s (686 tests); full suite 2980.17 s; the same three live files 534.26 s (10 m 4.5 s wall-clock), of which the real-model `ask` test took 230.57 s, the two stub `ask` tests 43.88 s and 42.53 s, the unreachable-model test 43.28 s, and the three slowest server set-ups 50.39 s, 32.31 s and 32.10 s.
+- Real-model times of 60.8 s, 76.6 s and over 300 s are recorded for earlier runs, and `make test-fast` took 368.20 s and 215.50 s under the same settings, so these figures do not separate the settings from run-to-run spread.
+- Memory was sampled every 30 s during the live-files run (19 samples, 21:56:22 to 22:05:54). Swap in use was 3946 MB of 4096 MB at the first sample and 3942 to 3948 MB until 22:03:16, then 4096 MB (full) from 22:04:50 to 22:05:22 and 4095 MB at the end; memory in use rose from 2683 MB to a maximum of 5927 MB at 22:05:22 (1800 MB available) and was 3049 MB at the last sample. Memory in use plus available at the first sample was 7728 MB, which fits the 8 GB limit.
+- Observed: swap was almost full before the run began. Not measured: whether pages moved in and out of swap during the run (that needs `vmstat` or the counters in `/proc/vmstat`), so these figures do not show whether swap slowed the run. The memory rise in the last minutes coincides with the real-model test, the last test of the run (inferred from the order of the tests and its duration, not from per-process data).
+- Not tested: the processor limit (the same workload with the setting changed, repeated). Optional, outside the acceptance criteria of Story 2.4.
+
+### Hosts that could be tried (documentation read on 2026-12-01; no host tried)
+Three pages were opened in full; every other fact here comes from search results only and is marked. None of the pages states which protocol revision a host speaks.
+- Goose (opened: https://goose-docs.ai/docs/getting-started/using-extensions): extensions of type command-line (stdio) or remote (streamable HTTP); a timeout in seconds per extension for a tool call, with 300 in the examples; no default value on that page. Search results only: SSE is not supported; an Ollama provider exists for local models; a third-party mirror gives 120 s as the default timeout.
+- VS Code (opened: https://code.visualstudio.com/docs/agent-customization/mcp-servers): the add-server flow offers a command (stdio) or a URL (the page's wording: HTTP or Server-Sent Events); AI features must be enabled; resources can be attached to a request or browsed with a command; no timeout is stated. Whether it can use a local model at no cost was not established. Search results only: a mirror of GitHub's documentation says any Copilot plan, Free included, gives Copilot access.
+- LM Studio (opened: https://lmstudio.ai/docs/app/mcp): an MCP host from version 0.3.17, for local and remote servers, configured in `mcp.json` in Cursor's notation (the page does not name the transports); no timeout is stated. Search results only: free to use at home and at work (2025 announcement).
+- Claude Code: not re-checked (the 2.3.2 section says it was not checked against the rule of no paid tools).
+- The model decides the result: `llama3.2` (the 3B class) chose 4 unusable tool calls out of 4 in the 2.3.2 lab. Installed in Ollama now: `llama3.2` (2.0 GB), `llama3.1` (4.9 GB) and `nomic-embed-text`. Whether `llama3.1` supports tool calling in Ollama was not verified. The machine has 16 GB RAM and a GPU with 2 GB dedicated and 7 GB shared memory.
+- Plan for the Lab (proposal): Goose CLI inside WSL with Ollama first, then one Windows-side host; both are untried.
+
+### SSE (design judgment)
+- SSE (Server-Sent Events) lets a server keep one HTTP response open and push events to the client. The earlier MCP remote transport used it, with a second endpoint for the client's messages; streamable HTTP replaced it (general knowledge, not checked in this study). Search results only: a Dart SDK page calls the legacy HTTP+SSE transport deprecated and kept only for compatibility; a Goose article says Goose does not support SSE. Not checked: whether the installed SDK (`mcp` 2.3.0) can serve SSE.
+- Proposal (not implemented): the transport is deprecated; Goose documents stdio and streamable HTTP, VS Code documents a command or a URL, and LM Studio documents local and remote servers; Story 2.4 tests and documents what exists. Revisit only if a host in the Lab offers SSE alone.
+
+### Documentation gaps found by reading the README MCP section (lines 692 to 766) and these notes
+1. The MCP section says only "host terminal, app container up": in the lines read it does not say that the collection must be indexed first (an empty collection gives an error) or where the model for `ask` comes from.
+2. The repository's client calls `search` and `ask` only, so the resources can be read only with the Inspector or the SDK.
+3. `ask` times appear in three ranges with no common definition: 100 to 130 s in the tool table, about 80 s or more in the Inspector paragraph, and 124 s and 233 s for `make mcp-ask`.
+4. The figure "about 460 KB for 886 chunks" is tied to an earlier collection size (1367 chunks now); it was not remeasured.
+5. The reachability facts appear in two places: the run paragraph (a server bound to 127.0.0.1 inside the container got no reply from the host) and the client paragraph (127.0.0.1 in `MCP_URL` is the container's own loopback).
+6. The known limits are in two places: the README "Not covered" line and the "Known limitations" section here.
+7. Placement: one document in `docs/` (not indexed, so no ranking test) plus a short README section.
+
+### Coverage of the documented paths, by test name
+Read: the names of 117 tests in six files (`pytest --collect-only`), lines 100 to 215 of `tests/test_mcp_server_errors.py`, and four greps. Test bodies were not read except where stated.
+- Covered: the `ask` success path through `StdioConnection` and `HttpConnection` against real servers on the fixture collection (stub model over stdio and over HTTP, real model over stdio), each with a leftover-process check; all eight resources and the two tools in memory, over stdio and over HTTP (19 tests in three variants, 57 cases; the two chunk-by-source resources by the URIs in lines 65 and 66 and the comment at line 213 of the shared-cases file); the raw HTTP rules (7 tests); client failures by name (dying child, silent child, closed port, reset connection, timeouts) and the exit codes 0 to 4 with fake connections (inferred from test names such as "options reach the connection").
+- Not covered (by name or grep): the command line `python -m eai.mcp.client` against a real server (its printed output and `--k`, `--doc-type`, `--show-hits`; the only `show_hits` test is in `tests/test_mcp_client_cli.py`); the `make` targets and the README commands in order (no test calls a `make mcp-` target; the only mentions in tests are a comment and the Inspector script test with fake commands); the port published on the host (a comment in the HTTP `ask` test says it stays manual); a real host; Qdrant and pgvector.
+
+### Decisions and plan (2026-12-01; design judgment unless marked)
+- End-to-end check, both parts: (A) a pytest check that runs `python -m eai.mcp.client` as a subprocess against a real server over stdio and with `--url`, with the stub model and the fixture collection, asserting the full output and the exit codes; (B) a host-side script that runs the documented `make` commands in README order, not in CI, used by the clean-clone run in 2.4.5.
+- Resource reads through the Inspector's CLI (needs Node 22.19 or newer and an `npx` download) stay out of the automated check.
+- Qdrant and pgvector through the server: a throwaway script in the 2.4.2 Lab; if the lookups are not implemented there, record a documented limit.
+- Resource reading in the client: planned, conditional; decided at the end of 2.4.2 (lean: yes, because a clean-clone run would otherwise need Node). If yes: its own pull request as part (a) of 2.4.3 (a method beside `ask` on the connection class, a command-line option, the same exit codes, tests over stdio and HTTP, deliberate breaks, documentation), and one explicit exception line in the Story 2.4 Jira text.
+- SSE: proposed not to implement (see above).
+- Integration document: one file in `docs/` plus a short README section that links to it; the notes keep history and measurements.
+- Branches: study/2.4.1-mcp-end-to-end-study, lab/2.4.2-mcp-host-and-backends-lab, build/2.4.3-mcp-end-to-end-check, build/2.4.4-mcp-integration-document, test/2.4.5-mcp-clean-clone-and-breaks, review/2.4.6-mcp-notes-readme-changelog, review/2.4.7-open-items-and-close-out.
+- The 2.4.5 full run uses `--durations=25`, with memory sampled every 30 s.
+
+### Open and unexplained after 2.4.1
+- The time spread (above), with the processor limit as an untested candidate and swap in and out as unmeasured.
+- Whether any host works with this server, and what each shows for the result schemas, the mime type and a long-running `ask` (Lab, 2.4.2).
+- Whether the server stops an `ask` that the client abandoned; the first model call time; Qdrant and pgvector through the server (Lab or 2.4.7).
+- Whether `llama3.1` supports tool calling in Ollama and can drive a host.
 
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
@@ -973,3 +1036,4 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.3.5 Test done: the packages renamed to `eai.mcp.server` and `eai.mcp.client`, the break table and the full checks (PRs #152 and #153).
 - 2.3.6 Review done: the server module renamed to `app` (PR #154); the notes, README, CHANGELOG, portfolio and progress log were brought up to date (PR #155; see the Review (2.3.6, part b) section).
 - 2.3.7 Rest done (PR #156 and the close-out PR #157; the two VM indexes were refreshed after the merge on 2026-11-30): the client transports became plugins (PR #156); the open items were closed, accepted or left open with a reason; twelve deliberate breaks were run; the notes, README, CHANGELOG, portfolio and progress log were brought up to date.
+- 2.4.1 Study done: the baselines, the host table, the documentation gaps, the coverage by test name and the plan are in the Story 2.4 study section.
