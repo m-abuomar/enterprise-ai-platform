@@ -267,3 +267,97 @@ def test_the_start_limit_does_not_apply_once_the_client_is_up():
 
     assert result.answer == "No, it is redundant."
     assert connection.map_calls == []
+
+
+class ResourceSession:
+    """Answers the resource calls; a delay or an error can be set for read_resource."""
+
+    def __init__(self, text='["a.md"]', read_delay=0.0, error=None):
+        self.text = text
+        self.read_delay = read_delay
+        self.error = error
+        self.calls = []
+
+    async def list_resources(self, *, cursor=None):
+        self.calls.append(("list_resources", cursor))
+        if self.error is not None:
+            raise self.error
+        return SimpleNamespace(resources=[SimpleNamespace(uri="eai://sources")], next_cursor=None)
+
+    async def list_resource_templates(self, *, cursor=None):
+        self.calls.append(("list_resource_templates", cursor))
+        template = SimpleNamespace(uri_template="eai://sources/type/{doc_type}")
+        return SimpleNamespace(resource_templates=[template], next_cursor=None)
+
+    async def read_resource(self, uri):
+        self.calls.append(("read_resource", uri))
+        if self.read_delay:
+            await asyncio.sleep(self.read_delay)
+        if self.error is not None:
+            raise self.error
+        return SimpleNamespace(contents=[SimpleNamespace(text=self.text)])
+
+
+def test_list_resources_returns_the_uris_and_templates_through_the_opened_client():
+    connection = FakeConnection(session=ResourceSession())
+
+    result = asyncio.run(connection.list_resources())
+
+    assert result.resources == ["eai://sources"]
+    assert result.templates == ["eai://sources/type/{doc_type}"]
+    assert connection.session.calls == [
+        ("list_resources", None),
+        ("list_resource_templates", None),
+    ]
+    assert connection.map_calls == []
+
+
+def test_read_resource_returns_the_text_and_sends_the_uri():
+    connection = FakeConnection(session=ResourceSession(text="hello"))
+
+    result = asyncio.run(connection.read_resource("eai://sources"))
+
+    assert result == "hello"
+    assert connection.session.calls == [("read_resource", "eai://sources")]
+    assert connection.map_calls == []
+
+
+def test_the_resource_timeout_reaches_the_read_and_exits_4():
+    connection = FakeConnection(session=ResourceSession(read_delay=1.0))
+
+    with pytest.raises(ConsumerTimeout) as info:
+        asyncio.run(connection.read_resource("eai://x", resource_timeout=0.05))
+
+    assert "read_resource did not answer within 0.05 s" in str(info.value)
+
+
+def test_a_failure_while_opening_for_a_read_is_mapped_with_started_false():
+    opening = OSError("no route")
+    mapped = ServerUnreachable("the server is down")
+    connection = FakeConnection(open_error=opening, mapped=mapped)
+
+    with pytest.raises(ServerUnreachable) as info:
+        asyncio.run(connection.read_resource("eai://x", start_timeout=9.0))
+
+    assert info.value is mapped
+    assert connection.map_calls == [([opening], 9.0, False)]
+
+
+def test_a_failure_after_the_client_is_up_for_a_listing_is_mapped_with_started_true():
+    broken = OSError("connection lost")
+    mapped = ServerUnreachable("the server went away")
+    connection = FakeConnection(session=ResourceSession(error=broken), mapped=mapped)
+
+    with pytest.raises(ServerUnreachable) as info:
+        asyncio.run(connection.list_resources(start_timeout=9.0))
+
+    assert info.value is mapped
+    assert connection.map_calls == [([broken], 9.0, True)]
+
+
+def test_the_start_limit_does_not_apply_to_a_read_once_the_client_is_up():
+    connection = FakeConnection(session=ResourceSession(text="slow", read_delay=0.2))
+
+    result = asyncio.run(connection.read_resource("eai://x", start_timeout=0.05))
+
+    assert result == "slow"
