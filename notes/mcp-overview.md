@@ -960,6 +960,70 @@ Read: the names of 117 tests in six files (`pytest --collect-only`), lines 100 t
 - Whether the server stops an `ask` that the client abandoned; the first model call time; Qdrant and pgvector through the server (Lab or 2.4.7).
 - Whether `llama3.1` supports tool calling in Ollama and can drive a host.
 
+## Story 2.4 lab (2.4.2)
+
+Scope: try real MCP hosts against the real `eai` server (`python -m eai.mcp.server`, version 0.2.0, two tools, eight resources, HTTP endpoint `/mcp` on port 3001) and record what worked, what failed, and what each host showed. Lab scripts kept as records in `labs/`: `mcp_http_proxy_lab.py` (HTTP logging pass-through), `mcp_stdio_spy_lab.py` (stdio logging pass-through) and `mcp_backends_lab.py` (Qdrant and pgvector through the server). Hosts tried between 2026-12-03 and 2026-12-06: Goose 1.61.1 (WSL, Ollama), VS Code 1.148.0 (Windows, and a WSL window) and LM Studio 1.2.5 (Windows). Labels: observed (seen in a log or output), inferred, not tested.
+
+### WSL processor limit (four runs of the three live files, 69 tests)
+| | Run 1 | Run 2 | Run 3 | Run 4 |
+|---|---|---|---|---|
+| `processors` | 8 | 16 | 16 | 8 |
+| Docker | 29.9.3 | 29.10.1 | 29.10.1 | 29.10.1 |
+| VM at start | up for days | fresh | same VM as run 2 | fresh |
+| pytest time | 552.03 s | 330.57 s | 357.27 s | 317.50 s |
+| wall-clock | 623 s | 378 s | 408 s | 364 s |
+| real-model `ask` test | 236.23 s | 99.29 s | 120.59 s | 97.50 s |
+| swap at start | 543 MB | 0 | 7 MB | 0 |
+| swap written out (converted from `vmstat`) | about 243 MB | about 9.7 MB | about 157 MB | about 0.3 MB |
+- Observed: the three runs on a fresh or recently started VM took 317 to 357 s whatever the setting, so the processor limit does not explain the speed-up. The spread between the two runs at 16 was 27 s.
+- Not explained: why run 1 took 552 s. It differed in three ways at once (VM up for days, 543 MB already in swap, older Docker), so the data cannot separate them. Whether Ollama held the model in each run was not checked. Each run is single.
+- Decision: `processors=8` stays (`.wslconfig` equals the backup taken before the test).
+- CI for #159: 763 passed, 6 skipped, 1 xfailed in 546.33 s.
+
+### Hosts: protocol revision and what each requested
+| Host | Transport | Revision | First request | Requests seen |
+|---|---|---|---|---|
+| Goose 1.61.1 | HTTP | `2026-07-28`, stateless | `server/discover` | `tools/list`, `tools/call`; every request has `params._meta` (version, `clientInfo` goose-cli, `clientCapabilities`) and the `Mcp-Method` / `Mcp-Name` headers; no session id |
+| Goose 1.61.1 | stdio | `2026-07-28`, falls back to `initialize` | `server/discover` | the fallback `initialize` came after about 10 s without an answer |
+| VS Code 1.148.0 (Windows) | HTTP | `2025-11-25`, with a session id | `initialize` | `notifications/initialized`, a `GET /mcp` stream, `prompts/list` (empty), `tools/list`; on each Browse Resources `resources/templates/list` and `resources/list`; then `resources/read` |
+| LM Studio 1.2.5 | HTTP | `2025-11-25`, with a session id | `initialize` | `notifications/initialized`, a `GET /mcp` stream, `tools/list`; no `prompts/list` and no resource requests |
+- Observed: one server process served both eras. VS Code replies came as `text/event-stream`; the server advertises `prompts` but has none.
+- LM Studio client name `lmstudio-mcp-server-session` 1.0.0, user agent `node`. VS Code logs did not show the revision; it was read from the proxy.
+- Proxy limit: `mcp_http_proxy_lab.py` reads each upstream reply to the end, so a long-lived `GET /mcp` stream gets no reply line, and one ended with an `IncompleteRead` traceback when the host closed. Request and reply lines for `POST` are complete.
+
+### Goose
+- Observed (HTTP, `llama3.2`): `tools/call` for `search` and `ask` worked. Goose offered the model three tools: `ask`, `search` and `load_skill` (run with `--no-profile`); no tool to read resources. Not checked: Goose with its default extensions.
+- Observed: the model sent `"doc_type": ""` (and `k` and `max_results` as strings in one run). The server answered `unknown doc_type ''; use 'primary' or 'meta'`, which Goose showed; the model ignored it and wrote an answer from nothing the server returned. That is a model failure, not a server one.
+- Observed: `ask` over HTTP took 55.24 s. The reply was `text/event-stream` with three `: ping` comments before the result; Goose showed the result as one raw text block holding the JSON string (`answer`, `sources`, `contexts`). The 300 s extension limit was not reached, so it was not tested. Server-side warm-up `load_s` 49.11 s.
+- Observed (stdio, real server): Goose failed with `failed to start extension "eai"` and `process quit before initialization`, 35.1 s to 64.6 s after the start in different runs. A hello server ready in about 4 s worked; the same server behind a 45 s delay failed at 52.8 s. The stdio spy (real server) showed why, in this order: `server/discover` from Goose at 0.01 s; the server's first log line at 2.81 s; Goose's fallback `initialize` at 9.94 s; the end of the set-up at 42.75 s (imports 32.19 s, embedder 7.32 s); the answer to `server/discover` at 42.90 s; the answer to `initialize` at 42.91 s, an error -32022 (`connection is serving the 2026-07-28 protocol; the initialize handshake is not accepted`); Goose closed its output at 42.95 s.
+- Inferred, from the spy: no fixed Goose start limit explains the failure times. The fix is on the server side (answer `server/discover` before the set-up), planned in 2.4.4.
+
+### VS Code (Windows)
+- Observed: added with `MCP: Add Server` (HTTP) in the User scope; it started at once, listed 2 tools, and `MCP: Browse Resources` listed all eight resources by name (for example `sources_all`). Reads worked for `sources_all`, `sources_by_type`, `chunks_by_source` (11 chunks for one file) and `chunk_by_id` (an id with `::` worked). `resources/read` took 0.14 s for `sources_all`.
+- Observed: each result opened in an editor tab as compact one-line JSON. `sources_all` was in Plain Text language mode; the other views were not checked. `chunks_all` is about 0.7 MB on a single line (674.7K as shown, 700,825 characters counted); it replied at once and the editor stayed responsive. Pretty-printing is a possible server change; not proposed.
+- Not tested: tool calls (they need a chat model; no sign-in was made), and the resource `chunk by index`.
+- VS Code in a WSL window: the entry was stored in the Remote scope (`~/.vscode-server/data/User/mcp.json`) and in the Workspace scope; both stayed stopped after the add, and a manual start failed with `Cannot start an MCP server before the session runtime has been created. Send a message first.` Not investigated; the server was never reached.
+
+### LM Studio
+- Observed: added as a web address (`url`, authentication automatic, no token); it showed connected and listed the tools. The first model load failed (`failed to allocate compute pp buffers`, `failed to allocate buffer for kv cache`) with 1.6 to 2.3 GB of memory available next to the WSL stack; it loaded after Edge and Teams were closed (available memory was not measured again).
+- Observed: with Llama-3.2-3B-Instruct Q4_K_M (no tool-use badge shown), three chats (the first before the connection existed) produced no `tools/call` in the proxy log; the answers named tools the server does not have (`get_search_results`, `deliver_search_result`) and sources that are not in the corpus. A second model (Qwen 3 1.7B) gave the same result: the proxy log has no request between the 15:14:01 `tools/list` and the end of the log at 15:51, so LM Studio did not reconnect and sent no `tools/call`. The proxy's own traceback at the end (15:51:19) came when LM Studio was uninstalled.
+- Not tested: the tool-call display. Cause not isolated (the model, the missing badge, or how this version presents tools).
+
+### Server findings (candidates, each its own later pull request)
+- 2.4.4: accept an empty-string `doc_type` as omitted (seen with Goose); answer `server/discover` before the set-up; set `HF_HUB_OFFLINE=1` in the server process only (observed: about 32 Hugging Face requests per embedder load; with the switch 0 requests and a load of 1.01 s against 7.6 to 8.5 s; first-download caveat; import time varied from 10 to 31 s, cause not found).
+- Observed: `k` as the string `"3"` was accepted by the SDK; no change planned.
+- Qdrant and pgvector through the server: every call fails (documented limit). Observed: the error code is -32603; Inferred: `search` fails at `count()` before the query although a direct `query` works; `ask` failed in 0.0 s (the guard was not isolated). The NotImplementedError handling and the "Chroma-only for v1" messages are for 2.4.7.
+- Inferred: the server does not stop an `ask` the client abandoned (the server log was not captured).
+- Observed: the server's mime type for resources is `application/json`; what a host shows for it is above.
+
+### Decision: resource reading in the client
+Yes (2026-12-06). LM Studio requested no resources, Goose offered the model no resource tool, and VS Code is the only host here that browses them; without it a clean-clone run would need Node. Its own pull request as part (a) of 2.4.3, as planned above.
+
+### Open after the Lab
+- The tool-call display in a host with a model that calls tools.
+- VS Code tool calls, and in a WSL window.
+- Whether the server stops an abandoned `ask`; why import time varied; the first model call time spread; why run 1 of the processor check was slow.
+
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
 - Covered by unit tests with fakes and by live tests over memory, stdio and HTTP on a fixture collection of its own. The production collection was only read, by hand, in 2.2.4.
@@ -1037,3 +1101,4 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.3.6 Review done: the server module renamed to `app` (PR #154); the notes, README, CHANGELOG, portfolio and progress log were brought up to date (PR #155; see the Review (2.3.6, part b) section).
 - 2.3.7 Rest done (PR #156 and the close-out PR #157; the two VM indexes were refreshed after the merge on 2026-11-30): the client transports became plugins (PR #156); the open items were closed, accepted or left open with a reason; twelve deliberate breaks were run; the notes, README, CHANGELOG, portfolio and progress log were brought up to date.
 - 2.4.1 Study done: the baselines, the host table, the documentation gaps, the coverage by test name and the plan are in the Story 2.4 study section.
+- 2.4.2 Lab done: Goose, VS Code and LM Studio were tried against the real server, the protocol revisions and requests were recorded, the processor-limit check was run, and Qdrant and pgvector through the server fail (see the Story 2.4 lab section); the scripts are in `labs/`.
