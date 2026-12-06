@@ -11,7 +11,7 @@ The proxy reads each reply completely before it answers the client, so it does n
 a client that gives up early: test an abandoned request against the server directly.
 
 Standard library only. Run it on the host, outside the container:
-    python3 lab_http_proxy.py --listen-port 3002 --target-port 3001 --log proxy.log
+    python3 mcp_http_proxy_lab.py --listen-port 3002 --target-port 3001 --log proxy.log
 Point the client at http://127.0.0.1:3002/mcp instead of port 3001. Stop it with Ctrl+C or
 with kill on its exact PID.
 """

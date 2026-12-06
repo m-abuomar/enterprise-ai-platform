@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Logging pass-through for a stdio MCP server (Story 2.4.2 lab, throwaway).
 
-Usage: lab_stdio_spy.py LOGFILE COMMAND [ARGS...]
+Usage: mcp_stdio_spy_lab.py LOGFILE COMMAND [ARGS...]
 
 The host (Goose) starts this script as the server. The script starts the real command as a child
 and passes stdin, stdout and stderr through unchanged, and writes one line per event to LOGFILE
