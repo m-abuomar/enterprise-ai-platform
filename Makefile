@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -54,6 +54,7 @@ help:
 	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
 	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001] [MCP_HOST=127.0.0.1]; HTTP mode needs a terminal and Ctrl+C stops it; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
 	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=http://127.0.0.1:3001/mcp]; needs make up; starts its own server (about 30 s) unless MCP_URL names one that is already running, then the model call)"
+	@echo "  mcp-resources - List the MCP server's resources, or read one (usage: make mcp-resources [RESOURCE_URI=eai://sources] [MCP_COLLECTION=<name>] [MCP_URL=http://127.0.0.1:3001/mcp]; needs make up; starts its own server (about 30 s) unless MCP_URL names one that is already running; no model call)"
 build:
 	docker compose build
 up:
@@ -267,4 +268,12 @@ mcp-ask:
 		app python -m eai.mcp.client --question "$(QUESTION)" \
 		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
 		$(if $(filter true,$(SHOW_HITS)),--show-hits) \
+		$(if $(MCP_URL),--url $(MCP_URL))
+
+# mcp-resources lists the resource URIs and URI templates, or with RESOURCE_URI prints the
+# text the server returns for that URI (2.4.3). MCP_URL and MCP_COLLECTION work as in mcp-ask.
+mcp-resources:
+	@docker compose exec -T $(if $(MCP_COLLECTION),-e EAI_MCP_COLLECTION=$(MCP_COLLECTION)) \
+		app python -m eai.mcp.client \
+		$(if $(RESOURCE_URI),--read-resource "$(RESOURCE_URI)",--list-resources) \
 		$(if $(MCP_URL),--url $(MCP_URL))

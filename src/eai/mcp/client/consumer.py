@@ -12,6 +12,7 @@ Every failure is raised as a ConsumerError subclass whose exit_code the command 
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 
 from mcp import MCPError
@@ -157,3 +158,72 @@ async def run_question(
     if not isinstance(answer, str):
         raise UnexpectedResult("ask returned an answer that is not text")
     return ConsumerResult(answer=answer, sources=sources, contexts=contexts, hits=hits)
+
+
+# An estimate, not a measurement: eai://chunks is about 0.7 MB (2.4.2 lab).
+DEFAULT_RESOURCE_TIMEOUT = 60.0
+
+# Code of the MCPError a server sends for a URI it does not know (observed in the 2.4 shared
+# test cases).
+INVALID_PARAMS_CODE = -32602
+
+
+@dataclass
+class ResourceListing:
+    resources: list[str]
+    templates: list[str]
+
+
+async def _resource_call(what: str, timeout: float, call):
+    """Await call() within the limit; a server error or a timeout becomes a ConsumerError."""
+    try:
+        async with asyncio.timeout(timeout):
+            return await call()
+    except TimeoutError as exc:
+        raise ConsumerTimeout(f"{what} did not answer within {timeout:g} s") from exc
+    except MCPError as exc:
+        if exc.code == INVALID_PARAMS_CODE:
+            raise ToolFailed(str(exc)) from exc
+        raise ConsumerError(f"{what}: protocol error {exc.code}: {exc}") from exc
+
+
+async def _all_pages(what: str, timeout: float, fetch, field_name: str) -> list:
+    """Follow next_cursor until the server sends none; a repeated cursor stops the loop."""
+    items: list = []
+    seen: set[str] = set()
+    cursor = None
+    while True:
+        page = await _resource_call(what, timeout, lambda: fetch(cursor=cursor))
+        items.extend(getattr(page, field_name))
+        cursor = page.next_cursor
+        if not cursor:
+            return items
+        if cursor in seen:
+            raise UnexpectedResult(f"{what} repeated the cursor {cursor!r}")
+        seen.add(cursor)
+
+
+async def list_resources(session, *, timeout: float = DEFAULT_RESOURCE_TIMEOUT) -> ResourceListing:
+    """The URIs of the fixed resources and the URI templates of the others, all pages."""
+    resources = await _all_pages("list_resources", timeout, session.list_resources, "resources")
+    templates = await _all_pages(
+        "list_resource_templates",
+        timeout,
+        session.list_resource_templates,
+        "resource_templates",
+    )
+    return ResourceListing(
+        resources=[str(item.uri) for item in resources],
+        templates=[item.uri_template for item in templates],
+    )
+
+
+async def read_resource(session, uri: str, *, timeout: float = DEFAULT_RESOURCE_TIMEOUT) -> str:
+    """The text the server returns for one URI; binary or empty contents are not accepted."""
+    result = await _resource_call("read_resource", timeout, lambda: session.read_resource(uri))
+    if not result.contents:
+        raise UnexpectedResult(f"read_resource returned no contents for {uri}")
+    texts = [getattr(item, "text", None) for item in result.contents]
+    if not all(isinstance(text, str) for text in texts):
+        raise UnexpectedResult(f"read_resource returned content that is not text for {uri}")
+    return "".join(texts)

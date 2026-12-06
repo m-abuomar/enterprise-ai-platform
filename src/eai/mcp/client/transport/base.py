@@ -15,18 +15,21 @@ differs, two hooks:
 - map_leaves(leaves, start_timeout, started): map the exceptions at the bottom of whatever left
   the client block to a ConsumerError, or return None when they are not recognised.
 
-One instance serves one call to ask().
+One instance serves one call to ask(), list_resources() or read_resource().
 """
 
 from __future__ import annotations
 
 import asyncio
 
+from eai.mcp.client import consumer
 from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
+    DEFAULT_RESOURCE_TIMEOUT,
     DEFAULT_SEARCH_TIMEOUT,
     ConsumerError,
     ConsumerResult,
+    ResourceListing,
     exception_leaves,
     run_question,
 )
@@ -76,21 +79,57 @@ class Connection:
         The start limit covers only opening the client; once the session is up it is switched
         off and each call has its own read timeout.
         """
+        return await self._run(
+            lambda client: run_question(
+                client,
+                question,
+                k=k,
+                doc_type=doc_type,
+                with_hits=with_hits,
+                search_timeout=search_timeout,
+                ask_timeout=ask_timeout,
+            ),
+            start_timeout,
+        )
+
+    async def list_resources(
+        self,
+        *,
+        start_timeout: float = DEFAULT_START_TIMEOUT,
+        resource_timeout: float = DEFAULT_RESOURCE_TIMEOUT,
+    ) -> ResourceListing:
+        """Open the client and list the resource URIs and URI templates the server offers."""
+        return await self._run(
+            lambda client: consumer.list_resources(client, timeout=resource_timeout),
+            start_timeout,
+        )
+
+    async def read_resource(
+        self,
+        uri: str,
+        *,
+        start_timeout: float = DEFAULT_START_TIMEOUT,
+        resource_timeout: float = DEFAULT_RESOURCE_TIMEOUT,
+    ) -> str:
+        """Open the client and return the text of one resource."""
+        return await self._run(
+            lambda client: consumer.read_resource(client, uri, timeout=resource_timeout),
+            start_timeout,
+        )
+
+    async def _run(self, operation, start_timeout: float):
+        """Open the client, run operation(client), map a known failure to a ConsumerError.
+
+        The start limit covers only opening the client; once the session is up it is switched
+        off and each call has its own limit.
+        """
         started = False
         try:
             async with asyncio.timeout(start_timeout) as scope:
                 async with self.open_client() as client:
                     scope.reschedule(None)
                     started = True
-                    return await run_question(
-                        client,
-                        question,
-                        k=k,
-                        doc_type=doc_type,
-                        with_hits=with_hits,
-                        search_timeout=search_timeout,
-                        ask_timeout=ask_timeout,
-                    )
+                    return await operation(client)
         except Exception as exc:
             failure = self.translate_failure(exc, start_timeout, started)
             if failure is None:
