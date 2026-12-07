@@ -6,6 +6,7 @@ In-memory client and fakes only: no Chroma, no models, no subprocess server.
 import asyncio
 import subprocess
 import sys
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -154,14 +155,86 @@ def test_main_ignores_the_host_for_stdio(recording):
     assert recording.runs == [((), {})]
 
 
-def test_main_returns_1_and_logs_the_reason_when_setup_fails(monkeypatch, caplog):
+def test_main_keeps_the_server_running_and_logs_the_reason_when_setup_fails(monkeypatch, caplog):
     def broken():
         raise RuntimeError("collection missing")
 
-    monkeypatch.setattr(app_module, "build_context", broken)
+    fake = RecordingServer()
+    contexts = []
 
-    assert app_module.main([]) == 1
+    def create(context):
+        contexts.append(context)
+        return fake
+
+    monkeypatch.setattr(app_module, "build_context", broken)
+    monkeypatch.setattr(app_module, "create_server", create)
+
+    assert app_module.main([]) == 0
+    contexts[0]._thread.join(5)
+
+    assert fake.runs == [((), {})]
     assert "cannot start: RuntimeError: collection missing" in caplog.text
+    with pytest.raises(RuntimeError, match="collection missing"):
+        getattr(contexts[0], "adapter")
+
+
+def test_main_creates_the_server_and_runs_it_before_the_setup_has_finished(monkeypatch):
+    release = threading.Event()
+    fake = RecordingServer()
+    seen = []
+
+    def slow_build():
+        release.wait(5)
+        return make_context(FakeAdapter())
+
+    def create(context):
+        seen.append(context._done.is_set())
+        return fake
+
+    monkeypatch.setattr(app_module, "build_context", slow_build)
+    monkeypatch.setattr(app_module, "create_server", create)
+    try:
+        assert app_module.main([]) == 0
+        assert seen == [False]
+        assert fake.runs == [((), {})]
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize(
+    "argv, expected",
+    [([], 600.0), (["--setup-wait", "0"], 0.0), (["--setup-wait", "2.5"], 2.5)],
+)
+def test_main_passes_setup_wait_to_the_pending_context(monkeypatch, recording, argv, expected):
+    waits = []
+
+    def fake_pending(builder, wait_seconds):
+        waits.append(wait_seconds)
+        return make_context(FakeAdapter())
+
+    monkeypatch.setattr(app_module, "PendingContext", fake_pending)
+
+    assert app_module.main(argv) == 0
+    assert waits == [expected]
+
+
+def test_setup_wait_defaults_to_600_seconds():
+    assert app_module.build_parser().parse_args([]).setup_wait == 600.0
+
+
+@pytest.mark.parametrize("value, expected", [("0", 0.0), ("2.5", 2.5), ("600", 600.0)])
+def test_setup_wait_accepts_zero_and_positive_numbers(value, expected):
+    args = app_module.build_parser().parse_args(["--setup-wait", value])
+
+    assert args.setup_wait == expected
+
+
+@pytest.mark.parametrize("value", ["-1", "-0.5", "nan", "inf", "abc", ""])
+def test_setup_wait_rejects_negative_non_finite_and_non_numeric_values(value):
+    with pytest.raises(SystemExit) as stopped:
+        app_module.build_parser().parse_args(["--setup-wait", value])
+
+    assert stopped.value.code == 2
 
 
 def test_importing_the_server_and_context_modules_loads_no_heavy_modules():
