@@ -249,6 +249,7 @@ All notable changes to this project will be documented in this file.
   - `main(argv, stdio_runner, http_runner)` -> `main(argv, connection_getter=get_connection)`; `--url` still means http, there is no `--transport` option
   - tests: `test_mcp_client_stdio.py` and `test_mcp_client_streamable_http.py` call the connections (the file names were kept); the CLI tests use one fake connection getter instead of two fake runners; `tests/test_mcp_package_paths.py` lists the new modules and the two old module paths as gone
   - `notes/`, this file and `docs/` keep the old names in their history
+- `search` and `ask` tools: an empty-string `doc_type` now counts as omitted (whole corpus) instead of giving `unknown doc_type ''`; only the exact empty string, any other value is still rejected; `k` and the resource URIs are unchanged (`eai/mcp/server/tools.py::normalize_doc_type`; 10 new tests in the fast suite and 1 raw HTTP test marked `live`) (2.4.4)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
