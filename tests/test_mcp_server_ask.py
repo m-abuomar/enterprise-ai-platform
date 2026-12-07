@@ -112,6 +112,14 @@ def test_ask_with_an_explicit_k_and_doc_type_forwards_them():
     assert pipeline.calls[0]["doc_type"] == "meta"
 
 
+def test_ask_with_an_empty_doc_type_asks_for_the_whole_corpus():
+    pipeline = FakePipeline()
+
+    tools.run_ask(make_context(pipeline=pipeline), "why?", None, "")
+
+    assert pipeline.calls[0]["doc_type"] == ""
+
+
 @pytest.mark.parametrize("k", [1, 50])
 def test_ask_accepts_k_at_the_ends_of_the_allowed_range(k):
     pipeline = FakePipeline()
@@ -147,7 +155,7 @@ def test_ask_rejects_a_blank_question_before_the_adapter_is_used(question):
     assert pipeline.calls == []
 
 
-@pytest.mark.parametrize("doc_type", ["other", "", "Primary"])
+@pytest.mark.parametrize("doc_type", ["other", " ", "Primary"])
 def test_ask_rejects_an_unknown_doc_type_before_the_adapter_is_used(doc_type):
     adapter = FakeAdapter()
     pipeline = FakePipeline()
