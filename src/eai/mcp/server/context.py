@@ -6,12 +6,16 @@ eai.scripts.rag_query uses. The heavy imports live inside it, so importing this 
 in the 2.2.2 Lab, mostly imports and the embedder, so it must not run per call.
 
 stdio carries the protocol on stdout: log to stderr only (configured in server.main).
+
+PendingContext (Story 2.4.4) runs build_context() in a background thread, so the server can
+answer server/discover before the set-up has finished: see app.main and --setup-wait.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -85,3 +89,63 @@ def build_context(config=None) -> ServerContext:
     _timed("adapter_connect", adapter.connect)
     llm = _timed("llm_provider", lambda: get_llm_provider_from_config(config))
     return ServerContext(config=config, adapter=adapter, llm=llm, pipeline=rag_pipeline)
+
+
+class ServerStarting(RuntimeError):
+    """A call arrived while the set-up is still running and waiting is switched off
+    (--setup-wait 0)."""
+
+
+class PendingContext:
+    """The server context while build_context() runs in a background thread (Story 2.4.4).
+
+    The tools and resources can be registered, and the transport can answer server/discover,
+    before the set-up has finished. Only reading config, adapter, llm or pipeline needs the
+    finished set-up. Once it is done a read returns the value, and if it failed a read raises
+    the set-up error. While it is still running, a read waits up to wait_seconds and then raises
+    TimeoutError; with wait_seconds 0 it does not wait and raises ServerStarting at once.
+    """
+
+    def __init__(self, builder, wait_seconds: float):
+        self._wait_seconds = wait_seconds
+        self._builder = builder
+        self._done = threading.Event()
+        self._context = None
+        self._error = None
+        self._thread = threading.Thread(target=self._run, name="eai-mcp-setup", daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        try:
+            self._context = self._builder()
+        except Exception as exc:
+            self._error = exc
+            log.error("cannot start: %s: %s", type(exc).__name__, exc)
+        finally:
+            self._done.set()
+
+    def _ready(self):
+        if not self._done.is_set():
+            if self._wait_seconds <= 0:
+                raise ServerStarting("the server is still starting; retry in a few seconds")
+            if not self._done.wait(self._wait_seconds):
+                raise TimeoutError(f"set-up has not finished after {self._wait_seconds:g} s")
+        if self._error is not None:
+            raise self._error
+        return self._context
+
+    @property
+    def config(self):
+        return self._ready().config
+
+    @property
+    def adapter(self):
+        return self._ready().adapter
+
+    @property
+    def llm(self):
+        return self._ready().llm
+
+    @property
+    def pipeline(self):
+        return self._ready().pipeline
