@@ -117,7 +117,10 @@ def tool_call(request_id, name, arguments, meta=None):
 
 # ---- the real MCP server (Story 2.2.5) -----------------------------------------------
 
-REAL_SERVER_START_TIMEOUT = 150  # a guess: the port opened after 27.5 s and 47.3 s in two runs
+# A guess from before 2.4.4: the port opened after 27.5 s and 47.3 s in two runs.
+# Since 2.4.4 the server listens before its set-up has finished (not re-measured), so an
+# open port does not mean the set-up is done.
+REAL_SERVER_START_TIMEOUT = 150
 
 
 def real_server_processes():
