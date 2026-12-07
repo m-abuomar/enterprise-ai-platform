@@ -174,6 +174,32 @@ def test_k_defaults_to_the_configured_top_k():
     assert adapter.queries == [("my question", 7, None)]
 
 
+def test_search_with_an_empty_doc_type_searches_the_whole_corpus():
+    adapter = FakeAdapter()
+
+    tools.run_search(make_context(adapter, top_k=7), "q", None, "")
+
+    assert adapter.queries == [("q", 7, None)]
+
+
+def test_search_rejects_a_blank_doc_type():
+    adapter = FakeAdapter()
+
+    with pytest.raises(ToolError, match="unknown doc_type"):
+        tools.run_search(make_context(adapter), "q", None, " ")
+
+    assert adapter.queries == []
+
+
+def test_normalize_an_empty_doc_type_becomes_none():
+    assert tools.normalize_doc_type("") is None
+
+
+@pytest.mark.parametrize("value", [None, "primary", "meta", " ", "all", "Primary"])
+def test_normalize_leaves_every_other_doc_type_alone(value):
+    assert tools.normalize_doc_type(value) == value
+
+
 def test_an_explicit_k_and_doc_type_reach_the_adapter():
     adapter = FakeAdapter()
 

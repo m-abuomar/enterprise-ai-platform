@@ -116,3 +116,21 @@ def test_inconsistent_requests_are_rejected(raw_url, meta, method, name, code):
 
     assert status == 400
     assert reply["error"]["code"] == code
+
+
+def test_search_with_an_empty_doc_type_matches_an_omitted_one(raw_url):
+    sources = {}
+    for label, arguments in (
+        ("empty", {"query": QUESTION, "k": 3, "doc_type": ""}),
+        ("omitted", {"query": QUESTION, "k": 3}),
+    ):
+        body = tool_call(4, "search", arguments, meta=META)
+        status, names, reply = post(raw_url, body, headers_for("tools/call", "search"))
+
+        assert status == 200
+        assert reply["result"]["isError"] is False
+        hits = reply["result"]["structuredContent"]["result"]
+        assert len(hits) == 3
+        sources[label] = [hit["source"] for hit in hits]
+
+    assert sources["empty"] == sources["omitted"]

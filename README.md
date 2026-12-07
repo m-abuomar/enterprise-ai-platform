@@ -717,7 +717,7 @@ Start-up took 17 to 47 s in the runs recorded (imports and the embedder). HTTP b
 | `search` | `query`; optional `k`, `doc_type` | one entry per chunk: `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`, in raw distance order |
 | `ask` | `question`; optional `k`, `doc_type` | `answer`, `sources`, `contexts` from the RAG pipeline (reranked when enabled in config; slow: 100 to 130 s in the runs recorded) |
 
-`doc_type` is `primary`, `meta` or omitted (whole corpus); `k` is 1 to `retrieval.max_results` (default 50). Mode and reranker stay in `config.yml`.
+`doc_type` is `primary`, `meta` or omitted (whole corpus); an empty string counts as omitted (tools only; the resource URIs are unchanged); `k` is 1 to `retrieval.max_results` (default 50). Mode and reranker stay in `config.yml`.
 
 Resources (JSON): `eai://sources`, `eai://sources/type/{doc_type}`, `eai://sources/source/{source}`, `eai://chunks`, `eai://chunks/type/{doc_type}`, `eai://chunks/source/{source}`, `eai://chunks/source/{source}/{chunk_index}` and `eai://chunks/chunk/{chunk_id}`. `eai://chunks` returns every chunk in one reply (about 460 KB for 886 chunks).
 

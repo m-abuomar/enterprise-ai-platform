@@ -65,6 +65,15 @@ def validate_doc_type(value: str | None) -> None:
         raise ToolError(f"unknown doc_type {value!r}; use 'primary' or 'meta'")
 
 
+def normalize_doc_type(value: str | None) -> str | None:
+    """An empty string means the same as an omitted doc_type: the whole corpus.
+
+    Some hosts fill every optional field of a tool form and send "" for "no filter". Only the
+    exact empty string is treated this way; any other value goes on to validate_doc_type.
+    """
+    return None if value == "" else value
+
+
 @contextlib.contextmanager
 def tool_errors() -> Iterator[None]:
     """Make failures readable to the client. The SDK sends only a generic message for an
@@ -87,6 +96,7 @@ def run_search(context, query: str, k: int | None, doc_type: str | None) -> list
     """
     if not query or not query.strip():
         raise ToolError("query must not be empty")
+    doc_type = normalize_doc_type(doc_type)
     validate_doc_type(doc_type)
     with tool_errors():
         adapter = context.adapter
@@ -111,6 +121,7 @@ def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskR
     """
     if not question or not question.strip():
         raise ToolError("question must not be empty")
+    doc_type = normalize_doc_type(doc_type)
     validate_doc_type(doc_type)
     config = context.config
     limit = config.retrieval.max_results
