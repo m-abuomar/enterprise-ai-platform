@@ -203,3 +203,25 @@ def test_ask_value_error_from_the_pipeline_is_readable():
         tools.run_ask(make_context(pipeline=pipeline), "why?", None, None)
 
     assert "ValueError: retrieval mode 'all' needs the reranker" in str(info.value)
+
+
+class FailingSetupContext:
+    """A context whose set-up failed: reading config raises, as PendingContext does."""
+
+    @property
+    def config(self):
+        raise RuntimeError("collection missing")
+
+
+def test_ask_with_a_failed_setup_is_a_readable_error():
+    with pytest.raises(ToolError, match="RuntimeError: collection missing"):
+        tools.run_ask(FailingSetupContext(), "a question", None, None)
+
+
+@pytest.mark.parametrize(
+    "question, doc_type, message",
+    [(" ", None, "question must not be empty"), ("a question", "all", "unknown doc_type")],
+)
+def test_ask_checks_the_question_and_doc_type_before_the_setup_is_read(question, doc_type, message):
+    with pytest.raises(ToolError, match=message):
+        tools.run_ask(FailingSetupContext(), question, None, doc_type)
