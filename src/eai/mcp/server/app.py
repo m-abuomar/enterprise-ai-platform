@@ -9,6 +9,7 @@ stdio carries the protocol on stdout, so logging goes to stderr and nothing prin
 import argparse
 import logging
 import math
+import os
 import sys
 
 from mcp.server import MCPServer
@@ -122,6 +123,15 @@ def build_parser() -> argparse.ArgumentParser:
             f"(default {DEFAULT_SETUP_WAIT:g}); 0 fails at once while the set-up is running"
         ),
     )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help=(
+            "set HF_HUB_OFFLINE=1 in this server process: models load only from the local "
+            "cache and are never downloaded, so a model missing from the cache makes the "
+            "set-up fail"
+        ),
+    )
     return parser
 
 
@@ -129,6 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     log.info("starting transport=%s", args.transport)
+    if args.offline:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        log.info("offline mode on: HF_HUB_OFFLINE=1, models load from the cache only")
     context = PendingContext(build_context, args.setup_wait)
     server = create_server(context)
     try:

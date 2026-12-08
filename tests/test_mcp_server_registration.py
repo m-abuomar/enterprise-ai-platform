@@ -4,6 +4,7 @@ In-memory client and fakes only: no Chroma, no models, no subprocess server.
 """
 
 import asyncio
+import os
 import subprocess
 import sys
 import threading
@@ -216,6 +217,52 @@ def test_main_passes_setup_wait_to_the_pending_context(monkeypatch, recording, a
 
     assert app_module.main(argv) == 0
     assert waits == [expected]
+
+
+def test_offline_is_off_by_default_and_on_with_the_flag():
+    parser = app_module.build_parser()
+    assert parser.parse_args([]).offline is False
+    assert parser.parse_args(["--offline"]).offline is True
+
+
+def test_main_without_offline_leaves_hf_hub_offline_alone(monkeypatch, recording):
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    assert app_module.main([]) == 0
+    assert os.environ["HF_HUB_OFFLINE"] == "0"
+    monkeypatch.delenv("HF_HUB_OFFLINE")
+    assert app_module.main([]) == 0
+    assert "HF_HUB_OFFLINE" not in os.environ
+
+
+def test_main_with_offline_sets_the_variable_before_the_pending_context(monkeypatch, recording):
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    seen = []
+
+    def fake_pending(builder, wait_seconds):
+        seen.append(os.environ.get("HF_HUB_OFFLINE"))
+        return make_context(FakeAdapter())
+
+    monkeypatch.setattr(app_module, "PendingContext", fake_pending)
+
+    assert app_module.main(["--offline"]) == 0
+    assert seen == ["1"]
+
+
+def test_the_set_up_thread_sees_offline_mode_when_the_flag_is_given(monkeypatch, recording):
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    ran = threading.Event()
+    seen = []
+
+    def build():
+        seen.append(os.environ.get("HF_HUB_OFFLINE"))
+        ran.set()
+        return make_context(FakeAdapter())
+
+    monkeypatch.setattr(app_module, "build_context", build)
+
+    assert app_module.main(["--offline"]) == 0
+    assert ran.wait(5)
+    assert seen == ["1"]
 
 
 def test_setup_wait_defaults_to_600_seconds():
