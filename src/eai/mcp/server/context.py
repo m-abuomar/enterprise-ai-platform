@@ -92,8 +92,8 @@ def build_context(config=None) -> ServerContext:
 
 
 class ServerStarting(RuntimeError):
-    """A call arrived while the set-up is still running and waiting is switched off
-    (--setup-wait 0)."""
+    """A call arrived before the set-up has finished: waiting is switched off
+    (--setup-wait 0) or the wait ran out. The call did not run; retrying later is valid."""
 
 
 class PendingContext:
@@ -103,7 +103,7 @@ class PendingContext:
     before the set-up has finished. Only reading config, adapter, llm or pipeline needs the
     finished set-up. Once it is done a read returns the value, and if it failed a read raises
     the set-up error. While it is still running, a read waits up to wait_seconds and then raises
-    TimeoutError; with wait_seconds 0 it does not wait and raises ServerStarting at once.
+    ServerStarting; with wait_seconds 0 it does not wait and raises it at once.
     """
 
     def __init__(self, builder, wait_seconds: float):
@@ -127,9 +127,12 @@ class PendingContext:
     def _ready(self):
         if not self._done.is_set():
             if self._wait_seconds <= 0:
-                raise ServerStarting("the server is still starting; retry in a few seconds")
+                raise ServerStarting("the server is still starting; retry later")
             if not self._done.wait(self._wait_seconds):
-                raise TimeoutError(f"set-up has not finished after {self._wait_seconds:g} s")
+                raise ServerStarting(
+                    f"the server set-up has not finished after {self._wait_seconds:g} s; "
+                    "retry later"
+                )
         if self._error is not None:
             raise self._error
         return self._context

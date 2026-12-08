@@ -110,7 +110,7 @@ def test_a_failed_setup_is_logged_once(caplog):
 def test_wait_zero_fails_at_once_while_the_setup_runs_and_works_afterwards(builder):
     pending = PendingContext(builder, wait_seconds=0)
 
-    with pytest.raises(ServerStarting, match="still starting"):
+    with pytest.raises(ServerStarting, match="still starting; retry later"):
         getattr(pending, "adapter")
 
     builder.release()
@@ -121,13 +121,13 @@ def test_wait_zero_fails_at_once_while_the_setup_runs_and_works_afterwards(build
 def test_a_read_times_out_with_a_readable_message(builder):
     pending = PendingContext(builder, wait_seconds=0.05)
 
-    with pytest.raises(TimeoutError, match=r"set-up has not finished after 0\.05 s"):
+    with pytest.raises(ServerStarting, match=r"not finished after 0\.05 s; retry later"):
         getattr(pending, "config")
 
 
 def test_a_read_after_a_timeout_works_once_the_setup_has_finished(builder):
     pending = PendingContext(builder, wait_seconds=0.05)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(ServerStarting):
         getattr(pending, "config")
 
     builder.release()
@@ -147,6 +147,6 @@ def test_the_fail_fast_error_is_readable_through_tool_errors(builder):
 def test_the_timeout_error_is_readable_through_tool_errors(builder):
     pending = PendingContext(builder, wait_seconds=0.05)
 
-    with pytest.raises(ToolError, match=r"TimeoutError: set-up has not finished after 0\.05 s"):
+    with pytest.raises(ToolError, match=r"ServerStarting: .* not finished after 0\.05 s"):
         with tool_errors():
             getattr(pending, "adapter")
