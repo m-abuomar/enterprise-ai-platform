@@ -4,6 +4,7 @@ The /proc scan exists because the app image has no pgrep or ps (Linux only). The
 start the hello server on a free port.
 """
 
+import json
 import os
 import socket
 import subprocess
@@ -54,6 +55,25 @@ def port_is_open(port):
             return True
     except OSError:
         return False
+
+
+def decode_json_or_event_stream(raw):
+    """Decode a streamable-HTTP reply that is plain JSON or an event stream (Story 2.4.4).
+
+    A call that arrives while the server set-up is still running was observed to come back as
+    an event stream (a ": ping" comment, then "event: message" and "data: <json>"), a later
+    call as plain JSON. Returns the JSON-RPC message; with several data lines, the last one.
+    """
+    text = raw.decode() if isinstance(raw, bytes) else raw
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        return json.loads(stripped)
+    data = [
+        line.removeprefix("data:").strip() for line in text.splitlines() if line.startswith("data:")
+    ]
+    if not data:
+        raise ValueError(f"neither JSON nor an event stream: {text[:200]!r}")
+    return json.loads(data[-1])
 
 
 def wait_for_port(port, proc, stderr_path, timeout=15):
@@ -117,7 +137,10 @@ def tool_call(request_id, name, arguments, meta=None):
 
 # ---- the real MCP server (Story 2.2.5) -----------------------------------------------
 
-REAL_SERVER_START_TIMEOUT = 150  # a guess: the port opened after 27.5 s and 47.3 s in two runs
+# A guess from before 2.4.4: the port opened after 27.5 s and 47.3 s in two runs.
+# Since 2.4.4 the server listens before its set-up has finished (not re-measured), so an
+# open port does not mean the set-up is done.
+REAL_SERVER_START_TIMEOUT = 150
 
 
 def real_server_processes():

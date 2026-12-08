@@ -1,4 +1,5 @@
-"""python -m eai.mcp.server [--transport stdio|streamable-http] [--port N]"""
+"""python -m eai.mcp.server [--transport stdio|streamable-http] [--port N] [--host ADDRESS]
+[--setup-wait SECONDS]"""
 
 import sys
 

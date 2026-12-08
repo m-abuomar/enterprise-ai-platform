@@ -8,15 +8,17 @@ stdio carries the protocol on stdout, so logging goes to stderr and nothing prin
 
 import argparse
 import logging
+import math
 import sys
 
 from mcp.server import MCPServer
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
-from eai.mcp.server.context import build_context
+from eai.mcp.server.context import PendingContext, build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
+DEFAULT_SETUP_WAIT = 600.0  # seconds a call waits for the set-up
 
 log = logging.getLogger("eai.mcp.server")
 
@@ -90,12 +92,35 @@ def create_server(context) -> MCPServer:
     return server
 
 
+def setup_wait_seconds(value: str) -> float:
+    """--setup-wait: 0 or a positive, finite number of seconds."""
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from None
+    if not math.isfinite(seconds) or seconds < 0:
+        raise argparse.ArgumentTypeError(
+            f"must be 0 or a positive number of seconds, got {value!r}"
+        )
+    return seconds
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eai.mcp.server", description="EAI MCP server")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="streamable-http only")
     parser.add_argument(
         "--host", default=DEFAULT_HOST, help="streamable-http only: the address to bind"
+    )
+    parser.add_argument(
+        "--setup-wait",
+        type=setup_wait_seconds,
+        default=DEFAULT_SETUP_WAIT,
+        metavar="SECONDS",
+        help=(
+            "how long a call waits for the server set-up to finish before it fails "
+            f"(default {DEFAULT_SETUP_WAIT:g}); 0 fails at once while the set-up is running"
+        ),
     )
     return parser
 
@@ -104,11 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
     log.info("starting transport=%s", args.transport)
-    try:
-        context = build_context()
-    except Exception as exc:
-        log.error("cannot start: %s: %s", type(exc).__name__, exc)
-        return 1
+    context = PendingContext(build_context, args.setup_wait)
     server = create_server(context)
     try:
         if args.transport == "stdio":

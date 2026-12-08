@@ -123,11 +123,11 @@ def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskR
         raise ToolError("question must not be empty")
     doc_type = normalize_doc_type(doc_type)
     validate_doc_type(doc_type)
-    config = context.config
-    limit = config.retrieval.max_results
-    if k is not None and not 1 <= k <= limit:
-        raise ToolError(f"k must be between 1 and {limit}, got {k}")
     with tool_errors():
+        config = context.config
+        limit = config.retrieval.max_results
+        if k is not None and not 1 <= k <= limit:
+            raise ToolError(f"k must be between 1 and {limit}, got {k}")
         adapter = context.adapter
         if adapter.count() == 0:
             raise ToolError("the collection is empty")
