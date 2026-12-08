@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end hf-cache-fill
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -52,7 +52,8 @@ help:
 	@echo "  mcp-hello-server - Run the hello MCP server over HTTP on 127.0.0.1:3001 (host venv, Ctrl+C stops it)"
 	@echo "  mcp-hello-client - Run the hello MCP client (usage: make mcp-hello-client [MCP_MODE=stdio|url]; url needs mcp-hello-server running)"
 	@echo "  mcp-inspect   - Open the MCP Inspector (usage: make mcp-inspect [MCP_INSPECT_SERVER=hello|eai] [MCP_INSPECT_ARGS='...']; eai needs make up and takes Inspector options; needs Node 22.19+; loads nvm if node is not on PATH)"
-	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001] [MCP_HOST=127.0.0.1]; HTTP mode needs a terminal and Ctrl+C stops it; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
+	@echo "  mcp-server    - Run the EAI MCP server in the app container (usage: make mcp-server [MCP_TRANSPORT=stdio|streamable-http] [MCP_PORT=3001] [MCP_HOST=127.0.0.1] [MCP_OFFLINE=true] [FORCE=1]; MCP_OFFLINE=true adds --offline (models load from the cache only; refuses if a model folder is missing, FORCE=1 skips that check; run make hf-cache-fill first on a new machine); HTTP mode needs a terminal and Ctrl+C stops it; stdio and streamable-http are both tested; start-up took 17 to 47 s in recorded runs)"
+	@echo "  hf-cache-fill - Download both models into the hf-cache volume (needs internet; the cache is shared by every Python process in the app container)"
 	@echo "  mcp-ask       - Ask one question through the MCP server's tools (usage: make mcp-ask QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MCP_COLLECTION=<name>] [SHOW_HITS=true] [MCP_URL=http://127.0.0.1:3001/mcp]; needs make up; starts its own server (about 30 s) unless MCP_URL names one that is already running, then the model call)"
 	@echo "  mcp-resources - List the MCP server's resources, or read one (usage: make mcp-resources [RESOURCE_URI=eai://sources] [MCP_COLLECTION=<name>] [MCP_URL=http://127.0.0.1:3001/mcp]; needs make up; starts its own server (about 30 s) unless MCP_URL names one that is already running; no model call)"
 	@echo "  mcp-end-to-end - Run the documented MCP client commands through their make targets, stdio then HTTP (usage: make mcp-end-to-end [MCP_E2E_ARGS=--skip-ask]; needs make up; starts and stops its own HTTP server in the app container; 218 s with the model calls in the one run recorded; --skip-ask skips them)"
@@ -243,6 +244,10 @@ mcp-hello-client:
 mcp-inspect:
 	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)
 
+# Cache folder names of the two models. They must match config.yml (reranker.model_name),
+# the embedding model the index uses, and MODELS in scripts/vm-env.sh.
+HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encoder--ms-marco-MiniLM-L-6-v2
+
 # EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
 # streamable-http is tested inside the container. docker-compose.yml publishes 127.0.0.1:3001 for the app
@@ -252,7 +257,14 @@ mcp-inspect:
 # Ctrl+C in two runs (2.3.4, cause not observed). stdio keeps -T so stdout carries only the
 # protocol. Without -T the command needs a terminal.
 mcp-server:
-	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST))
+	@$(if $(filter true,$(MCP_OFFLINE)),$(if $(filter 1,$(FORCE)),,for m in $(HF_MODELS); do docker compose exec -T app test -d /hf-cache/hub/$$m </dev/null || { echo "Missing model cache: $$m. Run make hf-cache-fill first (needs internet) or set FORCE=1 to skip this check." >&2; exit 1; }; done))
+	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST)) $(if $(filter true,$(MCP_OFFLINE)),--offline)
+
+# Downloads both models into the hf-cache volume (needs internet). The volume is shared by
+# every Python process in the app container, not only the MCP server. The names must match
+# HF_MODELS above. It does not check that a download finished.
+hf-cache-fill:
+	@docker compose exec -T app python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('all-MiniLM-L6-v2'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); print('both models cached')" </dev/null
 
 # One question through the MCP server's tools (needs `make up`). Each run starts its own
 # server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
