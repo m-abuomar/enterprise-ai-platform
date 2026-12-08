@@ -14,7 +14,12 @@ import urllib.request
 import pytest
 
 from tests.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
-from tests.mcp_test_helpers import real_http_server, real_server_processes, tool_call
+from tests.mcp_test_helpers import (
+    decode_json_or_event_stream,
+    real_http_server,
+    real_server_processes,
+    tool_call,
+)
 
 pytestmark = pytest.mark.live
 
@@ -48,7 +53,7 @@ def post(url, body, headers):
             status, resp_headers, raw = response.status, response.headers, response.read()
     except urllib.error.HTTPError as exc:
         status, resp_headers, raw = exc.code, exc.headers, exc.read()
-    return status, {key.lower() for key in resp_headers}, json.loads(raw)
+    return status, {key.lower() for key in resp_headers}, decode_json_or_event_stream(raw)
 
 
 @pytest.fixture(scope="module")

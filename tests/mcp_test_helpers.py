@@ -4,6 +4,7 @@ The /proc scan exists because the app image has no pgrep or ps (Linux only). The
 start the hello server on a free port.
 """
 
+import json
 import os
 import socket
 import subprocess
@@ -54,6 +55,25 @@ def port_is_open(port):
             return True
     except OSError:
         return False
+
+
+def decode_json_or_event_stream(raw):
+    """Decode a streamable-HTTP reply that is plain JSON or an event stream (Story 2.4.4).
+
+    A call that arrives while the server set-up is still running was observed to come back as
+    an event stream (a ": ping" comment, then "event: message" and "data: <json>"), a later
+    call as plain JSON. Returns the JSON-RPC message; with several data lines, the last one.
+    """
+    text = raw.decode() if isinstance(raw, bytes) else raw
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        return json.loads(stripped)
+    data = [
+        line.removeprefix("data:").strip() for line in text.splitlines() if line.startswith("data:")
+    ]
+    if not data:
+        raise ValueError(f"neither JSON nor an event stream: {text[:200]!r}")
+    return json.loads(data[-1])
 
 
 def wait_for_port(port, proc, stderr_path, timeout=15):
