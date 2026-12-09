@@ -179,6 +179,22 @@ def test_ask_with_show_hits_prints_the_raw_hit_lines(http_url):
     assert len(HIT_LINE.findall(done.stdout)) >= 1
 
 
+def test_show_hits_with_a_doc_type_lists_only_that_type(http_url):
+    primary = {source for source, doc_type, _body in CORPUS if doc_type == "primary"}
+    meta = {source for source, doc_type, _body in CORPUS if doc_type == "meta"}
+    hit_source = re.compile(r"^- (\S+) chunk \d+ distance \d+\.\d{4}$", re.MULTILINE)
+
+    def hit_sources(*extra):
+        args = ["--url", http_url, "--question", QUESTION, "--k", "6", *extra, "--show-hits"]
+        done = run_client(args, client_env())
+        assert done.returncode == 0, done.stderr
+        return set(hit_source.findall(done.stdout))
+
+    assert meta <= hit_sources()
+    assert hit_sources("--doc-type", "primary") <= primary
+    assert hit_sources("--doc-type", "meta") == meta
+
+
 def test_list_resources_over_http_prints_resources_and_templates(http_url):
     done = run_client(["--url", http_url, "--list-resources"], client_env())
 
