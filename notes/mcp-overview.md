@@ -982,6 +982,7 @@ Scope: try real MCP hosts against the real `eai` server (`python -m eai.mcp.serv
 - CI for #159: 763 passed, 6 skipped, 1 xfailed in 546.33 s.
 - CI for #160: 763 passed, 6 skipped, 1 xfailed in 532.24 s.
 - CI for #161: 808 passed, 6 skipped, 1 xfailed in 564.68 s.
+- CI for #162: 820 passed, 6 skipped, 1 xfailed in 511.98 s.
 
 ### Hosts: protocol revision and what each requested
 | Host | Transport | Revision | First request | Requests seen |
@@ -1042,7 +1043,7 @@ Branch `build/2.4.3-mcp-client-resources`; part (b), the end-to-end check, is it
 
 ## Story 2.4 build (2.4.3), part (b): end-to-end check of the command line
 
-- What was built: a pytest file, `tests/test_mcp_client_cli_end_to_end.py` (12 tests, marked `live`), that runs `python -m eai.mcp.client` as a subprocess against the real server on the fixture collection with the stub model, and a host script, `scripts/mcp-end-to-end.sh` (`make mcp-end-to-end [MCP_E2E_ARGS=--skip-ask]`), that runs the documented `make` commands in README order. The script is not part of CI. Whether `make test-fast` skips the new file was not checked yet.
+- What was built: a pytest file, `tests/test_mcp_client_cli_end_to_end.py` (12 tests, marked `live`), that runs `python -m eai.mcp.client` as a subprocess against the real server on the fixture collection with the stub model, and a host script, `scripts/mcp-end-to-end.sh` (`make mcp-end-to-end [MCP_E2E_ARGS=--skip-ask]`), that runs the documented `make` commands in README order. The script is not part of CI. `make test-fast` skips the new file (observed: 99 deselected, up from 87). CI for #162: 820 passed, 6 skipped, 1 xfailed in 511.98 s.
 - The tests: over stdio (the client starts the server) an ask with `--k 2 --doc-type primary` and a read of `eai://sources`; with `--url` against one real server for the module an ask, an ask with `--show-hits`, `--list-resources`, a read of `eai://sources`, an unknown URI, `--doc-type all` and last a 0.001 s `--ask-timeout`; without a server a closed port, no arguments and `--list-resources --k 3`.
 - Result (observed, one run): 12 passed in 118.46 s. The slowest were the stdio ask (30.78 s), the HTTP ask (23.11 s) and the stdio read (17.98 s); the module server set-up took 16.26 s. Exit codes seen through the real command line: unknown URI 1 with exactly `Error: Unknown resource: eai://nope`; `--doc-type all` 1 with an `Error: ` line; the 0.001 s ask timeout over HTTP 4; a closed port 3; no arguments 2; `--list-resources --k 3` 2. `dev-environment.md` was among the two sources of the stdio ask.
 - Looser than designed (not asserted): the key names, order, `chunk_count` and document types of the `eai://sources` JSON (only that the six fixture source names and `chunk_count` appear), and the exact `--list-resources` lines (only that the two resources and six templates appear).
@@ -1132,4 +1133,4 @@ Each is tagged **measured**, **single run**, **estimate**, **untested**, **by de
 - 2.3.7 Rest done (PR #156 and the close-out PR #157; the two VM indexes were refreshed after the merge on 2026-11-30): the client transports became plugins (PR #156); the open items were closed, accepted or left open with a reason; twelve deliberate breaks were run; the notes, README, CHANGELOG, portfolio and progress log were brought up to date.
 - 2.4.1 Study done: the baselines, the host table, the documentation gaps, the coverage by test name and the plan are in the Story 2.4 study section.
 - 2.4.2 Lab done: Goose, VS Code and LM Studio were tried against the real server, the protocol revisions and requests were recorded, the processor-limit check was run, and Qdrant and pgvector through the server fail (see the Story 2.4 lab section); the scripts are in `labs/`.
-- 2.4.3 Build, part (a): resource reading in the client, merged, PR #161; part (b), the end-to-end check, is on branch `build/2.4.3-mcp-end-to-end-check`, written and run, not merged when this was written (see the Story 2.4 build section).
+- 2.4.3 Build, part (a): resource reading in the client, merged, PR #161; part (b), the end-to-end check, merged, PR #162 (see the Story 2.4 build section).
