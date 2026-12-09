@@ -704,6 +704,8 @@ Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 
 `eai.mcp.server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 0.2.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
 
+**Full reference.** One document covers the setup, the two tools, the eight resources, both transports, the client and its exit codes, the host result and the known limits: [notes/mcp-integration-overview.md](notes/mcp-integration-overview.md).
+
 **Run it** (host terminal, app container up):
 ```bash
 make mcp-server                                            # stdio (default)
