@@ -1055,6 +1055,21 @@ Branch `build/2.4.3-mcp-client-resources`; part (b), the end-to-end check, is it
 - Negative cases for the script (observed): a bad argument exits 2 with the usage lines; a server already running exits 1 at the pre-flight check before any step runs; a copy whose JSON check always failed showed FAIL for both read steps, left the other steps alone and exited 1.
 - Reads through the Inspector CLI stay out of the automated check.
 
+## Story 2.4 build (2.4.4): three server changes (PRs #163, #164, #165)
+Single runs unless stated. What is true now is in `mcp-integration-overview.md`.
+- Empty `doc_type` counts as omitted (#163): seen with Goose in the 2.4.2 Lab. Only the exact empty string; any other value is still rejected. The resource URIs are unchanged.
+- `server/discover` before set-up (#164): set-up runs in a background thread; `--setup-wait SECONDS` (default 600). Goose over stdio, 2026-12-09: `server/discover` answered at 3.24 s while set-up ended at 40.73 s, and no fallback `initialize` was sent. With `--offline`, a call sent at 15.74 s was answered at 33.60 s. A failed set-up against a real server and `--setup-wait 0` against a real server were not run.
+- `--offline` and `make hf-cache-fill` (#165): 5 alternating runs per setting, server started directly: embedder load 5.06 to 5.38 s without the flag and 0.25 to 0.31 s with it; 32 log lines naming huggingface.co without it and 0 with it; import time 7 to 14 s in both settings, cause not found. `make hf-cache-fill` was not run in 2.4.4; it was run in 2.4.5 (below).
+- Client exit codes 1, 2, 3 (unreachable URL) and 4 (`--ask-timeout 1`) were each run once.
+
+## Story 2.4 test (2.4.5): clean clone and six deliberate breaks (PR #167)
+Single runs, 2026-12-10.
+- Clean clone (folder `eai-clean-clone`, empty `hf-cache` volume, working stack stopped meanwhile): `make up` 16.1 s (layers probably reused, not a cold build); `make rag-demo` 1m30 s, 19 files loaded, 1 skipped, 1480 chunks; `make hf-cache-fill` 1m29 s, printed `both models cached`; `make mcp-end-to-end` 237 s, all 8 steps passed, 0 leftover server processes. Skipped on purpose: README steps 3, 6 and 7.
+- Four differences between the text and the result, all fixed in 2.4.6: the clone folder name clashes with a working copy (README note); the README said `make up` starts all three databases (it starts `app` and `chroma`); the integration document did not name `make rag-demo`; the two start-up ranges measured different things (recounted).
+- Breaks (one file each, reverted after each): client `Sources:` to `Source:` (caught by the end-to-end file; by the script only in the full run); client final `return 0` to `return 1` (caught by both); client catch-all `return 4` to `return 0` (not caught end to end, caught by 3 unit tests; deferred); `run_ask` always passing `doc_type="meta"` (caught by the end-to-end file and 2 unit tests); `run_search` ignoring `doc_type` (not caught end to end, 1 unit test; fixed with a new end-to-end test, then caught); `eai://sources` returning `[]` (caught by the end-to-end file and 6 unit tests; not by the script, fixed with `check_sources_json`, then caught).
+- The script's `ask` check needs a line exactly `Sources:` and never checks the answer text. The stronger `check_sources_json` was run against the break only, not as a full unbroken run on the working copy.
+- Suites: `make test-fast` 780 passed, 101 deselected in 89.52 s; `make test` 879 passed, 1 xfailed, 1 xpassed in 2007.98 s locally; CI (#167) 874 passed, 6 skipped, 1 xfailed in 397.17 s. The xpass is a model-dependent generation case; cause not found. Time spreads (end-to-end file 218.58 s against 46 to 53 s with `HF_HUB_OFFLINE=1`; `make test` 2007.98 s local against 397.17 s in CI) were not explained.
+
 ## Outcome (Story 2.2)
 - An MCP server (`python -m eai.mcp_server`, version 0.2.0) with two tools (`search`, `ask`) and eight resources, over stdio and streamable HTTP, on the existing Chroma collection; backend failures reach the client as readable errors.
 - Covered by unit tests with fakes and by live tests over memory, stdio and HTTP on a fixture collection of its own. The production collection was only read, by hand, in 2.2.4.
