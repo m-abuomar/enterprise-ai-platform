@@ -385,8 +385,8 @@ is the current default, but this is config-selectable, not hardcoded.
 to `run_pipeline()` to override config resolution (useful for tests and
 one-off scripts).
 
-Requires the configured vector DB running (`make up` starts all three
-alongside the app container).
+Requires the configured vector DB running. `make up` starts the app container and Chroma only;
+Qdrant and pgvector are in the `dbs` profile and start with `make up-dbs`.
 
 Run it:
 ```bash
