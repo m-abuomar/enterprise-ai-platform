@@ -724,7 +724,7 @@ Offline mode: `--offline` sets `HF_HUB_OFFLINE=1` in the server process only, so
 
 `doc_type` is `primary`, `meta` or omitted (whole corpus); an empty string counts as omitted (tools only; the resource URIs are unchanged); `k` is 1 to `retrieval.max_results` (default 50). Mode and reranker stay in `config.yml`.
 
-Resources (JSON): `eai://sources`, `eai://sources/type/{doc_type}`, `eai://sources/source/{source}`, `eai://chunks`, `eai://chunks/type/{doc_type}`, `eai://chunks/source/{source}`, `eai://chunks/source/{source}/{chunk_index}` and `eai://chunks/chunk/{chunk_id}`. `eai://chunks` returns every chunk in one reply (about 460 KB for 886 chunks).
+Resources (JSON): `eai://sources`, `eai://sources/type/{doc_type}`, `eai://sources/source/{source}`, `eai://chunks`, `eai://chunks/type/{doc_type}`, `eai://chunks/source/{source}`, `eai://chunks/source/{source}/{chunk_index}` and `eai://chunks/chunk/{chunk_id}`. `eai://chunks` returns every chunk in one reply, with no pagination; the size grows with the chunk count (460 KB for 886 chunks, measured in 2.2.2; about 0.7 MB printed for the production collection in 2.4.3, a rough reading, not a measurement).
 
 Errors: tool failures come back as an error result with a readable message (empty collection, unknown `doc_type`, `k` out of range, unreachable model). An unknown source, chunk id, `doc_type` or a bad `chunk_index` gives MCP error -32602; a failing backend gives -32603 with the reason. Resources and the lookups behind them are Chroma-only.
 
