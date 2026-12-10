@@ -36,6 +36,7 @@ All have the mime type `application/json`.
 - Fixed: `eai://sources`, `eai://chunks`.
 - Templates: `eai://sources/type/{doc_type}`, `eai://sources/source/{source}`, `eai://chunks/type/{doc_type}`, `eai://chunks/source/{source}`, `eai://chunks/source/{source}/{chunk_index}`, `eai://chunks/chunk/{chunk_id}`.
 - Read through the client with `--read-resource URI`. Not tested: `eai://chunks` through the client on the production collection (about 0.7 MB when VS Code read it, in the 2.4.2 Lab).
+- Errors from a resource (stated in the README since 2.2, not re-run in 2.4): an unknown source, chunk id or `doc_type`, or a bad `chunk_index`, gives MCP error -32602; a failing backend gives -32603 with the reason. Resources and the lookups behind them work on Chroma only; the Qdrant and pgvector backends were not run.
 
 ## Transports
 - stdio: the client or host starts the server itself. Inside Docker the command is `docker compose --project-directory <project folder> exec -T app python -m eai.mcp.server`. `-T` is needed. Without the folder, `docker compose` printed `no configuration file provided` when started from another folder (observed).
@@ -62,6 +63,8 @@ All have the mime type `application/json`.
 | 2 | bad command line (argparse) | run |
 | 3 | server did not start, or URL not reachable | unreachable URL run; a failed stdio start not tested |
 | 4 | timeout, unexpected result, or any unmapped error | `--ask-timeout 1` run (`ask did not answer within 1 s`); the other two read in code |
+
+Output: the answer goes to stdout and errors to stderr, as one `Error:` line with no traceback. `make` reports any non-zero exit as its own status 2, so run the module directly to see the literal code (stated in the README, not re-run in 2.4.6).
 
 ## Host result (Goose 1.61.1, stdio, ollama llama3.2, 2026-12-09; single runs)
 Summary only; the figures are in `capstone-progress-log.md`. The extension started and `server/discover` was answered during set-up with no fallback `initialize`. With `--offline`, a call sent during set-up was answered 0.9 s after set-up ended. The empty `doc_type` search returned hits. The Lab results for VS Code and LM Studio are in `mcp-overview.md`.
