@@ -22,6 +22,8 @@ What is true now about connecting a client or a host to the `eai` server. The da
 - A failed set-up is logged once as `cannot start: <Type>: <reason>`, and every call returns that error. Read in code and unit tests; not run against a real failure.
 - `--offline` sets `HF_HUB_OFFLINE=1` in the server process only. In 5 alternating runs per setting the embedder loaded in 5.06 to 5.38 s without it and 0.25 to 0.31 s with it, and the log had 32 lines naming huggingface.co without it and 0 with it (observed, one machine). With a model missing from the cache the set-up fails (stated in `--help`; not tested on a real server).
 - `make mcp-server MCP_OFFLINE=true` first checks that both model folders exist and stops with the missing folder's name if not (observed with a made-up folder name). `FORCE=1` skips the check. The check tests that the folders exist, not that the downloads finished.
+- First-download caveat: with `--offline`, a model missing from the cache is not downloaded, so the set-up fails and every call returns the `cannot start` error (not tested locally; the README says the VM showed a reranker load failing in offline mode with the model uncached). `make hf-cache-fill` fills the volume for every Python process in the app container, not only the MCP server. The VM has its own switch, `make vm-env VM_ACTION=offline-on`; a VM version of the fill step is planned for 2.4.7.
+- Stated in the README, not re-run in 2.4.6: in two local runs with both models cached the log showed no Hugging Face requests, the embedder loaded in 0.55 s and 0.34 s, and the reranker loaded offline on the first `ask`, which returned an answer.
 
 ## The two tools (read in code unless marked run)
 - `search(query, k=None, doc_type=None)`: nearest chunks in raw distance order, no reranking, no generation. Each hit has `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`.
@@ -42,6 +44,8 @@ All have the mime type `application/json`.
 - stdio: the client or host starts the server itself. Inside Docker the command is `docker compose --project-directory <project folder> exec -T app python -m eai.mcp.server`. `-T` is needed. Without the folder, `docker compose` printed `no configuration file provided` when started from another folder (observed).
 - streamable HTTP: `--transport streamable-http --port 3001 --host 0.0.0.0`, endpoint `/mcp`.
 - The port opens before set-up ends, so an open port does not mean ready.
+- HTTP binds `127.0.0.1` inside the app container by default and the `app` service publishes `127.0.0.1:3001`. A server bound to `127.0.0.1` inside the container got no reply from the host through that port; bound to `0.0.0.0` (`MCP_HOST=0.0.0.0`) it answered (single runs, 2.3.4). The published port stays on the host's loopback either way (stated in the README, not re-run in 2.4.6).
+- HTTP mode runs `docker compose exec` without `-T` so that Ctrl+C reaches the server, so it needs a terminal; stdio keeps `-T`. Over stdio, logs go to stderr and nothing else prints to stdout (stated in the README, not re-run in 2.4.6).
 - Raw HTTP clients must accept both reply forms. A call that waited for set-up came back as an event stream (`: ping`, `event: message`, `data: {json-rpc}`); a later call came back as plain JSON (observed in one run). Why the SDK chooses between them, and the response `Content-Type`, were not checked.
 - Raw HTTP requests need `params._meta` and matching `Mcp-Method` and `Mcp-Name` headers (see `tests/test_mcp_server_http_raw.py`).
 - Not tested: `server/discover` over stdio for hosts other than Goose.
@@ -65,6 +69,12 @@ All have the mime type `application/json`.
 | 4 | timeout, unexpected result, or any unmapped error | `--ask-timeout 1` run (`ask did not answer within 1 s`); the other two read in code |
 
 Output: the answer goes to stdout and errors to stderr, as one `Error:` line with no traceback. `make` reports any non-zero exit as its own status 2, so run the module directly to see the literal code (stated in the README, not re-run in 2.4.6).
+
+## End-to-end check and resource commands
+- `--list-resources` prints a `Resources:` block and a `Resource templates:` block, one `- URI` line each. `--read-resource URI` prints the server's text as it is (JSON here) and adds a final newline only when it is missing. `--k`, `--doc-type` and `--show-hits` belong to `--question` and are rejected with a resource option (exit 2). Over stdio each resource run starts its own server and calls no model; the real-server tests took about 22 s for one run (single runs, fixture collection; stated in the README, not re-run in 2.4.6).
+- `make mcp-end-to-end` runs, in order: list the resources, read `eai://sources` and ask a question over stdio (each run starts its own server), then starts one streamable HTTP server in the app container and repeats the three through `MCP_URL`, then stops that server and counts the server processes left. It needs `make up`. `MCP_E2E_ARGS=--skip-ask` leaves out the two runs that call the model.
+- Checks (observed in the 2.4.5 breaks): the list output has both headings and `eai://sources`; the read output is a non-empty JSON list whose entries all have a non-empty `source` (`check_sources_json`); the ask output has a line exactly `Sources:`. The answer text is not checked, so a wrong model answer passes. The script exits non-zero if a step fails or a server process is left. It is not part of CI. The pytest side is `tests/test_mcp_client_cli_end_to_end.py` (13 tests, marked `live`, stub model).
+- Timing, single runs: 50 s with `--skip-ask` and 218 s with the model calls (2.4.3); 237 s in the clean clone, all 8 steps passed (2.4.5).
 
 ## Host result (Goose 1.61.1, stdio, ollama llama3.2, 2026-12-09; single runs)
 Summary only; the figures are in `capstone-progress-log.md`. The extension started and `server/discover` was answered during set-up with no fallback `initialize`. With `--offline`, a call sent during set-up was answered 0.9 s after set-up ended. The empty `doc_type` search returned hits. The Lab results for VS Code and LM Studio are in `mcp-overview.md`.
