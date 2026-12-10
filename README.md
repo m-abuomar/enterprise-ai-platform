@@ -778,7 +778,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
 | Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `ollama_stub.py`, `paths.py` |
 
-Not covered: a real MCP host (only the Inspector and the in-repo client were used), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
+Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 
 ## Azure Foundations
 
