@@ -74,7 +74,7 @@ cleanup() {
 }
 
 check_list() { grep -q '^Resources:' "$1" && grep -q '^Resource templates:' "$1" && grep -q 'eai://sources' "$1"; }
-check_json() { python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$1" 2>/dev/null; }
+check_sources_json() { python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d, list) and d and all(isinstance(x, dict) and x.get("source") for x in d) else 1)' "$1" 2>/dev/null; }
 check_ask() { grep -qx 'Sources:' "$1"; }
 
 # step LABEL CHECK_FUNCTION COMMAND...: run, time, check, print, record.
@@ -157,7 +157,7 @@ echo "ok   app container up, no MCP server running"
 
 echo "== Over stdio (each run starts its own server) =="
 step "stdio: list resources" check_list make --no-print-directory mcp-resources
-step "stdio: read eai://sources" check_json make --no-print-directory mcp-resources RESOURCE_URI=eai://sources
+step "stdio: read eai://sources" check_sources_json make --no-print-directory mcp-resources RESOURCE_URI=eai://sources
 if [ "$SKIP_ASK" -eq 1 ]; then
   skip_step "stdio: ask (--skip-ask)"
 else
@@ -168,7 +168,7 @@ echo "== Over streamable HTTP (one server started here) =="
 if start_server; then
   RESULTS+=("ok   HTTP server started")
   step "http: list resources" check_list make --no-print-directory mcp-resources MCP_URL="$URL"
-  step "http: read eai://sources" check_json make --no-print-directory mcp-resources RESOURCE_URI=eai://sources MCP_URL="$URL"
+  step "http: read eai://sources" check_sources_json make --no-print-directory mcp-resources RESOURCE_URI=eai://sources MCP_URL="$URL"
   if [ "$SKIP_ASK" -eq 1 ]; then
     skip_step "http: ask (--skip-ask)"
   else
