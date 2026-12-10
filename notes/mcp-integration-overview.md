@@ -10,6 +10,7 @@ What is true now about connecting a client or a host to the `eai` server. The da
 - The app container is up (`make up`). The server runs inside it.
 - The embedding model and the reranker model load from the `hf-cache` volume (`HF_HOME=/hf-cache`). Both folders must exist in `/hf-cache/hub`: `models--sentence-transformers--all-MiniLM-L6-v2` and `models--cross-encoder--ms-marco-MiniLM-L-6-v2` (observed 2026-12-08).
 - First download: on a new machine run `make hf-cache-fill` once while online. It loads both models by name. Not run (both models were already cached).
+- Filling the index: on a clean clone the index is empty. Locally run `make rag-demo` (it indexes `notes/` and runs a sample query); on the VM run `make deploy-index`. Observed once on a clean clone: 19 files loaded, 1 skipped, 1480 chunks, 1m30 s. Production holds 1367 chunks; the user says it was indexed before notes were added (not checked).
 - Set-up of the server (imports plus the embedder) ended 16 to 43 s after the start in the single starts recorded outside the full test run (observed: 16.26 s in a test module, 42.75 s with Goose); three set-ups inside the full test run took 32 to 50 s. Import time alone varied from 7 to 36 s; the cause was not found. The HTTP port opened after 13 to 47 s in runs of different server versions (dated in `mcp-overview.md`), so an open port is not proof that set-up has ended.
 
 ## Starting the server
