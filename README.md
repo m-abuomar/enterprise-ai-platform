@@ -43,6 +43,7 @@ Two supported paths — pick one:
    git clone git@github.com:m-abuomar/enterprise-ai-platform.git
    cd enterprise-ai-platform
 ```
+   If a working copy of this repository already exists on the same machine, clone into a differently named folder instead (add `eai-clean-clone` after the URL in the clone command, then `cd eai-clean-clone`). Docker Compose takes the project name, and so the volume names, from the folder name, so two clones with the same folder name share their volumes. `docker-compose.yml` also fixes the container name `chroma`, so a second stack cannot be created while the working copy's `chroma` container exists, even stopped: stop the working copy's stack and rename that container first (`docker rename chroma <other name>`), and rename it back afterwards. Never run `docker compose down -v` in the working copy.
 3. Open the folder in VS Code and accept the **Reopen in Container** prompt
    (or Command Palette → `Dev Containers: Reopen in Container`).
    Dependencies are already built into the dev image.
