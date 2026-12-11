@@ -1,0 +1,59 @@
+# Repository review (Story 2.5): study findings
+
+Written 2026-12-11 in sub-task 2.5.1 (Study). Read-only findings and decisions. Labels: observed (run or printed), read (in code or text), inferred (from names or path arithmetic), not tested. All runs are single runs.
+
+## Baselines (before any move)
+- make test-fast: 780 passed, 101 deselected in 217.89 s (last known 89.52 s; cause not tested).
+- make test: 879 passed, 1 xfailed, 1 xpassed in 2027.12 s; no FAILED/ERROR lines in the log; the make exit line was not seen.
+- ruff check: all checks passed. ruff format --check: 204 files already formatted.
+- capstone_docs guard: 1367 total / 98 primary, before and after the full run.
+- Whole-file ranking test after the progress-log edit: 7 passed, 1 xfailed in 100.80 s.
+
+## Inventory (*.py and *.md files; plain line counts)
+- src: 70 py files, 5585 lines. tests: 79 py files, 11388 lines (71 test files, 8 helpers). labs: 19 py files, 2402 lines (one in labs/containerization). notes: 19 files, 6055 lines. docs: 1 file, 782 lines.
+- Largest: tests/test_vector_db.py 898 lines; src/eai/rag_pipeline.py 339. Longest notes: mcp-overview 1163, containerization-overview 1015, capstone-progress-log 758.
+- Test functions per planned folder (def test_ lines, 678 in total, not pytest cases): mcp/client 130, mcp/server 135, mcp/hello 8, mcp 26, evaluation 95, rag 30, retrieval 15, vector_db 98, ingestion 58, llm 33, settings 19, deploy 5, repo 26.
+
+## Target test layout (71 files, one folder each; table in the 2.5.1 pull request)
+mcp/client 9, mcp/server 10, mcp/hello 5, mcp 5, evaluation 9, rag 4, retrieval 4, vector_db 7, ingestion 7, llm 3, settings 3, deploy 1, repo 4. File names stay as they are, so git history follows the moves.
+- Helpers: mcp_test_helpers, mcp_server_fixture and ollama_stub move to tests/mcp/ (decided: option B). paths.py, conftest.py, production_guard.py and fixtures/ stay at the tests/ root.
+- Import edits for option B: 15 test files and 4 labs.
+- A folder named mcp can shadow the mcp SDK package (inferred): labs/mcp must have no __init__.py or get another name. Checked in the 2.5.2 pilot.
+
+## Path findings
+- Hand-counted parents in tests (read): paths.py, test_import_smoke, test_launch_oci_instance_script, test_mcp_hello_stdio_raw, test_mcp_inspect_script, test_path_constants (parents[1]); test_mcp_client_cli_end_to_end (two dirname calls); test_retrieval_eval (.parent / "fixtures"). Nine places, not seven.
+- Working-directory paths to tests/fixtures: test_document_loader (2 lines), test_ingestion_e2e. They stay correct when pytest runs from the repo root.
+- Hand-counted parents in src (read): six places, as in the Jira text.
+- Labs: four import tests.mcp_server_fixture and tests.mcp_test_helpers; each lab builds SRC with parents[1].
+- Names of other test files in docstrings and comments: 22 lines in 14 files; four carry a tests/ prefix and go stale on a move.
+- Makefile names no test file; CI names one (dev-env.yml line 35, test_retrieval_eval.py). pyproject.toml has testpaths = ["tests"].
+- Marker (decided): walk up the parents in a loop until a folder contains src/eai; raise a clear error if none does. .git cannot be the marker (excluded by .dockerignore). Not tested inside the production image.
+
+## Decisions (2026-12-11)
+- VM cache-fill: an exception, own pull request, thin wrapper like deploy-index. No deploy-cache-fill exists (observed).
+- Exit 4 of the MCP client: option 2, an experiment with a local port that answers 200 with a non-MCP body; outcome recorded whatever it is.
+- No extra sub-task: the new refactors go into 2.5.3 and 2.5.4, and the path-constant work that the test move needs goes into 2.5.3.
+- Folder grouping for tests and labs; unclear names, misleading function names and repeated code are reviewed.
+- Registries: one shared helper with a single register name; each area keeps its own registry. First a refactor with no behaviour change, then the duplicate-name ValueError in its own pull request (the decided exception).
+- with_overrides: renamed and moved into its own module (proposed: apply_config_overrides in eai/config_overrides.py; name not final). No behaviour change.
+- get_*_from_config: the config becomes a required argument everywhere. This is a behaviour change, so it gets its own pull request after the baseline comparison.
+- Agreed as planned: reword the "Chroma-only for v1" messages with one shared doc_type guard helper; fix both "planned for 2.4.7" lines in 2.5.6; fix the stale src/rag_pipeline.py docstring in 2.5.6 and grep for the same pattern elsewhere.
+
+## Sizes counted for the refactors (read in greps, single runs)
+- Registry decorator uses in src: 16 (embeddings 2, vector_db 3, chunking 3, llm 2, loaders 4, connections 2), plus one fake in test_mcp_client_transport_base.py. Another 16 lines in docstrings and comments name the old decorators.
+- Tests that pin registry internals: test_mcp_client_transport_base.py:99 patches _REGISTRY; test_import_smoke.py:94-95 lists _LOADER_REGISTRY and _REGISTRY. The registry names for embeddings, vector_db and chunking were not seen.
+- with_overrides: 2 files in src (plus one comment in settings.py), 3 test files, 2 labs, 7 test names, 3 indexed notes files (mcp-overview, rag-evaluation-overview, containerization-overview). Progress log and CHANGELOG mentions are history.
+- Calls of get_embedding_provider_from_config() without an argument: 11 calls in 9 files (2 in src, 6 test files, 1 lab). test_embeddings.py:216 pins the config=None behaviour; two lambdas in test_reset_vector_db.py take no argument.
+
+## Sub-task split (proposed; the seven sub-tasks stay)
+- 2.5.3 Build (tests): move the 71 test files, test-side root finding, the json.loads post helper, the with_overrides rename and move.
+- 2.5.4 Build (src and labs): root finder in the six src places, labs regrouping, the registry helper (refactor only), the normalize_doc_type rename.
+- 2.5.5 Test and 2.5.6 Review as in Jira.
+- 2.5.7 Rest: behaviour changes only (duplicate-name ValueError, adapter messages with the doc_type helper, required config, exit-4 experiment) and the leads. Each of these pull requests updates the docs it touches, because Review runs before them.
+- Open: whether the analysis tools run in 2.5.1 as read-only findings (not checked: whether they install in the container).
+
+## Leads and their outcome
+- "Chroma-only for v1" message repeated in qdrant.py and pgvector.py (four places); four tests match "Chroma-only". Planned: shared helper, messages naming the class and the method.
+- "planned for 2.4.7" appears in README.md line 718 and mcp-integration-overview.md line 25. Planned: reword in 2.5.6.
+- tests/test_rag_pipeline.py says "src/rag_pipeline.py"; the module is src/eai/rag_pipeline.py. Planned: fix in 2.5.6.
+- get_*_from_config signatures differ today (config optional only for the embedder). Planned: required everywhere, own pull request.
