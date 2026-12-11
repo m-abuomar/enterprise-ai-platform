@@ -57,3 +57,83 @@ mcp/client 9, mcp/server 10, mcp/hello 5, mcp 5, evaluation 9, rag 4, retrieval 
 - "planned for 2.4.7" appears in README.md line 718 and mcp-integration-overview.md line 25. Planned: reword in 2.5.6.
 - tests/test_rag_pipeline.py says "src/rag_pipeline.py"; the module is src/eai/rag_pipeline.py. Planned: fix in 2.5.6.
 - get_*_from_config signatures differ today (config optional only for the embedder). Planned: required everywhere, own pull request.
+
+## Old-to-new test path table (2.5.1)
+Built by a script that mapped every top-level test file to a folder exactly once (71 of 71, none unmapped, none missing on disk). The three MCP helpers follow the option B decision. paths.py, conftest.py, production_guard.py and fixtures/ stay at the tests/ root. Not applied yet; the 2.5.2 pilot checks the first area.
+
+```
+tests/test_mcp_client_cli.py -> tests/mcp/client/test_mcp_client_cli.py
+tests/test_mcp_client_cli_end_to_end.py -> tests/mcp/client/test_mcp_client_cli_end_to_end.py
+tests/test_mcp_client_cli_resources.py -> tests/mcp/client/test_mcp_client_cli_resources.py
+tests/test_mcp_client_consumer.py -> tests/mcp/client/test_mcp_client_consumer.py
+tests/test_mcp_client_consumer_resources.py -> tests/mcp/client/test_mcp_client_consumer_resources.py
+tests/test_mcp_client_resources_real.py -> tests/mcp/client/test_mcp_client_resources_real.py
+tests/test_mcp_client_stdio.py -> tests/mcp/client/test_mcp_client_stdio.py
+tests/test_mcp_client_streamable_http.py -> tests/mcp/client/test_mcp_client_streamable_http.py
+tests/test_mcp_client_transport_base.py -> tests/mcp/client/test_mcp_client_transport_base.py
+tests/test_mcp_server_ask.py -> tests/mcp/server/test_mcp_server_ask.py
+tests/test_mcp_server_errors.py -> tests/mcp/server/test_mcp_server_errors.py
+tests/test_mcp_server_http_raw.py -> tests/mcp/server/test_mcp_server_http_raw.py
+tests/test_mcp_server_package.py -> tests/mcp/server/test_mcp_server_package.py
+tests/test_mcp_server_pending_context.py -> tests/mcp/server/test_mcp_server_pending_context.py
+tests/test_mcp_server_registration.py -> tests/mcp/server/test_mcp_server_registration.py
+tests/test_mcp_server_resources.py -> tests/mcp/server/test_mcp_server_resources.py
+tests/test_mcp_server_shared_cases.py -> tests/mcp/server/test_mcp_server_shared_cases.py
+tests/test_mcp_server_surface.py -> tests/mcp/server/test_mcp_server_surface.py
+tests/test_mcp_server_tools.py -> tests/mcp/server/test_mcp_server_tools.py
+tests/test_mcp_hello_client_script.py -> tests/mcp/hello/test_mcp_hello_client_script.py
+tests/test_mcp_hello_http.py -> tests/mcp/hello/test_mcp_hello_http.py
+tests/test_mcp_hello_http_raw.py -> tests/mcp/hello/test_mcp_hello_http_raw.py
+tests/test_mcp_hello_shared_cases.py -> tests/mcp/hello/test_mcp_hello_shared_cases.py
+tests/test_mcp_hello_stdio_raw.py -> tests/mcp/hello/test_mcp_hello_stdio_raw.py
+tests/test_mcp_inspect_script.py -> tests/mcp/test_mcp_inspect_script.py
+tests/test_mcp_package_paths.py -> tests/mcp/test_mcp_package_paths.py
+tests/test_mcp_process_helpers.py -> tests/mcp/test_mcp_process_helpers.py
+tests/test_mcp_response_decoding.py -> tests/mcp/test_mcp_response_decoding.py
+tests/test_ollama_stub.py -> tests/mcp/test_ollama_stub.py
+tests/test_evaluation_config.py -> tests/evaluation/test_evaluation_config.py
+tests/test_evaluation_live.py -> tests/evaluation/test_evaluation_live.py
+tests/test_evaluation_metrics.py -> tests/evaluation/test_evaluation_metrics.py
+tests/test_evaluation_metrics_edges.py -> tests/evaluation/test_evaluation_metrics_edges.py
+tests/test_evaluation_results.py -> tests/evaluation/test_evaluation_results.py
+tests/test_evaluation_runner.py -> tests/evaluation/test_evaluation_runner.py
+tests/test_golden_set.py -> tests/evaluation/test_golden_set.py
+tests/test_rag_eval_cli.py -> tests/evaluation/test_rag_eval_cli.py
+tests/test_retrieval_eval.py -> tests/evaluation/test_retrieval_eval.py
+tests/test_answer_question_contexts.py -> tests/rag/test_answer_question_contexts.py
+tests/test_rag_pipeline.py -> tests/rag/test_rag_pipeline.py
+tests/test_rag_query_cli.py -> tests/rag/test_rag_query_cli.py
+tests/test_generation_quality.py -> tests/rag/test_generation_quality.py
+tests/test_hybrid_retrieval.py -> tests/retrieval/test_hybrid_retrieval.py
+tests/test_keyword_search.py -> tests/retrieval/test_keyword_search.py
+tests/test_reranking.py -> tests/retrieval/test_reranking.py
+tests/test_retrieval_quality.py -> tests/retrieval/test_retrieval_quality.py
+tests/test_vector_db.py -> tests/vector_db/test_vector_db.py
+tests/test_vector_db_max_results.py -> tests/vector_db/test_vector_db_max_results.py
+tests/test_vector_db_comparison_quality.py -> tests/vector_db/test_vector_db_comparison_quality.py
+tests/test_reset_vector_db.py -> tests/vector_db/test_reset_vector_db.py
+tests/test_check_chroma.py -> tests/vector_db/test_check_chroma.py
+tests/test_check_qdrant.py -> tests/vector_db/test_check_qdrant.py
+tests/test_check_pgvector.py -> tests/vector_db/test_check_pgvector.py
+tests/test_chunking.py -> tests/ingestion/test_chunking.py
+tests/test_chunking_strategies_semantic.py -> tests/ingestion/test_chunking_strategies_semantic.py
+tests/test_document_loader.py -> tests/ingestion/test_document_loader.py
+tests/test_loaders.py -> tests/ingestion/test_loaders.py
+tests/test_embeddings.py -> tests/ingestion/test_embeddings.py
+tests/test_ingestion_e2e.py -> tests/ingestion/test_ingestion_e2e.py
+tests/test_reconciliation_live.py -> tests/ingestion/test_reconciliation_live.py
+tests/test_llm.py -> tests/llm/test_llm.py
+tests/test_llm_cloudflare.py -> tests/llm/test_llm_cloudflare.py
+tests/test_check_ollama.py -> tests/llm/test_check_ollama.py
+tests/test_settings_config_path.py -> tests/settings/test_settings_config_path.py
+tests/test_settings_llm_env_override.py -> tests/settings/test_settings_llm_env_override.py
+tests/test_settings_max_results.py -> tests/settings/test_settings_max_results.py
+tests/test_launch_oci_instance_script.py -> tests/deploy/test_launch_oci_instance_script.py
+tests/test_import_smoke.py -> tests/repo/test_import_smoke.py
+tests/test_path_constants.py -> tests/repo/test_path_constants.py
+tests/test_production_guard.py -> tests/repo/test_production_guard.py
+tests/test_check_env_sync.py -> tests/repo/test_check_env_sync.py
+tests/mcp_test_helpers.py -> tests/mcp/mcp_test_helpers.py
+tests/mcp_server_fixture.py -> tests/mcp/mcp_server_fixture.py
+tests/ollama_stub.py -> tests/mcp/ollama_stub.py
+```
