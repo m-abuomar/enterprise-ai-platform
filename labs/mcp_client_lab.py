@@ -28,7 +28,7 @@ from eai.mcp.client.consumer import exception_leaves
 from eai.settings import DeploymentSettings
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.mcp.support.mcp_server_fixture import CORPUS, QUESTION
-from tests.mcp.support.mcp_test_helpers import real_server_processes
+from tests.mcp.support.real_server import real_server_processes
 
 LAB_COLLECTION = "lab_2_3_2_client"
 PRODUCTION = "capstone_docs"

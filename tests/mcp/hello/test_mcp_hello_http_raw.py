@@ -12,7 +12,8 @@ import urllib.request
 
 import pytest
 
-from tests.mcp.support.mcp_test_helpers import hello_http_server, hello_server_processes, tool_call
+from tests.mcp.hello.hello_helpers import hello_http_server, hello_server_processes
+from tests.mcp.support.mcp_test_helpers import tool_call
 
 VERSION = "2026-07-28"
 META = {

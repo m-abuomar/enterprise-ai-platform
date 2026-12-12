@@ -31,7 +31,7 @@ from labs.mcp_client_lab import (
     timed,
 )
 from tests.mcp.support.mcp_server_fixture import QUESTION
-from tests.mcp.support.mcp_test_helpers import real_server_processes
+from tests.mcp.support.real_server import real_server_processes
 
 SEARCH = {"query": QUESTION, "k": 2, "doc_type": "primary"}
 ASK = {"question": QUESTION, "k": 2, "doc_type": "primary"}
