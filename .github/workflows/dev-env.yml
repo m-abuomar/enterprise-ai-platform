@@ -32,7 +32,7 @@ jobs:
         run: docker compose exec -T app python -c "import ollama, pytest, yaml, pydantic_settings, chromadb, sentence_transformers, qdrant_client, psycopg2, rank_bm25, langchain_experimental; print('deps OK')"
 
       - name: Retrieval-only evaluation check (no LLM)
-        run: docker compose exec -T app pytest tests/test_retrieval_eval.py -v -s
+        run: docker compose exec -T app pytest tests/evaluation/test_retrieval_eval.py -v -s
 
       - name: Run test suite
         run: docker compose exec -T app pytest

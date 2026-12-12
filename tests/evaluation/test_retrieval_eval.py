@@ -15,8 +15,6 @@ CI setup look green.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedders, loaders, adapters
@@ -30,8 +28,9 @@ from eai.loaders.base import load_documents
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
+from tests.paths import FIXTURES_DIR
 
-FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "retrieval_eval"
+FIXTURE_DIR = FIXTURES_DIR / "retrieval_eval"
 CORPUS_DIR = FIXTURE_DIR / "corpus"
 GOLDEN_FILE = FIXTURE_DIR / "golden_set.yaml"
 TEST_COLLECTION_NAME = "retrieval_eval_fixture_test"
