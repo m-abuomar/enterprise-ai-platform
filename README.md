@@ -226,7 +226,7 @@ unnoticed; tests use their own dedicated collections instead. The header line
 `production-data guard: capstone_docs = ...` shows the counts at the start (and
 `absent` if the collection does not exist yet). If the index is missing, for
 example after `docker compose --profile dbs down -v`, restore it with `make rag-demo`. The operational
-scripts have fake-based unit tests, and `tests/test_import_smoke.py` checks
+scripts have fake-based unit tests, and `tests/repo/test_import_smoke.py` checks
 that every script and every third-party import in `src/` still imports.
 
 ## Configuration: `.env` vs `config.yml`

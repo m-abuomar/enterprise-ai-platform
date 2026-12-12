@@ -1,7 +1,7 @@
 """Repository paths shared by the tests that start processes or load source files.
 
 Kept apart from the MCP helpers because the paths are not MCP specific. Tests that check
-the `eai` modules' own path constants (test_path_constants.py) define their own copy on
+the `eai` modules' own path constants (tests/repo/test_path_constants.py) define their own copy on
 purpose, as an independent oracle, and must not import from here.
 """
 

@@ -10,11 +10,10 @@ import json
 import pkgutil
 import subprocess
 import sys
-from pathlib import Path
 
 import eai.scripts
+from tests.paths import SRC
 
-SRC = Path(__file__).resolve().parents[1] / "src"
 # Third-party modules that src/ imports only optionally. Add a name here deliberately,
 # with a reason, never to silence an unexplained failure.
 OPTIONAL_THIRD_PARTY: set[str] = set()
