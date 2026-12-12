@@ -209,7 +209,7 @@ Both start all four services first. To run one file, use
 
 Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
 files require live services and skip cleanly when unreachable:
-`tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
+`tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
 and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 11m26s on the original
@@ -450,7 +450,7 @@ and worsens another's, a known RRF equal-weighting trade-off), so it is
 available but not the default. Keyword and hybrid modes read all chunks via
 `VectorDBAdapter.get_all_chunks()`, which is implemented for Chroma only;
 Qdrant and pgvector raise `NotImplementedError`. The original failure stays
-tracked as a pinned regression marker in `tests/test_generation_quality.py`.
+tracked as a pinned regression marker in `tests/rag/test_generation_quality.py`.
 See [`notes/advanced-chunking-hybrid-search-overview.md`](notes/advanced-chunking-hybrid-search-overview.md).
 
 RAGAS was evaluated as an automated evaluation framework and not adopted:
