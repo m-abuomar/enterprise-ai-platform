@@ -12,7 +12,7 @@ jobs:
     env:
       PGVECTOR_PASSWORD: changeme
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Match container user to runner user
         run: |
