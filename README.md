@@ -261,7 +261,7 @@ than calling `os.environ.get()` directly.
 The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
 holds the `template`, the `source_format` of each retrieved chunk and the
 `context_separator`. The defaults reproduce the original prompt exactly (pinned by
-`tests/test_llm.py`). The template must contain `{context}` and `{question}`, and
+`tests/llm/test_llm.py`). The template must contain `{context}` and `{question}`, and
 `source_format` must contain `{source}` and `{text}`, or the config fails to load. The
 "Cite the source filename" instruction relies on `source_format` showing the filename.
 The prompt is part of what `make rag-eval` measures, so re-run the evaluation after

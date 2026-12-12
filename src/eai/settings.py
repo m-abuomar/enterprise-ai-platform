@@ -102,7 +102,7 @@ DEFAULT_CONTEXT_SEPARATOR = "\n\n"
 class PromptConfig(BaseModel):
     """The grounded prompt sent to the model. The golden-set evaluation measures it, so
     re-run `make rag-eval` after any edit. The defaults reproduce the original hard-coded
-    prompt exactly (pinned by tests/test_llm.py)."""
+    prompt exactly (pinned by tests/llm/test_llm.py)."""
 
     template: str = DEFAULT_PROMPT_TEMPLATE  # needs {context} and {question}
     source_format: str = DEFAULT_SOURCE_FORMAT  # one chunk; needs {source} and {text}
