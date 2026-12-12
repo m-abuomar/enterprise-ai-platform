@@ -205,9 +205,13 @@ make test        # everything; the live tests need Ollama
 make test-fast   # skips the live tests; no Ollama needed
 ```
 Both start all four services first. To run one file, use
-`docker compose exec app pytest tests/<file>.py`.
+`docker compose exec app pytest tests/<area>/<file>.py`.
 
-Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
+Tests live under `tests/`, one folder per area: `deploy`, `evaluation`, `ingestion`, `llm`,
+`mcp` (with `client`, `hello`, `server` and `support`), `rag`, `repo`, `retrieval`, `settings`
+and `vector_db`. `conftest.py`, `paths.py` (the repo root and the fixtures folder),
+`production_guard.py` with `test_production_guard.py`, and `fixtures/` stay at the
+`tests/` root. Three test
 files require live services and skip cleanly when unreachable:
 `tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
 and `tests/evaluation/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
@@ -776,7 +780,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_mcp_client_consumer.py`, `client/test_mcp_client_transport_base.py`, `client/test_mcp_client_stdio.py`, `client/test_mcp_client_streamable_http.py`, `client/test_mcp_client_cli.py`, `client/test_mcp_client_consumer_resources.py`, `client/test_mcp_client_cli_resources.py` |
 | The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_mcp_client_resources_real.py`, `client/test_mcp_client_cli_end_to_end.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
-| Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `tests/paths.py` |
+| Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `../paths.py` (shared with the other areas) |
 
 Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 
