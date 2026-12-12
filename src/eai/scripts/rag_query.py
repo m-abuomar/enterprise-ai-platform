@@ -11,8 +11,8 @@ import argparse
 from collections import Counter
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
+from eai.config_overrides import apply_config_overrides
 from eai.embeddings.base import get_embedding_provider_from_config
-from eai.evaluation.from_config import with_overrides
 from eai.llm.base import get_llm_provider_from_config
 from eai.rag_pipeline import answer_question
 from eai.settings import AppConfig
@@ -55,8 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> None:
     args = build_parser().parse_args(argv)
 
-    # Overrides are validated like config.yml values (see with_overrides).
-    config = with_overrides(config or AppConfig.load(), mode=args.mode, reranker=args.reranker)
+    # Overrides are validated like config.yml values (see apply_config_overrides).
+    config = apply_config_overrides(
+        config or AppConfig.load(), mode=args.mode, reranker=args.reranker
+    )
     embedder = get_embedding_provider_from_config(config)
     adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
     adapter.connect()

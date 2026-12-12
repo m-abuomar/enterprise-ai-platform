@@ -19,7 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from eai.evaluation.from_config import evaluate, resolve_dataset_path, with_overrides
+from eai.config_overrides import apply_config_overrides
+from eai.evaluation.from_config import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
 from eai.evaluation.results import (
     ALL_MODES,
@@ -172,7 +173,7 @@ def main(
     if args.output is not None and args.no_output:
         parser.error("--output and --no-output cannot be combined")
 
-    config = with_overrides(
+    config = apply_config_overrides(
         config or AppConfig.load(),
         keep_alive=args.keep_alive,
         k=args.k,
@@ -194,7 +195,7 @@ def main(
         runs: list[ComboRun] = []
         repeats = config.evaluation.repeats
         for combination in combinations:
-            run_config = with_overrides(
+            run_config = apply_config_overrides(
                 config, mode=combination.mode, reranker=combination.reranker
             )
             reports = []

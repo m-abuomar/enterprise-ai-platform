@@ -102,7 +102,7 @@ DEFAULT_CONTEXT_SEPARATOR = "\n\n"
 class PromptConfig(BaseModel):
     """The grounded prompt sent to the model. The golden-set evaluation measures it, so
     re-run `make rag-eval` after any edit. The defaults reproduce the original hard-coded
-    prompt exactly (pinned by tests/test_llm.py)."""
+    prompt exactly (pinned by tests/llm/test_llm.py)."""
 
     template: str = DEFAULT_PROMPT_TEMPLATE  # needs {context} and {question}
     source_format: str = DEFAULT_SOURCE_FORMAT  # one chunk; needs {source} and {text}
@@ -193,7 +193,7 @@ class AppConfig(BaseModel):
 
     def check_k_limits(self) -> None:
         """top_k and hybrid_search.candidate_depth are passed to adapter.query() as k, so
-        neither may exceed retrieval.max_results. Also called by with_overrides(), because
+        neither may exceed retrieval.max_results. Also called by apply_config_overrides(), because
         model_copy() skips model validators."""
         limit = self.retrieval.max_results
         for name, value in (

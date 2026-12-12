@@ -205,12 +205,16 @@ make test        # everything; the live tests need Ollama
 make test-fast   # skips the live tests; no Ollama needed
 ```
 Both start all four services first. To run one file, use
-`docker compose exec app pytest tests/<file>.py`.
+`docker compose exec app pytest tests/<area>/<file>.py`.
 
-Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
+Tests live under `tests/`, one folder per area: `deploy`, `evaluation`, `ingestion`, `llm`,
+`mcp` (with `client`, `hello`, `server` and `support`), `rag`, `repo`, `retrieval`, `settings`
+and `vector_db`. `conftest.py`, `paths.py` (the repo root and the fixtures folder),
+`production_guard.py` with `test_production_guard.py`, and `fixtures/` stay at the
+`tests/` root. Three test
 files require live services and skip cleanly when unreachable:
-`tests/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
-and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
+`tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
+and `tests/evaluation/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 11m26s on the original
 repo (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
@@ -226,7 +230,7 @@ unnoticed; tests use their own dedicated collections instead. The header line
 `production-data guard: capstone_docs = ...` shows the counts at the start (and
 `absent` if the collection does not exist yet). If the index is missing, for
 example after `docker compose --profile dbs down -v`, restore it with `make rag-demo`. The operational
-scripts have fake-based unit tests, and `tests/test_import_smoke.py` checks
+scripts have fake-based unit tests, and `tests/repo/test_import_smoke.py` checks
 that every script and every third-party import in `src/` still imports.
 
 ## Configuration: `.env` vs `config.yml`
@@ -261,7 +265,7 @@ than calling `os.environ.get()` directly.
 The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
 holds the `template`, the `source_format` of each retrieved chunk and the
 `context_separator`. The defaults reproduce the original prompt exactly (pinned by
-`tests/test_llm.py`). The template must contain `{context}` and `{question}`, and
+`tests/llm/test_llm.py`). The template must contain `{context}` and `{question}`, and
 `source_format` must contain `{source}` and `{text}`, or the config fails to load. The
 "Cite the source filename" instruction relies on `source_format` showing the filename.
 The prompt is part of what `make rag-eval` measures, so re-run the evaluation after
@@ -450,7 +454,7 @@ and worsens another's, a known RRF equal-weighting trade-off), so it is
 available but not the default. Keyword and hybrid modes read all chunks via
 `VectorDBAdapter.get_all_chunks()`, which is implemented for Chroma only;
 Qdrant and pgvector raise `NotImplementedError`. The original failure stays
-tracked as a pinned regression marker in `tests/test_generation_quality.py`.
+tracked as a pinned regression marker in `tests/rag/test_generation_quality.py`.
 See [`notes/advanced-chunking-hybrid-search-overview.md`](notes/advanced-chunking-hybrid-search-overview.md).
 
 RAGAS was evaluated as an automated evaluation framework and not adopted:
@@ -776,7 +780,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_mcp_client_consumer.py`, `client/test_mcp_client_transport_base.py`, `client/test_mcp_client_stdio.py`, `client/test_mcp_client_streamable_http.py`, `client/test_mcp_client_cli.py`, `client/test_mcp_client_consumer_resources.py`, `client/test_mcp_client_cli_resources.py` |
 | The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_mcp_client_resources_real.py`, `client/test_mcp_client_cli_end_to_end.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
-| Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `tests/paths.py` |
+| Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `../paths.py` (shared with the other areas) |
 
 Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 

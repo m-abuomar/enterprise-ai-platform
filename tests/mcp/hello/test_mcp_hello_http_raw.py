@@ -13,6 +13,7 @@ import urllib.request
 import pytest
 
 from tests.mcp.hello.hello_helpers import hello_http_server, hello_server_processes
+from tests.mcp.server.response_decoding import decode_json_or_event_stream
 from tests.mcp.support.mcp_test_helpers import tool_call
 
 VERSION = "2026-07-28"
@@ -45,7 +46,7 @@ def post(url, body, headers):
             status, resp_headers, raw = response.status, response.headers, response.read()
     except urllib.error.HTTPError as exc:
         status, resp_headers, raw = exc.code, exc.headers, exc.read()
-    return status, {key.lower() for key in resp_headers}, json.loads(raw)
+    return status, {key.lower() for key in resp_headers}, decode_json_or_event_stream(raw)
 
 
 @pytest.fixture(scope="module")

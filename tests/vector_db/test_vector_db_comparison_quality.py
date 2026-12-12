@@ -1,6 +1,6 @@
 """
 Sub 1.1.5 — Live known-answer retrieval quality tests across all three
-vector DBs, extending the approach from tests/test_retrieval_quality.py
+vector DBs, extending the approach from tests/retrieval/test_retrieval_quality.py
 (0.4.5). Skips gracefully if any DB is unreachable, so this doesn't break
 CI or a machine without Docker running.
 

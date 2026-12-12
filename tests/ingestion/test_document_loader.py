@@ -7,12 +7,11 @@ test_embeddings.py, not here; this file's scope shrank to match
 document_loader.py's actual current scope.
 """
 
-from pathlib import Path
-
 import pytest
 
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.loaders.base import infer_doc_type, load_documents
+from tests.paths import FIXTURES_DIR
 
 
 @pytest.fixture
@@ -58,7 +57,7 @@ def test_load_documents_isolates_per_file_errors(tmp_path):
     import shutil
 
     (tmp_path / "good.md").write_text("real content")
-    shutil.copy(Path("tests/fixtures/sample_docs/corrupted.pdf"), tmp_path / "corrupted.pdf")
+    shutil.copy(FIXTURES_DIR / "sample_docs" / "corrupted.pdf", tmp_path / "corrupted.pdf")
 
     docs, result = load_documents(str(tmp_path))
 
@@ -90,7 +89,7 @@ def test_load_documents_all_four_formats(tmp_path):
     tmp_path rather than the shared fixture directory."""
     import shutil
 
-    fixture_dir = Path("tests/fixtures/sample_docs")
+    fixture_dir = FIXTURES_DIR / "sample_docs"
     for filename in ["architecture.pdf", "design-notes.docx", "readme-sample.md", "existing.txt"]:
         shutil.copy(fixture_dir / filename, tmp_path / filename)
 

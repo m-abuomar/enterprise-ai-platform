@@ -150,7 +150,7 @@ Observed:
 - A parameter left as `None` resolves from config at call time. Config is loaded only when `k`, `doc_type` or `mode` is `None` and no `config` was passed.
 - Mode `all` without the reranker raises `ValueError`. Keyword, hybrid and `all` need `get_all_chunks`, which is Chroma-only.
 - The LLM call is not wrapped, so provider exceptions propagate (the Ollama `ConnectionError` seen on the VM in 1.8.2).
-- Setup in `rag_query`: `import eai.registrations`, `AppConfig.load()`, `with_overrides`, the embedder, `get_adapter(config.vector_db, embedder)`, `adapter.connect()`, then the LLM provider.
+- Setup in `rag_query`: `import eai.registrations`, `AppConfig.load()`, `apply_config_overrides`, the embedder, `get_adapter(config.vector_db, embedder)`, `adapter.connect()`, then the LLM provider.
 - An unhandled exception in an SDK tool reaches the client as an error result with a generic message; the detail stays in the server log (observed with `fail`, 2.1.2 and 2.1.6).
 - `get_all_known_sources()` on Chroma reads every stored metadata entry and dedupes the `source` field. The adapter base has no chunk-count method.
 

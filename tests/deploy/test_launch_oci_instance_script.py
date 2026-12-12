@@ -7,11 +7,12 @@ are set to 0 so no test waits. No real OCI call is made.
 
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "launch-oci-instance.sh"
+from tests.paths import REPO_ROOT
+
+SCRIPT = REPO_ROOT / "scripts" / "launch-oci-instance.sh"
 BASH = shutil.which("bash")
 SYSTEM_PATH = "/usr/bin:/bin"
 

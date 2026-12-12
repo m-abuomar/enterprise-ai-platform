@@ -196,7 +196,7 @@ exception is `error` and is never scored. An empty retrieval aborts the run with
 inconsistent cases are reported as flaky.
 
 **Configuration.** Everything is resolved at call time from the `AppConfig` passed in,
-never from default arguments (the 1.5.4 lesson). `with_overrides()` rebuilds the nested
+never from default arguments (the 1.5.4 lesson). `apply_config_overrides()` rebuilds the nested
 models through validation, so a CLI override is checked like a `config.yml` value. The
 CLI keeps the model loaded between questions (`--keep-alive`, default `2m`).
 
