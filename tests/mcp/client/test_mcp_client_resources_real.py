@@ -14,8 +14,16 @@ import pytest
 from eai.mcp.client.consumer import ToolFailed
 from eai.mcp.client.transport.connections.stdio import StdioConnection
 from eai.mcp.client.transport.connections.streamable_http import HttpConnection
-from tests.mcp_server_fixture import COLLECTION, build_fixture_collection, fixture_server_params
-from tests.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
+from tests.mcp.server.mcp_server_fixture import (
+    COLLECTION,
+    build_fixture_collection,
+    fixture_server_params,
+)
+from tests.mcp.server.real_server_helpers import (
+    TIMEOUT_SECONDS,
+    real_http_server,
+    real_server_processes,
+)
 
 pytestmark = pytest.mark.live
 

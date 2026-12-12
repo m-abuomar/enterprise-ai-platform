@@ -15,7 +15,7 @@ from mcp import MCPError, StdioServerParameters
 from eai.mcp.client.consumer import ConsumerTimeout, ServerStartFailed, ToolFailed
 from eai.mcp.client.transport.base import get_connection
 from eai.mcp.client.transport.connections.stdio import StdioConnection, stderr_tail
-from tests.mcp_test_helpers import find_processes
+from tests.mcp.support.mcp_test_helpers import find_processes
 
 QUESTION = "Should I create a venv inside the Dev Container?"
 

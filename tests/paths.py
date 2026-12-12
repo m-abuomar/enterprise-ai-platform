@@ -7,5 +7,14 @@ purpose, as an independent oracle, and must not import from here.
 
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+
+def _find_repo_root() -> Path:
+    """Walk up from this file to the first folder that contains src/eai."""
+    for folder in Path(__file__).resolve().parents:
+        if (folder / "src" / "eai").is_dir():
+            return folder
+    raise RuntimeError(f"no parent folder of {__file__} contains src/eai")
+
+
+REPO_ROOT = _find_repo_root()
 SRC = REPO_ROOT / "src"

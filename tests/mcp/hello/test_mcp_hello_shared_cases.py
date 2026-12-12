@@ -14,11 +14,8 @@ from mcp.client.stdio import stdio_client
 
 from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_hello_server import mcp
-from tests.mcp_test_helpers import (
-    REPO_ROOT,
-    hello_http_server,
-    hello_server_processes,
-)
+from tests.mcp.hello.hello_helpers import hello_http_server, hello_server_processes
+from tests.paths import REPO_ROOT
 
 PARAMS = StdioServerParameters(
     command=sys.executable, args=["-m", "labs.mcp_hello_server"], cwd=REPO_ROOT

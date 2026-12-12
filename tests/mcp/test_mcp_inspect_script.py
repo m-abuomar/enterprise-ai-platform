@@ -7,11 +7,12 @@ never started.
 
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "mcp-inspect.sh"
+from tests.paths import REPO_ROOT
+
+SCRIPT = REPO_ROOT / "scripts" / "mcp-inspect.sh"
 BASH = shutil.which("bash")
 SYSTEM_PATH = "/usr/bin:/bin"
 
