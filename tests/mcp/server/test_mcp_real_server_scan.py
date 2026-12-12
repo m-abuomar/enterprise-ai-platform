@@ -3,7 +3,7 @@
 import subprocess
 import sys
 
-from tests.mcp.support.real_server import real_server_processes
+from tests.mcp.server.real_server_helpers import real_server_processes
 
 
 def test_scan_sees_a_process_whose_command_line_names_the_real_server():

@@ -776,7 +776,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_mcp_client_consumer.py`, `client/test_mcp_client_transport_base.py`, `client/test_mcp_client_stdio.py`, `client/test_mcp_client_streamable_http.py`, `client/test_mcp_client_cli.py`, `client/test_mcp_client_consumer_resources.py`, `client/test_mcp_client_cli_resources.py` |
 | The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_mcp_client_resources_real.py`, `client/test_mcp_client_cli_end_to_end.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
-| Shared fixture and helpers | `support/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `support/real_server.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `tests/paths.py` |
+| Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `server/response_decoding.py`, `support/ollama_stub.py`, `tests/paths.py` |
 
 Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 

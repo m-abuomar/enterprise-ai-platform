@@ -13,10 +13,10 @@ import urllib.request
 
 import pytest
 
+from tests.mcp.server.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
+from tests.mcp.server.real_server_helpers import real_http_server, real_server_processes
 from tests.mcp.server.response_decoding import decode_json_or_event_stream
-from tests.mcp.support.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
 from tests.mcp.support.mcp_test_helpers import tool_call
-from tests.mcp.support.real_server import real_http_server, real_server_processes
 
 pytestmark = pytest.mark.live
 

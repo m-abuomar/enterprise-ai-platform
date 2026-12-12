@@ -16,15 +16,19 @@ import time
 
 import pytest
 
-from tests.mcp.support.mcp_server_fixture import (
+from tests.mcp.server.mcp_server_fixture import (
     COLLECTION,
     CORPUS,
     QUESTION,
     build_fixture_collection,
 )
+from tests.mcp.server.real_server_helpers import (
+    TIMEOUT_SECONDS,
+    real_http_server,
+    real_server_processes,
+)
 from tests.mcp.support.mcp_test_helpers import free_port
 from tests.mcp.support.ollama_stub import STUB_ANSWER, ollama_stub
-from tests.mcp.support.real_server import TIMEOUT_SECONDS, real_http_server, real_server_processes
 from tests.paths import SRC
 
 pytestmark = pytest.mark.live
