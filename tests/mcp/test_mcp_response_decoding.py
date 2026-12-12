@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from tests.mcp_test_helpers import decode_json_or_event_stream
+from tests.mcp.mcp_test_helpers import decode_json_or_event_stream
 
 MESSAGE = {"jsonrpc": "2.0", "id": 2, "result": {"ok": True}}
 PLAIN = json.dumps(MESSAGE).encode()

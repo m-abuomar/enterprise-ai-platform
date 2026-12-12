@@ -1,7 +1,7 @@
 """End-to-end check of the MCP command line client against the real server (Story 2.4.3, part b).
 
 Every test runs `python -m eai.mcp.client` as a subprocess, as a user would, against the real
-server on the fixture collection. The model is a stub (tests/ollama_stub.py), so the answer is
+server on the fixture collection. The model is a stub (tests/mcp/ollama_stub.py), so the answer is
 fixed text and no real model is needed. Over stdio the client starts the server itself; with
 --url the tests start one real server for the whole module.
 """
@@ -15,23 +15,23 @@ import time
 
 import pytest
 
-from tests.mcp_server_fixture import (
+from tests.mcp.mcp_server_fixture import (
     COLLECTION,
     CORPUS,
     QUESTION,
     build_fixture_collection,
 )
-from tests.mcp_test_helpers import (
+from tests.mcp.mcp_test_helpers import (
     TIMEOUT_SECONDS,
     free_port,
     real_http_server,
     real_server_processes,
 )
-from tests.ollama_stub import STUB_ANSWER, ollama_stub
+from tests.mcp.ollama_stub import STUB_ANSWER, ollama_stub
+from tests.paths import SRC
 
 pytestmark = pytest.mark.live
 
-SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 CLOSED_PORT_HOST = "http://127.0.0.1:1"
 UNKNOWN_URI = "eai://nope"
 TEMPLATE_URIS = [
@@ -48,7 +48,7 @@ HIT_LINE = re.compile(r"^- \S+ chunk \d+ distance \d+\.\d{4}$", re.MULTILINE)
 def client_env(ollama_host=None, collection=None):
     """This process's environment plus PYTHONPATH, and optionally OLLAMA_HOST and the collection."""
     env = dict(os.environ)
-    env["PYTHONPATH"] = SRC
+    env["PYTHONPATH"] = str(SRC)
     if ollama_host is not None:
         env["OLLAMA_HOST"] = ollama_host
     if collection is not None:

@@ -13,8 +13,8 @@ import urllib.request
 
 import pytest
 
-from tests.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
-from tests.mcp_test_helpers import (
+from tests.mcp.mcp_server_fixture import COLLECTION, QUESTION, build_fixture_collection
+from tests.mcp.mcp_test_helpers import (
     decode_json_or_event_stream,
     real_http_server,
     real_server_processes,
