@@ -9,7 +9,7 @@ tool, which is expected. URL mode is not covered (it needs a running server).
 import subprocess
 import sys
 
-from tests.mcp.mcp_test_helpers import REPO_ROOT, hello_server_processes
+from tests.mcp.support.mcp_test_helpers import REPO_ROOT, hello_server_processes
 
 
 def test_stdio_mode_prints_the_four_results_and_exits_cleanly():

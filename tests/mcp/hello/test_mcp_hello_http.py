@@ -9,7 +9,11 @@ import asyncio
 
 from mcp import Client
 
-from tests.mcp.mcp_test_helpers import hello_http_server, hello_server_processes, port_is_open
+from tests.mcp.support.mcp_test_helpers import (
+    hello_http_server,
+    hello_server_processes,
+    port_is_open,
+)
 
 
 def call(url, action):

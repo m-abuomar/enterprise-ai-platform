@@ -1,8 +1,9 @@
 """End-to-end check of the MCP command line client against the real server (Story 2.4.3, part b).
 
 Every test runs `python -m eai.mcp.client` as a subprocess, as a user would, against the real
-server on the fixture collection. The model is a stub (tests/mcp/ollama_stub.py), so the answer is
-fixed text and no real model is needed. Over stdio the client starts the server itself; with
+server on the fixture collection. The model is a stub (tests/mcp/support/ollama_stub.py),
+so the answer is fixed text and no real model is needed. Over stdio the client starts the
+server itself; with
 --url the tests start one real server for the whole module.
 """
 
@@ -15,19 +16,19 @@ import time
 
 import pytest
 
-from tests.mcp.mcp_server_fixture import (
+from tests.mcp.support.mcp_server_fixture import (
     COLLECTION,
     CORPUS,
     QUESTION,
     build_fixture_collection,
 )
-from tests.mcp.mcp_test_helpers import (
+from tests.mcp.support.mcp_test_helpers import (
     TIMEOUT_SECONDS,
     free_port,
     real_http_server,
     real_server_processes,
 )
-from tests.mcp.ollama_stub import STUB_ANSWER, ollama_stub
+from tests.mcp.support.ollama_stub import STUB_ANSWER, ollama_stub
 from tests.paths import SRC
 
 pytestmark = pytest.mark.live

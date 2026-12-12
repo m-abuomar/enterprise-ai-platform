@@ -20,9 +20,9 @@ from eai.mcp.client.consumer import (
 )
 from eai.mcp.client.transport.base import get_connection
 from eai.mcp.client.transport.connections.streamable_http import HttpConnection
-from tests.mcp.mcp_test_helpers import free_port
+from tests.mcp.support.mcp_test_helpers import free_port
 
-# The bare name needs ruff's target version 3.11 (see tests/mcp/mcp_test_helpers.py).
+# The bare name needs ruff's target version 3.11 (see tests/mcp/support/mcp_test_helpers.py).
 ExceptionGroup = builtins.ExceptionGroup
 
 URL = "http://h.example:1/mcp"

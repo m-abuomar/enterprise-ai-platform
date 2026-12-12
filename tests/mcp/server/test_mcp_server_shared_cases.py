@@ -16,14 +16,18 @@ import pytest
 from mcp import Client, MCPError
 from mcp.client.stdio import stdio_client
 
-from tests.mcp.mcp_server_fixture import (
+from tests.mcp.support.mcp_server_fixture import (
     COLLECTION,
     DEV_CHUNK_ID,
     QUESTION,
     build_fixture_collection,
     fixture_server_params,
 )
-from tests.mcp.mcp_test_helpers import TIMEOUT_SECONDS, real_http_server, real_server_processes
+from tests.mcp.support.mcp_test_helpers import (
+    TIMEOUT_SECONDS,
+    real_http_server,
+    real_server_processes,
+)
 
 pytestmark = pytest.mark.live
 

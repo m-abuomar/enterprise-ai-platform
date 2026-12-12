@@ -32,7 +32,7 @@ from labs.mcp_client_lab import (
     production_counts,
     say,
 )
-from tests.mcp.mcp_test_helpers import real_server_processes
+from tests.mcp.support.mcp_test_helpers import real_server_processes
 
 MODEL = "llama3.2"
 QUESTIONS = [

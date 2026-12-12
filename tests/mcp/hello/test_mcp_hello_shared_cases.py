@@ -14,7 +14,7 @@ from mcp.client.stdio import stdio_client
 
 from eai.mcp.client.consumer import exception_leaves
 from labs.mcp_hello_server import mcp
-from tests.mcp.mcp_test_helpers import (
+from tests.mcp.support.mcp_test_helpers import (
     REPO_ROOT,
     hello_http_server,
     hello_server_processes,

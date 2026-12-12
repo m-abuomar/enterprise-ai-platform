@@ -772,11 +772,11 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Real server: same cases in memory, stdio and HTTP (`live`) | `server/test_mcp_server_shared_cases.py` |
 | Real server: raw HTTP requests and header rules (`live`) | `server/test_mcp_server_http_raw.py` |
 | Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `server/test_mcp_server_errors.py` |
-| The Ollama stub for the `ask` tests | `test_ollama_stub.py` (the stub is `ollama_stub.py`) |
+| The Ollama stub for the `ask` tests | `test_ollama_stub.py` (the stub is `support/ollama_stub.py`) |
 | The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_mcp_client_consumer.py`, `client/test_mcp_client_transport_base.py`, `client/test_mcp_client_stdio.py`, `client/test_mcp_client_streamable_http.py`, `client/test_mcp_client_cli.py`, `client/test_mcp_client_consumer_resources.py`, `client/test_mcp_client_cli_resources.py` |
 | The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_mcp_client_resources_real.py`, `client/test_mcp_client_cli_end_to_end.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
-| Shared fixture and helpers | `mcp_server_fixture.py`, `mcp_test_helpers.py`, `ollama_stub.py`, `tests/paths.py` |
+| Shared fixture and helpers | `support/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `support/ollama_stub.py`, `tests/paths.py` |
 
 Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
 

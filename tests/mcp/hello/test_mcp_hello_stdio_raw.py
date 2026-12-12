@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 
-from tests.mcp.mcp_test_helpers import hello_server_processes, tool_call
+from tests.mcp.support.mcp_test_helpers import hello_server_processes, tool_call
 from tests.paths import REPO_ROOT
 
 # Legacy-style handshake: the stdio test uses it, the stateless HTTP path does not.

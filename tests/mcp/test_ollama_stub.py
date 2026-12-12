@@ -1,8 +1,8 @@
 """The Ollama stub used by the MCP `ask` test (2.3.4): no Chroma, no models, no subprocess."""
 
 from eai.llm.providers.ollama import OllamaProvider
-from tests.mcp.mcp_test_helpers import port_is_open
-from tests.mcp.ollama_stub import STUB_ANSWER, ollama_stub
+from tests.mcp.support.mcp_test_helpers import port_is_open
+from tests.mcp.support.ollama_stub import STUB_ANSWER, ollama_stub
 
 
 def test_the_stub_answers_the_real_ollama_provider_and_records_the_request():
