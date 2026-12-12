@@ -193,7 +193,7 @@ class AppConfig(BaseModel):
 
     def check_k_limits(self) -> None:
         """top_k and hybrid_search.candidate_depth are passed to adapter.query() as k, so
-        neither may exceed retrieval.max_results. Also called by with_overrides(), because
+        neither may exceed retrieval.max_results. Also called by apply_config_overrides(), because
         model_copy() skips model validators."""
         limit = self.retrieval.max_results
         for name, value in (

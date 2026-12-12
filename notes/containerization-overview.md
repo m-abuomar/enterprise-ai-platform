@@ -916,12 +916,12 @@ Buffer sub-task: open items from earlier sub-tasks plus a small refactor. One br
 said one PR per item; the one-branch-per-sub-task convention won).
 
 ### `--top-k` and `--candidate-depth` for `rag_eval` (commit c2d4824)
-- `with_overrides()` could not change retrieval depth, so `--k` only moved the scoring window
+- `apply_config_overrides()` could not change retrieval depth, so `--k` only moved the scoring window
   and generation always used `retrieval.top_k`. It now takes `top_k` and `candidate_depth`,
   and `rag_eval` has `--top-k` and `--candidate-depth` (positive integers). Unless `--k` is
   given, the metrics cutoff follows `--top-k`.
 - `RetrievalConfig.top_k` and `HybridSearchConfig.candidate_depth` had no validation, so a
-  direct `with_overrides(top_k=0)` was accepted and would silently retrieve nothing. Both now
+  direct `apply_config_overrides(top_k=0)` was accepted and would silently retrieve nothing. Both now
   use `Field(ge=1)`, like `evaluation.k`. Found when a test assumed the validation existed.
 - Tests: 9 added (5 cases in `tests/test_evaluation_config.py`, 4 in `tests/test_rag_eval_cli.py`).
   Targeted run: 38 passed. `make test-fast`: 330 passed, 15 deselected, 107.38s (345 tests).

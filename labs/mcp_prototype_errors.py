@@ -104,7 +104,7 @@ def case_answer_invalid_mode(chroma):
 
     chroma.get_collection(DEFAULT_COLLECTION)  # raises if missing, creates nothing
     m = _imports()
-    config = m["with_overrides"](m["AppConfig"].load())
+    config = m["apply_config_overrides"](m["AppConfig"].load())
     embedder = m["get_embedding_provider_from_config"](config)
     adapter = m["get_adapter"](config.vector_db, embedder)
     adapter.connect()

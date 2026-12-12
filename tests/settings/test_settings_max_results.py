@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from eai.evaluation.from_config import with_overrides
+from eai.config_overrides import apply_config_overrides
 from eai.settings import AppConfig
 
 
@@ -44,11 +44,11 @@ def test_a_raised_max_results_allows_larger_values():
     assert (config.retrieval.top_k, config.hybrid_search.candidate_depth) == (60, 55)
 
 
-def test_with_overrides_rejects_top_k_above_max_results():
+def test_apply_config_overrides_rejects_top_k_above_max_results():
     with pytest.raises(ValueError, match="retrieval.top_k"):
-        with_overrides(AppConfig(), top_k=80)
+        apply_config_overrides(AppConfig(), top_k=80)
 
 
-def test_with_overrides_rejects_candidate_depth_above_max_results():
+def test_apply_config_overrides_rejects_candidate_depth_above_max_results():
     with pytest.raises(ValueError, match="candidate_depth"):
-        with_overrides(AppConfig(), candidate_depth=80)
+        apply_config_overrides(AppConfig(), candidate_depth=80)

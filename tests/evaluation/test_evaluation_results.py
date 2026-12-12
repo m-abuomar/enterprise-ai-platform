@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from eai.evaluation.from_config import with_overrides
+from eai.config_overrides import apply_config_overrides
 from eai.evaluation.golden_set import REPO_ROOT, GoldenCase
 from eai.evaluation.results import (
     RESULTS_DIR,
@@ -225,13 +225,13 @@ def test_write_results_creates_missing_directories(tmp_path):
     assert json.loads(target.read_text()) == {"a": 1}
 
 
-# --- with_overrides --------------------------------------------------------------------------
+# --- apply_config_overrides ------------------------------------------------------------------
 
 
-def test_with_overrides_replaces_only_what_is_given_and_leaves_the_original_alone():
+def test_apply_config_overrides_replaces_only_what_is_given_and_leaves_the_original_alone():
     base = make_config(retrieval={"mode": "vector", "top_k": 7}, reranker={"enabled": True})
 
-    changed = with_overrides(
+    changed = apply_config_overrides(
         base, mode="hybrid", reranker=False, keep_alive="10m", k=3, repeats=2, dataset="x.yaml"
     )
 
@@ -246,18 +246,18 @@ def test_with_overrides_replaces_only_what_is_given_and_leaves_the_original_alon
     assert base.llm.keep_alive == 0
 
 
-def test_with_overrides_accepts_falsy_values_and_no_arguments_changes_nothing():
+def test_apply_config_overrides_accepts_falsy_values_and_no_arguments_changes_nothing():
     base = make_config(llm={"keep_alive": "10m"}, reranker={"enabled": True})
 
-    changed = with_overrides(base, keep_alive=0, reranker=False)
+    changed = apply_config_overrides(base, keep_alive=0, reranker=False)
 
     assert changed.llm.keep_alive == 0
     assert changed.reranker.enabled is False
-    assert with_overrides(base) == base
+    assert apply_config_overrides(base) == base
 
 
-def test_with_overrides_validates_like_a_config_value():
+def test_apply_config_overrides_validates_like_a_config_value():
     with pytest.raises(ValidationError):
-        with_overrides(make_config(), k=0)
+        apply_config_overrides(make_config(), k=0)
     with pytest.raises(ValidationError):
-        with_overrides(make_config(), mode="fuzzy")
+        apply_config_overrides(make_config(), mode="fuzzy")

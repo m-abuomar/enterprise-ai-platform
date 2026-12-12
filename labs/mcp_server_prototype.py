@@ -104,8 +104,8 @@ class ChromaLookups:
 
 def _imports():
     import eai.registrations  # noqa: F401 - registers plugins
+    from eai.config_overrides import apply_config_overrides
     from eai.embeddings.base import get_embedding_provider_from_config
-    from eai.evaluation.from_config import with_overrides
     from eai.llm.base import get_llm_provider_from_config
     from eai.rag_pipeline import answer_question
     from eai.settings import AppConfig, DeploymentSettings
@@ -113,7 +113,7 @@ def _imports():
 
     return {
         "get_embedding_provider_from_config": get_embedding_provider_from_config,
-        "with_overrides": with_overrides,
+        "apply_config_overrides": apply_config_overrides,
         "get_llm_provider_from_config": get_llm_provider_from_config,
         "answer_question": answer_question,
         "AppConfig": AppConfig,
@@ -128,7 +128,7 @@ def create_server(collection_name=None, mode=None, reranker=None):
     m = _timed("imports", _imports)
     config = _timed(
         "config",
-        lambda: m["with_overrides"](m["AppConfig"].load(), mode=mode, reranker=reranker),
+        lambda: m["apply_config_overrides"](m["AppConfig"].load(), mode=mode, reranker=reranker),
     )
 
     if collection_name is None:
