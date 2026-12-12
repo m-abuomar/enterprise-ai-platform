@@ -18,3 +18,4 @@ def _find_repo_root() -> Path:
 
 REPO_ROOT = _find_repo_root()
 SRC = REPO_ROOT / "src"
+FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"

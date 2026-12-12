@@ -14,9 +14,10 @@ from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.base import load_documents
 from eai.vector_db.adapters.chroma import ChromaAdapter
+from tests.paths import FIXTURES_DIR
 
 TEST_COLLECTION_NAME = "ingestion_e2e_test"
-FIXTURE_DIR = "tests/fixtures/sample_docs"
+FIXTURE_DIR = str(FIXTURES_DIR / "sample_docs")
 
 
 @pytest.fixture(scope="module")
