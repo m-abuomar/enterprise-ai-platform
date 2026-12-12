@@ -209,7 +209,7 @@ Both start all four services first. To run one file, use
 
 Tests live under `tests/` and mirror the structure of `src/eai/`. Three test
 files require live services and skip cleanly when unreachable:
-`tests/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
+`tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/test_generation_quality.py`
 and `tests/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 11m26s on the original

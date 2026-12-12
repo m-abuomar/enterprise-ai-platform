@@ -1,7 +1,7 @@
 """
 Live end-to-end generation-quality regression tests (sub 1.4.5).
 
-Extends tests/test_retrieval_quality.py's known-answer approach one
+Extends tests/retrieval/test_retrieval_quality.py's known-answer approach one
 level further: retrieves via a real Chroma instance AND generates a
 real answer via Ollama, asserting on the generated answer's content —
 not just which chunk was retrieved. Requires a live Chroma instance
