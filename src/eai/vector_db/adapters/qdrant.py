@@ -24,7 +24,7 @@ from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, V
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
-from eai.vector_db.base import VectorDBAdapter, register_adapter
+from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 
@@ -35,7 +35,7 @@ def _stable_point_id(chunk_id_str: str) -> int:
     return int(hashlib.sha256(chunk_id_str.encode()).hexdigest()[:12], 16)
 
 
-@register_adapter("qdrant")
+@VECTOR_DB_ADAPTERS.register("qdrant")
 class QdrantAdapter(VectorDBAdapter):
     def __init__(
         self,

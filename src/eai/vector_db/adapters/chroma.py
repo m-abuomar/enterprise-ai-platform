@@ -33,12 +33,12 @@ import chromadb
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
-from eai.vector_db.base import VectorDBAdapter, register_adapter
+from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 
 
-@register_adapter("chroma")
+@VECTOR_DB_ADAPTERS.register("chroma")
 class ChromaAdapter(VectorDBAdapter):
     def __init__(
         self,

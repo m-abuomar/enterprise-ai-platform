@@ -6,7 +6,7 @@ shape, so the comparison runner treats all three uniformly.
 
 As of 1.2.3: same self-registering registry pattern as src/eai/chunking/base.py
 and src/eai/embeddings/base.py, for consistency. Concrete adapters live in
-src/eai/vector_db/adapters/ and register themselves via @register_adapter
+src/eai/vector_db/adapters/ and register themselves via @VECTOR_DB_ADAPTERS.register
 on import — adding a new vector DB never requires editing this file.
 
 Each adapter takes an EmbeddingProvider explicitly (constructor arg),
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
+from eai.registry import Registry
 from eai.settings import DEFAULT_MAX_RESULTS
 
 
@@ -118,25 +119,13 @@ class VectorDBAdapter:
         raise NotImplementedError
 
 
-# Populated by side effect when adapter modules are imported via
-# @register_adapter — never edited directly, never hardcoded here.
-_ADAPTERS: dict[str, type[VectorDBAdapter]] = {}
-
-
-def register_adapter(name: str):
-    """Decorator — any VectorDBAdapter subclass using this registers
-    itself under `name`. New adapters never require editing this file;
-    they just need their module imported once
-    (see vector_db/adapters/__init__.py)."""
-
-    def decorator(cls: type[VectorDBAdapter]) -> type[VectorDBAdapter]:
-        if name in _ADAPTERS:
-            raise ValueError(f"Vector DB adapter '{name}' already registered")
-        cls.name = name
-        _ADAPTERS[name] = cls
-        return cls
-
-    return decorator
+# Populated by side effect when adapter modules are imported, each one decorated with
+# @VECTOR_DB_ADAPTERS.register("<name>") — never edited directly, never hardcoded here.
+# New adapters never require editing this file; they just need their module imported once
+# (see vector_db/adapters/__init__.py).
+VECTOR_DB_ADAPTERS: Registry[type[VectorDBAdapter]] = Registry(
+    "vector DB adapter", duplicates="error", set_name=True
+)
 
 
 def get_all_adapters(
@@ -150,7 +139,7 @@ def get_all_adapters(
     Requires eai.vector_db.adapters to have been imported first (so
     registration has happened).
     """
-    return [cls(embedder, max_results=max_results) for cls in _ADAPTERS.values()]
+    return [cls(embedder, max_results=max_results) for cls in VECTOR_DB_ADAPTERS.values()]
 
 
 def get_adapter(
@@ -158,13 +147,7 @@ def get_adapter(
 ) -> VectorDBAdapter:
     """Resolve a single adapter by name — for callers that want one
     specific DB rather than the full comparison set."""
-    try:
-        adapter_cls = _ADAPTERS[name]
-    except KeyError:
-        raise ValueError(
-            f"Unknown vector DB adapter '{name}'. Available: {list(_ADAPTERS)}"
-        ) from None
-    return adapter_cls(embedder, max_results=max_results)
+    return VECTOR_DB_ADAPTERS.create(name, embedder, max_results=max_results)
 
 
 def reconcile_source_chunks(
