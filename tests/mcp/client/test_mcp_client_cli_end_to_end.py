@@ -29,7 +29,7 @@ from tests.mcp.server.real_server_helpers import (
 )
 from tests.mcp.support.mcp_test_helpers import free_port
 from tests.mcp.support.ollama_stub import STUB_ANSWER, ollama_stub
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 pytestmark = pytest.mark.live
 

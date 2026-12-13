@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.paths import REPO_ROOT, SRC
+from tests.support.paths import REPO_ROOT, SRC
 
 NEW_MODULES = [
     "eai.mcp",

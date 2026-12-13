@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 SCRIPT = REPO_ROOT / "scripts" / "mcp-inspect.sh"
 BASH = shutil.which("bash")

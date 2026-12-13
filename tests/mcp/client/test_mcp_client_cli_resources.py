@@ -16,7 +16,7 @@ from eai.mcp.client.consumer import (
     ServerStartFailed,
     ToolFailed,
 )
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 LISTING = ResourceListing(
     resources=["eai://sources", "eai://chunks"],

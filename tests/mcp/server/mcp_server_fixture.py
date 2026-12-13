@@ -14,7 +14,7 @@ import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.vector_db.adapters.chroma import ChromaAdapter
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 COLLECTION = "mcp_server_live_test"
 QUESTION = "Should I create a venv inside the Dev Container?"

@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import eai.scripts
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 # Third-party modules that src/ imports only optionally. Add a name here deliberately,
 # with a reason, never to silence an unexplained failure.

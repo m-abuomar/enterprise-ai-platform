@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from tests.mcp.hello.hello_helpers import hello_server_processes
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 
 def test_stdio_mode_prints_the_four_results_and_exits_cleanly():

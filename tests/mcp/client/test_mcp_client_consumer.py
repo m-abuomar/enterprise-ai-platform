@@ -19,7 +19,7 @@ from eai.mcp.client.consumer import (
     UnexpectedResult,
     run_question,
 )
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 QUESTION = "Should I create a venv inside the Dev Container?"
 HITS = [{"id": "a::1", "source": "dev-environment.md", "chunk_index": 0, "distance": 0.33}]

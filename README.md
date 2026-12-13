@@ -209,8 +209,8 @@ Both start all four services first. To run one file, use
 
 Tests live under `tests/`, one folder per area: `deploy`, `evaluation`, `ingestion`, `llm`,
 `mcp` (with `client`, `hello`, `server` and `support`), `rag`, `repo`, `retrieval`, `settings`
-and `vector_db`. `conftest.py`, `paths.py` (the repo root and the fixtures folder),
-`production_guard.py` with `test_production_guard.py`, and `fixtures/` stay at the
+and `vector_db`, plus `support` (`paths.py` with the repo root and the fixtures folder,
+`production_guard.py` and `test_production_guard.py`). `conftest.py` and `fixtures/` stay at the
 `tests/` root. Three test
 files require live services and skip cleanly when unreachable:
 `tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`

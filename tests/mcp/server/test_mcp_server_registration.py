@@ -16,7 +16,7 @@ from mcp import Client
 from eai.mcp.server import app as app_module
 from eai.mcp.server.context import collection_override
 from eai.settings import AppConfig
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 RESULT = {
     "ids": [["a.md::1", "b.md::2"]],
