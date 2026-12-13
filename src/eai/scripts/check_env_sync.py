@@ -6,13 +6,12 @@ import re
 import sys
 from pathlib import Path
 
-from eai.repo_root import find_repo_root
+from eai.repo_paths import REPO_ROOT
 
-# Anchored on this file, not the working directory, so the check gives the same answer
-# whether it runs from the repo root (pre-commit), a subfolder or a test. Kept free of
-# third-party imports because the pre-commit hook may run without the project dependencies
-# installed: eai.repo_root uses only the standard library.
-REPO_ROOT = find_repo_root(Path(__file__))
+# The repo root is anchored on this module's location, not the working directory, so the
+# check gives the same answer from the repo root (pre-commit), a subfolder or a test.
+# eai.repo_paths uses only the standard library, so the pre-commit hook needs no project
+# dependencies.
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from eai.repo_root import find_repo_root
+from eai.repo_paths import find_repo_root
 
 
 def make_repo(tmp_path):
@@ -52,8 +52,8 @@ def test_raises_a_clear_error_when_no_folder_contains_src_eai(tmp_path):
 
 
 def test_the_real_repo_root_is_found_from_this_package():
-    import eai.repo_root
+    import eai.repo_paths
 
-    root = find_repo_root(Path(eai.repo_root.__file__))
+    root = find_repo_root(Path(eai.repo_paths.__file__))
 
-    assert (root / "src" / "eai" / "repo_root.py").is_file()
+    assert (root / "src" / "eai" / "repo_paths.py").is_file()

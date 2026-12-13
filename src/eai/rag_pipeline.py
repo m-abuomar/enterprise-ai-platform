@@ -57,21 +57,17 @@ without consulting config, to keep that fully-explicit case free
 of any config load.
 """
 
-from pathlib import Path
-
 import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
-from eai.repo_root import find_repo_root
+from eai.repo_paths import NOTES_DIR
 from eai.retrieval.hybrid import reciprocal_rank_fusion
 from eai.retrieval.keyword import KeywordSearchIndex
 from eai.retrieval.reranking import rerank
 from eai.settings import AppConfig, RerankerConfig, RetrievalMode
 from eai.vector_db.base import VectorDBAdapter, get_adapter, reconcile_source_chunks
-
-NOTES_DIR = find_repo_root(Path(__file__)) / "notes"
 
 
 def _reconcile_documents(

@@ -35,6 +35,8 @@ PATH_CONSTANTS = [
     ("eai.scripts.vector_db_comparison", "RESULTS_PATH", "output_path"),
     ("eai.scripts.vector_db_comparison", "NOTES_DIR", "notes"),
     ("eai.rag_pipeline", "NOTES_DIR", "notes"),
+    ("eai.repo_paths", "REPO_ROOT", "root"),
+    ("eai.repo_paths", "NOTES_DIR", "notes"),
 ]
 
 

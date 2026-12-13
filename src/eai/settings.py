@@ -33,9 +33,9 @@ import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from eai.repo_root import find_repo_root
+from eai.repo_paths import REPO_ROOT
 
-DEFAULT_CONFIG_PATH = find_repo_root(Path(__file__)) / "config.yml"
+DEFAULT_CONFIG_PATH = REPO_ROOT / "config.yml"
 LLM_PROVIDER_ENV = "EAI_LLM_PROVIDER"
 LLM_MODEL_NAME_ENV = "EAI_LLM_MODEL_NAME"
 DEFAULT_MAX_RESULTS = 50  # most chunks a single vector DB query may request

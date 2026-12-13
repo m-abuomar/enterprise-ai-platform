@@ -1,9 +1,10 @@
-"""Find the repository root from a file inside it.
+"""Repository paths shared by the eai modules, and the finder that computes them.
 
 Several modules need the repo root (config.yml, notes/, docker-compose.yml). Counting
-`.parent` calls by hand breaks silently when a module moves, so they all call
-`find_repo_root(Path(__file__))` instead. Standard library only, so the pre-commit hook can
-import it without the project dependencies.
+`.parent` calls by hand breaks silently when a module moves, so the root is found once
+here, by walking up to the folder that contains src/eai, and the modules import REPO_ROOT
+and NOTES_DIR from this file. Standard library only, so the pre-commit hook can import it
+without the project dependencies.
 
 tests/support/paths.py does the same job for the tests. The tests that check the modules'
 own path constants (tests/repo/test_path_constants.py) define their own root on purpose and
@@ -28,3 +29,7 @@ def find_repo_root(start: Path) -> Path:
         if (folder / "src" / "eai").is_dir():
             return folder
     raise RuntimeError(f"no folder at or above {start} contains src/eai")
+
+
+REPO_ROOT = find_repo_root(Path(__file__))
+NOTES_DIR = REPO_ROOT / "notes"
