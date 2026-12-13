@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+from eai.registry import Registry
+
 
 class EmbeddingProvider(ABC):
     """Common interface every embedding provider implements."""
@@ -46,24 +48,13 @@ class EmbeddingProvider(ABC):
         return self.embed([text])[0]
 
 
-# Populated by side effect when provider modules are imported via
-# @register_provider — never edited directly, never hardcoded here.
-_PROVIDERS: dict[str, type[EmbeddingProvider]] = {}
-
-
-def register_provider(name: str):
-    """Decorator — any EmbeddingProvider subclass using this registers
-    itself under `name`. Adding a new provider never requires editing
-    this file — see src/eai/embeddings/providers/__init__.py."""
-
-    def decorator(cls: type[EmbeddingProvider]) -> type[EmbeddingProvider]:
-        if name in _PROVIDERS:
-            raise ValueError(f"Embedding provider '{name}' already registered")
-        cls.name = name
-        _PROVIDERS[name] = cls
-        return cls
-
-    return decorator
+# Populated by side effect when provider modules are imported, each one decorated with
+# @EMBEDDING_PROVIDERS.register("<name>") — never edited directly, never hardcoded here.
+# Adding a new provider never requires editing this file — see
+# src/eai/embeddings/providers/__init__.py.
+EMBEDDING_PROVIDERS: Registry[type[EmbeddingProvider]] = Registry(
+    "embedding provider", duplicates="error", set_name=True
+)
 
 
 def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
@@ -75,13 +66,7 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
     Requires eai.embeddings.providers to have been imported first (so
     registration has happened).
     """
-    try:
-        provider_cls = _PROVIDERS[name]
-    except KeyError:
-        raise ValueError(
-            f"Unknown embedding provider '{name}'. Available: {list(_PROVIDERS)}"
-        ) from None
-    return provider_cls(**kwargs)
+    return EMBEDDING_PROVIDERS.create(name, **kwargs)
 
 
 # Per-provider default model name, used only when config.yml's

@@ -332,7 +332,7 @@ To add a new one of any kind:
 2. Implement the interface (`ChunkingStrategy`, `EmbeddingProvider`,
    `VectorDBAdapter`, `DocumentLoader`, or `LLMProvider` respectively).
 3. Decorate the class with the matching registration decorator
-   (`@CHUNKING_STRATEGIES.register("name")`, `@register_provider("name")`,
+   (`@CHUNKING_STRATEGIES.register("name")`, `@EMBEDDING_PROVIDERS.register("name")`,
    `@register_adapter("name")`, `@register_loader`, or
    `@register_llm_provider("name")`).
 4. Add one import line for the new module wherever the package's
