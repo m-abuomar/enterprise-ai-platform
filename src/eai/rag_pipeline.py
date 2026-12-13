@@ -64,11 +64,14 @@ from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_fro
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
+from eai.repo_root import find_repo_root
 from eai.retrieval.hybrid import reciprocal_rank_fusion
 from eai.retrieval.keyword import KeywordSearchIndex
 from eai.retrieval.reranking import rerank
 from eai.settings import AppConfig, RerankerConfig, RetrievalMode
 from eai.vector_db.base import VectorDBAdapter, get_adapter, reconcile_source_chunks
+
+NOTES_DIR = find_repo_root(Path(__file__)) / "notes"
 
 
 def _reconcile_documents(
@@ -332,7 +335,7 @@ def answer_question(
 
 
 if __name__ == "__main__":
-    notes_dir = str(Path(__file__).parent.parent.parent / "notes")
+    notes_dir = str(NOTES_DIR)
     run_pipeline(
         source_dir=notes_dir,
         test_query="How does Docker Compose handle container restarts?",

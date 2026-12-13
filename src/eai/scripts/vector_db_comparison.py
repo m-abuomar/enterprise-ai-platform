@@ -21,14 +21,14 @@ import eai.registrations  # noqa: F401 — registers chunking strategies, embedd
 from eai.chunking.base import Chunk, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.base import load_documents
+from eai.repo_root import find_repo_root
 from eai.settings import AppConfig
 from eai.vector_db.base import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
 TOP_K = 3
-RESULTS_PATH = (
-    Path(__file__).parent.parent.parent.parent / "notes" / "vector_db_comparison_results.json"
-)
+NOTES_DIR = find_repo_root(Path(__file__)) / "notes"
+RESULTS_PATH = NOTES_DIR / "vector_db_comparison_results.json"
 
 
 def run_comparison(
@@ -51,7 +51,7 @@ def run_comparison(
     if config is None:
         config = AppConfig.load()
 
-    notes_dir = dataset_dir or str(Path(__file__).parent.parent.parent.parent / "notes")
+    notes_dir = dataset_dir or str(NOTES_DIR)
     documents, ingestion_result = load_documents(notes_dir)
     assert documents, f"No documents loaded from {notes_dir}.\n{ingestion_result.summary()}"
 
