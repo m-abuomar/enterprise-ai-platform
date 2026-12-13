@@ -6,11 +6,13 @@ import re
 import sys
 from pathlib import Path
 
+from eai.repo_root import find_repo_root
+
 # Anchored on this file, not the working directory, so the check gives the same answer
-# whether it runs from the repo root (pre-commit), a subfolder or a test. Kept
-# self-contained (no eai imports) because the pre-commit hook may run without the project
-# dependencies installed. src/eai/scripts/check_env_sync.py -> parents[3] is the repo root.
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# whether it runs from the repo root (pre-commit), a subfolder or a test. Kept free of
+# third-party imports because the pre-commit hook may run without the project dependencies
+# installed: eai.repo_root uses only the standard library.
+REPO_ROOT = find_repo_root(Path(__file__))
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 
