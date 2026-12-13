@@ -3,6 +3,8 @@ import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from eai.registry import Registry
+
 logger = logging.getLogger(__name__)
 
 
@@ -25,7 +27,12 @@ class DocumentLoader(ABC):
     def load(self, file_path: Path) -> list[LoadedDocument]: ...
 
 
-_LOADER_REGISTRY: dict[str, DocumentLoader] = {}
+# Keyed by lower-case file extension (".pdf"). The values are loader instances, one per class,
+# shared by every extension that class declares. A duplicate extension still replaces the
+# earlier loader silently (the behaviour before the shared Registry); 2.5.7 changes that.
+DOCUMENT_LOADERS: Registry[DocumentLoader] = Registry(
+    "document loader", duplicates="overwrite", set_name=False
+)
 
 
 def register_loader(cls):
@@ -34,16 +41,16 @@ def register_loader(cls):
     never editing this module."""
     instance = cls()
     for ext in instance.extensions:
-        _LOADER_REGISTRY[ext.lower()] = instance
+        DOCUMENT_LOADERS.add(ext.lower(), instance)
     return cls
 
 
 def get_loader_for_path(file_path: Path) -> DocumentLoader | None:
-    return _LOADER_REGISTRY.get(file_path.suffix.lower())
+    return DOCUMENT_LOADERS.get(file_path.suffix.lower())
 
 
 def get_supported_extensions() -> tuple[str, ...]:
-    return tuple(_LOADER_REGISTRY.keys())
+    return tuple(DOCUMENT_LOADERS.names())
 
 
 class UnsupportedFileTypeError(Exception):

@@ -90,7 +90,7 @@ def test_every_third_party_package_src_imports_is_importable():
 SWAP_POINTS = {
     "chunking strategies": ("eai.chunking.base", "CHUNKING_STRATEGIES"),
     "embedding providers": ("eai.embeddings.base", "EMBEDDING_PROVIDERS"),
-    "document loaders": ("eai.loaders.base", "_LOADER_REGISTRY"),
+    "document loaders": ("eai.loaders.base", "DOCUMENT_LOADERS"),
     "LLM providers": ("eai.llm.base", "LLM_PROVIDERS"),
     "vector DB adapters": ("eai.vector_db.base", "VECTOR_DB_ADAPTERS"),
 }
