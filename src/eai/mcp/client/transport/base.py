@@ -1,7 +1,7 @@
 """How the MCP consumer reaches the server: the Connection base class and its registry (2.3.7).
 
 Same self-registering pattern as the other plugin domains (for example eai/llm/base.py): a
-connection class is decorated with @register_connection("<name>") and found with
+connection class is decorated with @MCP_CONNECTIONS.register("<name>") and found with
 get_connection("<name>", **settings). The plugin modules live in the `connections` package
 beside this module; importing that package registers them. Nothing here imports a plugin, so
 this module and consumer.py stay light (no chromadb, sentence_transformers or torch).
@@ -33,6 +33,7 @@ from eai.mcp.client.consumer import (
     exception_leaves,
     run_question,
 )
+from eai.registry import Registry
 
 DEFAULT_START_TIMEOUT = 150.0  # an estimate: the connect took 26 to 38 s in the 2.3.2 lab
 
@@ -137,20 +138,12 @@ class Connection:
             raise failure from exc
 
 
-_REGISTRY: dict[str, type[Connection]] = {}
-
-
-def register_connection(name: str):
-    def decorator(cls):
-        if name in _REGISTRY:
-            raise ValueError(f"Connection '{name}' is already registered")
-        _REGISTRY[name] = cls
-        return cls
-
-    return decorator
+# Populated by side effect when the connection modules are imported, each one decorated with
+# @MCP_CONNECTIONS.register("<name>"). A duplicate name raises ValueError.
+MCP_CONNECTIONS: Registry[type[Connection]] = Registry(
+    "connection", duplicates="error", set_name=False
+)
 
 
 def get_connection(name: str, **settings) -> Connection:
-    if name not in _REGISTRY:
-        raise ValueError(f"Unknown connection '{name}'. Available: {list(_REGISTRY)}")
-    return _REGISTRY[name](**settings)
+    return MCP_CONNECTIONS.create(name, **settings)

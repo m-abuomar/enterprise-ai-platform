@@ -857,7 +857,7 @@ enterprise-ai-platform/
 │       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py
 │       │   └── client/             # MCP client (Story 2.3): consumer.py (the call sequence), __main__.py (the command line)
 │       │       └── transport/            # how the client reaches the server (2.3.7)
-│       │           ├── base.py           # Connection base class, registry (register_connection, get_connection)
+│       │           ├── base.py           # Connection base class, registry (MCP_CONNECTIONS, get_connection)
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
 │       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
