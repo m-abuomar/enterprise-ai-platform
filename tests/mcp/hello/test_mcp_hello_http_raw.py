@@ -13,8 +13,8 @@ import urllib.request
 import pytest
 
 from tests.mcp.hello.hello_helpers import hello_http_server, hello_server_processes
-from tests.mcp.server.response_decoding import decode_json_or_event_stream
 from tests.mcp.support.mcp_test_helpers import tool_call
+from tests.mcp.support.response_decoding import decode_json_or_event_stream
 
 VERSION = "2026-07-28"
 META = {
