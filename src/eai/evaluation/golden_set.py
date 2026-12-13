@@ -12,7 +12,9 @@ from pathlib import Path
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+from eai.repo_root import find_repo_root
+
+REPO_ROOT = find_repo_root(Path(__file__))
 DEFAULT_GOLDEN_SET = REPO_ROOT / "eval" / "golden_set.yaml"
 
 _REQUIRED = ("id", "question", "expected_source", "chunk_markers", "expected_keyphrases")
