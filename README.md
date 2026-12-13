@@ -207,7 +207,7 @@ make test-fast   # skips the live tests; no Ollama needed
 Both start all four services first. To run one file, use
 `docker compose exec app pytest tests/<area>/<file>.py`.
 
-Tests live under `tests/`, one folder per area: `deploy`, `evaluation`, `ingestion`, `llm`,
+Tests live under `tests/`, one folder per area: `core`, `deploy`, `evaluation`, `ingestion`, `llm`,
 `mcp` (with `client`, `hello`, `server` and `support`), `rag`, `repo`, `retrieval`, `settings`
 and `vector_db`, plus `support` (`paths.py` with the repo root and the fixtures folder,
 `production_guard.py` and `test_production_guard.py`). `conftest.py` and `fixtures/` stay at the
