@@ -88,7 +88,7 @@ def test_every_third_party_package_src_imports_is_importable():
 # Each swap point's registry: (module, attribute). Private names on purpose: the test pins
 # that importing eai.registrations is enough to populate them.
 SWAP_POINTS = {
-    "chunking strategies": ("eai.chunking.base", "_STRATEGIES"),
+    "chunking strategies": ("eai.chunking.base", "CHUNKING_STRATEGIES"),
     "embedding providers": ("eai.embeddings.base", "_PROVIDERS"),
     "document loaders": ("eai.loaders.base", "_LOADER_REGISTRY"),
     "LLM providers": ("eai.llm.base", "_REGISTRY"),

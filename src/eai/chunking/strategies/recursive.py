@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from eai.chunking.base import ChunkingStrategy, register_strategy
+from eai.chunking.base import CHUNKING_STRATEGIES, ChunkingStrategy
 
 
-@register_strategy("recursive")
+@CHUNKING_STRATEGIES.register("recursive")
 class RecursiveChunking(ChunkingStrategy):
     def __init__(self, chunk_size: int = 500, chunk_overlap: int = 50):
         super().__init__(chunk_size, chunk_overlap)
