@@ -19,10 +19,10 @@ from urllib.parse import quote
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from labs.mcp_server_prototype import TIMINGS, create_server
+from labs.mcp.mcp_server_prototype import TIMINGS, create_server
 
 QUERY = "How does Docker Compose handle container restarts?"
-SERVER_MODULE = "labs.mcp_server_prototype"
+SERVER_MODULE = "labs.mcp.mcp_server_prototype"
 
 
 def text_of(res):

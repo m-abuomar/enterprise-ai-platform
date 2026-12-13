@@ -12,8 +12,8 @@ import time
 
 from mcp import Client
 
-from labs.mcp_prototype_probe import QUERY, leaves, read
-from labs.mcp_server_prototype import _imports, create_server
+from labs.mcp.mcp_prototype_probe import QUERY, leaves, read
+from labs.mcp.mcp_server_prototype import _imports, create_server
 
 THROWAWAY = "lab_2_2_2_throwaway"
 CASES = ["empty", "missing", "mode_all", "mode_invalid", "answer_invalid_mode", "llm"]
