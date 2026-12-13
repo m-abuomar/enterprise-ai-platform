@@ -1,5 +1,5 @@
 """Importing this package registers every LLM provider plugin via
-@register_llm_provider.
+@LLM_PROVIDERS.register.
 
 Adding a new provider = new file in this directory + one import line here —
 the same pattern used by eai/chunking/strategies/__init__.py and
