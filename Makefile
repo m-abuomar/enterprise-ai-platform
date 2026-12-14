@@ -76,7 +76,7 @@ clean:
 	docker image prune -f
 	@echo "Containers removed. Data volumes kept (use make reset-db DB=... to empty a database)."
 check-mount:
-	@docker compose exec -T app test -f /app/config.yml -a -f /app/src/eai/settings.py \
+	@docker compose exec -T app test -f /app/config.yml -a -f /app/src/eai/settings/__init__.py \
 		&& echo "OK: the app container sees the repo at /app" \
 		|| { echo "Error: the app container cannot see the repo (not running, or the bind mount is empty/stale)."; \
 			echo "Fix: make up, or docker compose up -d --force-recreate --no-deps app"; exit 1; }
