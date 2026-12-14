@@ -65,7 +65,7 @@ def validate_doc_type(value: str | None) -> None:
         raise ToolError(f"unknown doc_type {value!r}; use 'primary' or 'meta'")
 
 
-def normalize_doc_type(value: str | None) -> str | None:
+def none_if_empty(value: str | None) -> str | None:
     """An empty string means the same as an omitted doc_type: the whole corpus.
 
     Some hosts fill every optional field of a tool form and send "" for "no filter". Only the
@@ -96,7 +96,7 @@ def run_search(context, query: str, k: int | None, doc_type: str | None) -> list
     """
     if not query or not query.strip():
         raise ToolError("query must not be empty")
-    doc_type = normalize_doc_type(doc_type)
+    doc_type = none_if_empty(doc_type)
     validate_doc_type(doc_type)
     with tool_errors():
         adapter = context.adapter
@@ -121,7 +121,7 @@ def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskR
     """
     if not question or not question.strip():
         raise ToolError("question must not be empty")
-    doc_type = normalize_doc_type(doc_type)
+    doc_type = none_if_empty(doc_type)
     validate_doc_type(doc_type)
     with tool_errors():
         config = context.config
