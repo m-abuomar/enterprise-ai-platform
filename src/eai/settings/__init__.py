@@ -26,122 +26,53 @@ onto the .env-vs-config.yml mental model and are easier to review.
 from __future__ import annotations
 
 import os
-from enum import Enum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from eai.repo_paths import REPO_ROOT
-from eai.settings.deployment import DeploymentSettings  # noqa: F401 — re-exported
+from eai.settings.deployment import DeploymentSettings
+from eai.settings.sections import (
+    DEFAULT_CONTEXT_SEPARATOR,
+    DEFAULT_MAX_RESULTS,
+    DEFAULT_PROMPT_TEMPLATE,
+    DEFAULT_SOURCE_FORMAT,
+    ChunkingConfig,
+    EmbeddingConfig,
+    EvaluationConfig,
+    HybridSearchConfig,
+    LLMConfig,
+    PromptConfig,
+    RerankerConfig,
+    RetrievalConfig,
+    RetrievalMode,
+)
+
+__all__ = [
+    "DEFAULT_CONFIG_PATH",
+    "DEFAULT_CONTEXT_SEPARATOR",
+    "DEFAULT_MAX_RESULTS",
+    "DEFAULT_PROMPT_TEMPLATE",
+    "DEFAULT_SOURCE_FORMAT",
+    "LLM_MODEL_NAME_ENV",
+    "LLM_PROVIDER_ENV",
+    "AppConfig",
+    "ChunkingConfig",
+    "DeploymentSettings",
+    "EmbeddingConfig",
+    "EvaluationConfig",
+    "HybridSearchConfig",
+    "LLMConfig",
+    "PromptConfig",
+    "RerankerConfig",
+    "RetrievalConfig",
+    "RetrievalMode",
+]
 
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config.yml"
 LLM_PROVIDER_ENV = "EAI_LLM_PROVIDER"
 LLM_MODEL_NAME_ENV = "EAI_LLM_MODEL_NAME"
-DEFAULT_MAX_RESULTS = 50  # most chunks a single vector DB query may request
-
-
-class ChunkingConfig(BaseModel):
-    strategy: str = "recursive"
-    chunk_size: int = 500
-    chunk_overlap: int = 50
-
-
-class EmbeddingConfig(BaseModel):
-    provider: str = "sentence_transformers"
-    # None -> let get_embedding_provider_from_config()'s per-provider
-    # default table decide (see src/eai/embeddings/base.py) — an explicit value
-    # here always overrides that default, same precedence rule
-    # documented in .env.example for EMBEDDING_MODEL_NAME.
-    model_name: str | None = None
-
-
-DEFAULT_PROMPT_TEMPLATE = (
-    "You are answering questions using only the provided context.\n"
-    "Cite the source filename for any claim you make. If the context doesn't\n"
-    "contain the answer, say so — do not guess.\n"
-    "\n"
-    "Context:\n"
-    "{context}\n"
-    "\n"
-    "Question: {question}\n"
-    "Answer:"
-)
-DEFAULT_SOURCE_FORMAT = "[Source: {source}]\n{text}"
-DEFAULT_CONTEXT_SEPARATOR = "\n\n"
-
-
-class PromptConfig(BaseModel):
-    """The grounded prompt sent to the model. The golden-set evaluation measures it, so
-    re-run `make rag-eval` after any edit. The defaults reproduce the original hard-coded
-    prompt exactly (pinned by tests/llm/test_llm.py)."""
-
-    template: str = DEFAULT_PROMPT_TEMPLATE  # needs {context} and {question}
-    source_format: str = DEFAULT_SOURCE_FORMAT  # one chunk; needs {source} and {text}
-    context_separator: str = DEFAULT_CONTEXT_SEPARATOR  # joins the formatted chunks
-
-    @field_validator("template")
-    @classmethod
-    def check_template(cls, value: str) -> str:
-        missing = [p for p in ("{context}", "{question}") if p not in value]
-        if missing:
-            raise ValueError(f"prompt template must contain {' and '.join(missing)}")
-        return value
-
-    @field_validator("source_format")
-    @classmethod
-    def check_source_format(cls, value: str) -> str:
-        missing = [p for p in ("{source}", "{text}") if p not in value]
-        if missing:
-            raise ValueError(f"source_format must contain {' and '.join(missing)}")
-        return value
-
-
-class LLMConfig(BaseModel):
-    provider: str = "ollama"
-    model_name: str = "llama3.2"
-    temperature: float = 0.0
-    keep_alive: int | str = 0  # 0 = unload after each call; e.g. "10m" keeps the model loaded
-    prompt: PromptConfig = Field(default_factory=PromptConfig)
-
-
-class RetrievalMode(str, Enum):
-    VECTOR = "vector"
-    KEYWORD = "keyword"
-    HYBRID = "hybrid"
-    ALL = "all"  # bypasses vector/BM25 scoring entirely — reranker-only,
-    # rejected by answer_question() unless reranker.enabled
-
-
-class RetrievalConfig(BaseModel):
-    top_k: int = Field(default=5, ge=1)
-    doc_type: str | None = "primary"
-    mode: RetrievalMode = RetrievalMode.VECTOR  # vector | keyword | hybrid | all
-    # Upper bound on k for one adapter query; enforced by the adapters (see vector_db/base.py)
-    # and checked against top_k and hybrid_search.candidate_depth in AppConfig.
-    max_results: int = Field(default=DEFAULT_MAX_RESULTS, ge=1)
-
-
-class RerankerConfig(BaseModel):
-    enabled: bool = False
-    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
-
-class HybridSearchConfig(BaseModel):
-    rrf_k: int = 60
-    candidate_depth: int = Field(default=50, ge=1)
-
-
-class EvaluationConfig(BaseModel):
-    """RAG evaluation harness settings (Story 1.6)."""
-
-    # Relative paths resolve from the repo root (never the working directory); absolute
-    # paths are used as given. Lives outside notes/ because everything in notes/ is indexed.
-    dataset: str = "eval/golden_set.yaml"
-    repeats: int = Field(default=1, ge=1)  # runs per case (1.6.4 CLI); 1 = single run
-    # k for Hit@k / Recall@k. None -> use retrieval.top_k, so the metrics judge exactly what
-    # the pipeline retrieves.
-    k: int | None = Field(default=None, ge=1)
 
 
 class AppConfig(BaseModel):
