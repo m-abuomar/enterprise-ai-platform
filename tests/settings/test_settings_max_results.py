@@ -3,8 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from eai.config_overrides import apply_config_overrides
 from eai.settings import AppConfig
+from eai.settings.overrides import apply_config_overrides
 
 
 def test_max_results_defaults_to_50():

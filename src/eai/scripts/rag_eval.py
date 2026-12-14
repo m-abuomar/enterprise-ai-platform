@@ -19,7 +19,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from eai.config_overrides import apply_config_overrides
 from eai.evaluation.from_config import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
 from eai.evaluation.results import (
@@ -34,6 +33,7 @@ from eai.evaluation.results import (
 )
 from eai.evaluation.runner import CaseResult, EvaluationError, precheck_index
 from eai.settings import AppConfig
+from eai.settings.overrides import apply_config_overrides
 
 # Keep llama3.2 loaded between questions so a run is not one model reload per case.
 # Needs about 2GB of RAM while loaded; use --keep-alive 0 to unload after each call.
