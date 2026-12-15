@@ -12,7 +12,7 @@ import threading
 
 from tests.mcp.hello.hello_helpers import hello_server_processes
 from tests.mcp.support.mcp_test_helpers import tool_call
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 # Legacy-style handshake: the stdio test uses it, the stateless HTTP path does not.
 HANDSHAKE = [
@@ -39,7 +39,7 @@ def test_stdio_stdout_carries_only_protocol_messages(tmp_path):
     stderr_path = tmp_path / "server_stderr.txt"
     with stderr_path.open("w") as stderr_file:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "labs.mcp_hello_server"],
+            [sys.executable, "-m", "labs.mcp.mcp_hello_server"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=stderr_file,

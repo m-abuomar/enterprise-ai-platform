@@ -1,4 +1,4 @@
-"""Smoke test for labs/mcp_hello_client.py in stdio mode (Story 2.1.7).
+"""Smoke test for labs/mcp/mcp_hello_client.py in stdio mode (Story 2.1.7).
 
 The client is a script that starts the hello server itself and prints four lines. The test runs
 it as a subprocess from the repo root and checks the exit code and the exact stdout lines.
@@ -10,13 +10,13 @@ import subprocess
 import sys
 
 from tests.mcp.hello.hello_helpers import hello_server_processes
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 
 def test_stdio_mode_prints_the_four_results_and_exits_cleanly():
     before = hello_server_processes()
     proc = subprocess.run(
-        [sys.executable, "-m", "labs.mcp_hello_client", "--mode", "stdio"],
+        [sys.executable, "-m", "labs.mcp.mcp_hello_client", "--mode", "stdio"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

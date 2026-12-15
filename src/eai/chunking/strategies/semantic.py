@@ -10,7 +10,7 @@ with warnings.catch_warnings():
     )
     from langchain_experimental.text_splitter import SemanticChunker
 
-from eai.chunking.base import ChunkingStrategy, register_strategy
+from eai.chunking.base import CHUNKING_STRATEGIES, ChunkingStrategy
 
 
 class _EmbedderAdapter(Embeddings):
@@ -29,7 +29,7 @@ class _EmbedderAdapter(Embeddings):
         return self.embedder.embed([text])[0].tolist()
 
 
-@register_strategy("semantic")
+@CHUNKING_STRATEGIES.register("semantic")
 class SemanticChunkingStrategy(ChunkingStrategy):
     """Splits text where embedding similarity between consecutive
     sentences drops, using LangChain's SemanticChunker under the hood.

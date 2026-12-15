@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from eai.config_overrides import apply_config_overrides
 from eai.evaluation.golden_set import REPO_ROOT, GoldenCase
 from eai.evaluation.results import (
     RESULTS_DIR,
@@ -19,6 +18,7 @@ from eai.evaluation.results import (
 )
 from eai.evaluation.runner import EvaluationError, run_evaluation
 from eai.settings import AppConfig
+from eai.settings.overrides import apply_config_overrides
 
 GOOD = {"answer": "It is alpha.", "sources": ["a.md"], "contexts": ["alpha text"]}
 BAD = {"answer": "No idea.", "sources": ["a.md"], "contexts": ["alpha text"]}

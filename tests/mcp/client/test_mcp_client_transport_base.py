@@ -22,8 +22,8 @@ from eai.mcp.client.transport.base import (
     DEFAULT_START_TIMEOUT,
     Connection,
     get_connection,
-    register_connection,
 )
+from eai.registry import Registry
 
 # The bare name needs ruff's target version 3.11, so it comes from builtins.
 ExceptionGroup = builtins.ExceptionGroup
@@ -95,8 +95,8 @@ class FakeConnection(Connection):
 
 @pytest.fixture
 def empty_registry(monkeypatch):
-    registry = {}
-    monkeypatch.setattr(base, "_REGISTRY", registry)
+    registry = Registry("connection", duplicates="error", set_name=False)
+    monkeypatch.setattr(base, "MCP_CONNECTIONS", registry)
     return registry
 
 
@@ -105,7 +105,7 @@ def test_the_default_start_timeout_is_150_seconds():
 
 
 def test_a_registered_name_is_found_and_the_settings_reach_the_constructor(empty_registry):
-    @register_connection("fake")
+    @base.MCP_CONNECTIONS.register("fake")
     class Fake(Connection):
         def __init__(self, url=None):
             self.url = url
@@ -114,19 +114,19 @@ def test_a_registered_name_is_found_and_the_settings_reach_the_constructor(empty
 
     assert type(connection) is Fake
     assert connection.url == "http://h.example:1/mcp"
-    assert empty_registry == {"fake": Fake}
+    assert empty_registry.items() == [("fake", Fake)]
 
 
 def test_the_decorator_returns_the_class_unchanged(empty_registry):
     class Fake(Connection):
         pass
 
-    assert register_connection("fake")(Fake) is Fake
+    assert base.MCP_CONNECTIONS.register("fake")(Fake) is Fake
 
 
 def test_an_unknown_name_raises_and_lists_the_registered_names(empty_registry):
-    register_connection("one")(Connection)
-    register_connection("two")(Connection)
+    base.MCP_CONNECTIONS.register("one")(Connection)
+    base.MCP_CONNECTIONS.register("two")(Connection)
 
     with pytest.raises(ValueError) as info:
         get_connection("nope")
@@ -141,13 +141,13 @@ def test_a_duplicate_name_raises_and_keeps_the_first_class(empty_registry):
     class Second(Connection):
         pass
 
-    register_connection("same")(First)
+    base.MCP_CONNECTIONS.register("same")(First)
 
     with pytest.raises(ValueError) as info:
-        register_connection("same")(Second)
+        base.MCP_CONNECTIONS.register("same")(Second)
 
-    assert str(info.value) == "Connection 'same' is already registered"
-    assert empty_registry == {"same": First}
+    assert str(info.value) == "Connection 'same' already registered"
+    assert empty_registry.items() == [("same", First)]
 
 
 def test_the_base_hooks_are_not_implemented():
@@ -361,3 +361,13 @@ def test_the_start_limit_does_not_apply_to_a_read_once_the_client_is_up():
     result = asyncio.run(connection.read_resource("eai://x", start_timeout=0.05))
 
     assert result == "slow"
+
+
+def test_the_built_in_connections_are_registered_and_a_duplicate_is_rejected():
+    import eai.mcp.client.transport.connections  # noqa: F401 — registers stdio and http
+
+    assert {"stdio", "http"} <= set(base.MCP_CONNECTIONS.names())
+    with pytest.raises(ValueError) as info:
+        base.MCP_CONNECTIONS.register("stdio")(Connection)
+
+    assert str(info.value) == "Connection 'stdio' already registered"

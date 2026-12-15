@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 #   root         must equal the repo root
 #   file         must be an existing file inside the repo
 #   output_path  written by a script and may not exist yet: its parent folder must exist
+#   notes        must equal <repo root>/notes and hold markdown notes
 PATH_CONSTANTS = [
     ("eai.settings", "DEFAULT_CONFIG_PATH", "file"),
     ("eai.evaluation.golden_set", "REPO_ROOT", "root"),
@@ -32,6 +33,10 @@ PATH_CONSTANTS = [
     ("eai.scripts.check_env_sync", "COMPOSE_FILE", "file"),
     ("eai.scripts.check_env_sync", "ENV_EXAMPLE", "file"),
     ("eai.scripts.vector_db_comparison", "RESULTS_PATH", "output_path"),
+    ("eai.scripts.vector_db_comparison", "NOTES_DIR", "notes"),
+    ("eai.rag.pipeline", "NOTES_DIR", "notes"),
+    ("eai.repo_paths", "REPO_ROOT", "root"),
+    ("eai.repo_paths", "NOTES_DIR", "notes"),
 ]
 
 
@@ -47,33 +52,16 @@ def test_path_constant_resolves(module_name, attribute, kind):
         assert path == REPO_ROOT
         return
 
+    if kind == "notes":
+        assert path == REPO_ROOT / "notes"
+        assert any(path.glob("*.md")), f"no markdown notes in {path}"
+        return
+
     assert REPO_ROOT in path.parents, f"{path} is outside the repo root {REPO_ROOT}"
     if kind == "file":
         assert path.is_file(), f"{path} does not exist"
     else:
         assert path.parent.is_dir(), f"folder {path.parent} does not exist"
-
-
-# The two notes folders below are built inside functions (not module constants), so these
-# tests repeat the module's own expression. Change the test whenever the module's changes.
-
-
-def test_rag_pipeline_demo_notes_folder_resolves():
-    module = importlib.import_module("eai.rag_pipeline")
-
-    notes = Path(module.__file__).parent.parent.parent / "notes"
-
-    assert notes.resolve() == REPO_ROOT / "notes"
-    assert any(notes.glob("*.md")), f"no markdown notes in {notes}"
-
-
-def test_vector_db_comparison_notes_folder_resolves():
-    module = importlib.import_module("eai.scripts.vector_db_comparison")
-
-    notes = Path(module.__file__).parent.parent.parent.parent / "notes"
-
-    assert notes.resolve() == REPO_ROOT / "notes"
-    assert any(notes.glob("*.md")), f"no markdown notes in {notes}"
 
 
 def test_configured_golden_set_path_resolves_from_the_repo_root():

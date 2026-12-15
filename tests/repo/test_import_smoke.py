@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import eai.scripts
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 # Third-party modules that src/ imports only optionally. Add a name here deliberately,
 # with a reason, never to silence an unexplained failure.
@@ -88,11 +88,11 @@ def test_every_third_party_package_src_imports_is_importable():
 # Each swap point's registry: (module, attribute). Private names on purpose: the test pins
 # that importing eai.registrations is enough to populate them.
 SWAP_POINTS = {
-    "chunking strategies": ("eai.chunking.base", "_STRATEGIES"),
-    "embedding providers": ("eai.embeddings.base", "_PROVIDERS"),
-    "document loaders": ("eai.loaders.base", "_LOADER_REGISTRY"),
-    "LLM providers": ("eai.llm.base", "_REGISTRY"),
-    "vector DB adapters": ("eai.vector_db.base", "_ADAPTERS"),
+    "chunking strategies": ("eai.chunking.base", "CHUNKING_STRATEGIES"),
+    "embedding providers": ("eai.embeddings.base", "EMBEDDING_PROVIDERS"),
+    "document loaders": ("eai.loaders.base", "DOCUMENT_LOADERS"),
+    "LLM providers": ("eai.llm.base", "LLM_PROVIDERS"),
+    "vector DB adapters": ("eai.vector_db.base", "VECTOR_DB_ADAPTERS"),
 }
 
 

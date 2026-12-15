@@ -4,7 +4,7 @@ ChunkingStrategy interface, and a self-registering strategy registry.
 
 Adding a new strategy is additive only — never requires editing this
 file. See src/eai/chunking/strategies/ for the actual strategy
-implementations and how they register themselves via @register_strategy.
+implementations and how they register themselves via @CHUNKING_STRATEGIES.register.
 
 Chunk IDs are content-hash-derived (source_id + chunk text), not
 global-index-based. Fixes the root cause behind the stale-duplicate-
@@ -20,6 +20,7 @@ import hashlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from eai.registry import Registry
 from eai.settings import AppConfig
 
 
@@ -117,25 +118,13 @@ class ChunkingStrategy(ABC):
         ]
 
 
-# Populated by side effect when strategy modules are imported via
-# @register_strategy — never edited directly, never hardcoded here.
-_STRATEGIES: dict[str, type[ChunkingStrategy]] = {}
-
-
-def register_strategy(name: str):
-    """Decorator — any ChunkingStrategy subclass using this registers
-    itself under `name`. New strategies never require editing this
-    file; they just need their module imported once
-    (see chunking/strategies/__init__.py)."""
-
-    def decorator(cls: type[ChunkingStrategy]) -> type[ChunkingStrategy]:
-        if name in _STRATEGIES:
-            raise ValueError(f"Chunking strategy '{name}' already registered")
-        cls.name = name
-        _STRATEGIES[name] = cls
-        return cls
-
-    return decorator
+# Populated by side effect when strategy modules are imported, each one decorated with
+# @CHUNKING_STRATEGIES.register("<name>") — never edited directly, never hardcoded here.
+# A new strategy never requires editing this file; it just needs its module imported once
+# (see chunking/strategies/__init__.py).
+CHUNKING_STRATEGIES: Registry[type[ChunkingStrategy]] = Registry(
+    "chunking strategy", duplicates="error", set_name=True
+)
 
 
 def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
@@ -151,13 +140,7 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
     not just this module, when they need the factory to actually find
     anything.
     """
-    try:
-        strategy_cls = _STRATEGIES[name]
-    except KeyError:
-        raise ValueError(
-            f"Unknown chunking strategy '{name}'. Available: {list(_STRATEGIES)}"
-        ) from None
-    return strategy_cls(**kwargs)
+    return CHUNKING_STRATEGIES.create(name, **kwargs)
 
 
 def get_chunking_strategy_from_config(config: AppConfig) -> ChunkingStrategy:

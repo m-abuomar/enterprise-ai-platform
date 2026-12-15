@@ -6,7 +6,7 @@ import sys
 from contextlib import contextmanager
 
 from tests.mcp.support.mcp_test_helpers import find_processes, free_port, stop, wait_for_port
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 TIMEOUT_SECONDS = 300  # a guess: one real server start is 30 to 50 s
 

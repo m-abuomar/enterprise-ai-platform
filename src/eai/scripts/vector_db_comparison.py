@@ -9,7 +9,7 @@ model are read from AppConfig (config.yml) — tunable product behavior,
 not deployment secrets. NOTE: this tool deliberately does NOT use
 config.yml's vector_db field — it exists specifically to compare ALL
 three DBs regardless of which one is configured as the active choice
-elsewhere (rag_pipeline.py). Unlike the pipeline, this file keeps
+elsewhere (rag/pipeline.py). Unlike the pipeline, this file keeps
 using get_all_adapters(), not get_adapter().
 """
 
@@ -21,14 +21,13 @@ import eai.registrations  # noqa: F401 — registers chunking strategies, embedd
 from eai.chunking.base import Chunk, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.base import load_documents
+from eai.repo_paths import NOTES_DIR
 from eai.settings import AppConfig
 from eai.vector_db.base import get_all_adapters
 
 TEST_QUERY = "How does Docker Compose handle container restarts?"
 TOP_K = 3
-RESULTS_PATH = (
-    Path(__file__).parent.parent.parent.parent / "notes" / "vector_db_comparison_results.json"
-)
+RESULTS_PATH = NOTES_DIR / "vector_db_comparison_results.json"
 
 
 def run_comparison(
@@ -46,12 +45,12 @@ def run_comparison(
     `config` defaults to AppConfig.load() (config.yml) for chunking
     strategy/size/overlap. `embedder` independently defaults to
     config.embedding's resolution if not passed explicitly — same
-    pattern as rag_pipeline.py, kept consistent across entry points.
+    pattern as rag/pipeline.py, kept consistent across entry points.
     """
     if config is None:
         config = AppConfig.load()
 
-    notes_dir = dataset_dir or str(Path(__file__).parent.parent.parent.parent / "notes")
+    notes_dir = dataset_dir or str(NOTES_DIR)
     documents, ingestion_result = load_documents(notes_dir)
     assert documents, f"No documents loaded from {notes_dir}.\n{ingestion_result.summary()}"
 

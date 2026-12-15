@@ -1,11 +1,11 @@
 """
 Importing this package registers every embedding provider with
-eai.embeddings.base's registry (via each module's @register_provider
+eai.embeddings.base's registry (via each module's @EMBEDDING_PROVIDERS.register
 decorator, triggered on import).
 
 Adding a new provider:
   1. Create src/eai/embeddings/providers/<new_provider>.py, subclassing
-     EmbeddingProvider and decorating with @register_provider("<name>")
+     EmbeddingProvider and decorating with @EMBEDDING_PROVIDERS.register("<name>")
   2. Add one import line below
 No existing provider file or src/eai/embeddings/base.py needs to change.
 """

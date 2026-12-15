@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from langchain_text_splitters import TokenTextSplitter
 
-from eai.chunking.base import ChunkingStrategy, register_strategy
+from eai.chunking.base import CHUNKING_STRATEGIES, ChunkingStrategy
 
 
-@register_strategy("token")
+@CHUNKING_STRATEGIES.register("token")
 class TokenChunking(ChunkingStrategy):
     def __init__(self, chunk_size: int = 200, chunk_overlap: int = 20):
         super().__init__(chunk_size, chunk_overlap)

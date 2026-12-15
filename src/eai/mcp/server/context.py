@@ -66,9 +66,9 @@ def _check_collection(config, collection_name: str) -> None:
 def build_context(config=None) -> ServerContext:
     start = time.perf_counter()
     import eai.registrations  # noqa: F401 - registers loaders, embedders, adapters, providers
-    from eai import rag_pipeline
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
+    from eai.rag import pipeline as rag_pipeline
     from eai.settings import AppConfig
     from eai.vector_db.adapters.chroma import DEFAULT_COLLECTION
     from eai.vector_db.base import get_adapter

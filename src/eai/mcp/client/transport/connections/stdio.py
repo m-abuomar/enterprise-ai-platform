@@ -25,7 +25,7 @@ from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from eai.mcp.client.consumer import ConsumerError, ConsumerTimeout, ServerStartFailed
-from eai.mcp.client.transport.base import Connection, register_connection
+from eai.mcp.client.transport.base import MCP_CONNECTIONS, Connection
 
 CONNECTION_CLOSED_CODE = -32000  # what the SDK reports when the child process ends
 STDERR_TAIL_LINES = 15
@@ -45,7 +45,7 @@ def stderr_tail(text: str, lines: int = STDERR_TAIL_LINES) -> str:
     return "\n".join(kept[-lines:])
 
 
-@register_connection("stdio")
+@MCP_CONNECTIONS.register("stdio")
 class StdioConnection(Connection):
     """Starts the server as a child process and talks to it over its standard streams."""
 

@@ -10,7 +10,7 @@ import json
 import urllib.error
 import urllib.request
 
-from eai.llm.base import LLMProvider, register_llm_provider
+from eai.llm.base import LLM_PROVIDERS, LLMProvider
 from eai.settings import DeploymentSettings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
@@ -28,7 +28,7 @@ def _error_messages(body: bytes) -> str:
         return ""
 
 
-@register_llm_provider("cloudflare")
+@LLM_PROVIDERS.register("cloudflare")
 class CloudflareProvider(LLMProvider):
     def __init__(
         self,

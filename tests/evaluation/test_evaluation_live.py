@@ -17,7 +17,7 @@ from eai.evaluation.from_config import evaluate
 from eai.evaluation.runner import precheck_index
 from eai.llm.base import get_llm_provider_from_config
 from eai.loaders.base import load_documents
-from eai.rag_pipeline import answer_question
+from eai.rag.pipeline import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 

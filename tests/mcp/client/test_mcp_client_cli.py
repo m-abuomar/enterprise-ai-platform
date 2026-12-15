@@ -18,7 +18,7 @@ from eai.mcp.client.consumer import (
     ToolFailed,
     UnexpectedResult,
 )
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 QUESTION = "Should I create a venv inside the Dev Container?"
 RESULT = ConsumerResult(

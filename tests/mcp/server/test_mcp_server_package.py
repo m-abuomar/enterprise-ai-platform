@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 from eai.mcp import server as mcp_server
-from tests.paths import SRC
+from tests.support.paths import SRC
 
 
 def test_version_is_pinned_so_a_bump_is_deliberate():

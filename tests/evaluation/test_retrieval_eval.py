@@ -25,10 +25,10 @@ from eai.evaluation.golden_set import load_golden_set
 from eai.evaluation.metrics import normalize_text
 from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
-from eai.rag_pipeline import answer_question
+from eai.rag.pipeline import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
-from tests.paths import FIXTURES_DIR
+from tests.support.paths import FIXTURES_DIR
 
 FIXTURE_DIR = FIXTURES_DIR / "retrieval_eval"
 CORPUS_DIR = FIXTURE_DIR / "corpus"

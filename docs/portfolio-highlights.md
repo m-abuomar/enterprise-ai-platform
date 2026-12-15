@@ -714,7 +714,7 @@ clone.
 - **A guard in my own edit scripts hid failures twice.** A guard that matched text already present stopped a script silently while later commands still printed green. Scripts now use `assert` guards that test text only the finished state contains and print a marker line. `set -e` is never put at the top of a pasted block, because the first non-zero exit closed the terminal once.
 - **A suspected slow test was a cost elsewhere.** The first test of every run showed about 1.5 s of setup; timing the pieces separately pointed at the production-data guard's one-time `chromadb` import (1.61 s), not at any MCP code.
 
-**Honest limits.** The server's own header rule lives in the installed SDK, so the break check on the HTTP raw tests shows the assertion can fail, not that the rule is enforced. `labs/mcp_hello_client.py` has no test. Several observations are unexplained and recorded as such in `notes/mcp-overview.md`. 2.1.7 closed the Story: it added the omitted-header case and the client-script test, closed or deferred the open items, and wrote the 2.2 design.
+**Honest limits.** The server's own header rule lives in the installed SDK, so the break check on the HTTP raw tests shows the assertion can fail, not that the rule is enforced. `labs/mcp/mcp_hello_client.py` has no test. Several observations are unexplained and recorded as such in `notes/mcp-overview.md`. 2.1.7 closed the Story: it added the omitted-header case and the client-script test, closed or deferred the open items, and wrote the 2.2 design.
 
 **Skills demonstrated:** protocol study followed by hands-on verification, consolidating tests without losing detection, proving checks fail, and keeping unexplained observations labelled as unexplained.
 

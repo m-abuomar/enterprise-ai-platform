@@ -5,12 +5,12 @@ import sys
 from contextlib import contextmanager
 
 from tests.mcp.support.mcp_test_helpers import find_processes, free_port, stop, wait_for_port
-from tests.paths import REPO_ROOT
+from tests.support.paths import REPO_ROOT
 
 
 def hello_server_processes():
     """Return (pid, command line) for every running hello server, except this process."""
-    return find_processes("labs.mcp_hello_server")
+    return find_processes("labs.mcp.mcp_hello_server")
 
 
 @contextmanager
@@ -23,7 +23,7 @@ def hello_http_server(tmp_path):
             [
                 sys.executable,
                 "-m",
-                "labs.mcp_hello_server",
+                "labs.mcp.mcp_hello_server",
                 "--transport",
                 "streamable-http",
                 "--port",

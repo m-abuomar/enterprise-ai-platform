@@ -191,13 +191,13 @@ def test_search_rejects_a_blank_doc_type():
     assert adapter.queries == []
 
 
-def test_normalize_an_empty_doc_type_becomes_none():
-    assert tools.normalize_doc_type("") is None
+def test_none_if_empty_turns_an_empty_doc_type_into_none():
+    assert tools.none_if_empty("") is None
 
 
 @pytest.mark.parametrize("value", [None, "primary", "meta", " ", "all", "Primary"])
-def test_normalize_leaves_every_other_doc_type_alone(value):
-    assert tools.normalize_doc_type(value) == value
+def test_none_if_empty_leaves_every_other_doc_type_alone(value):
+    assert tools.none_if_empty(value) == value
 
 
 def test_an_explicit_k_and_doc_type_reach_the_adapter():

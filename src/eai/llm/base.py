@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 
+from eai.registry import Registry
 from eai.settings import AppConfig, PromptConfig
 
 
@@ -25,21 +26,16 @@ class LLMProvider(ABC):
         return self.generate(_build_grounded_prompt(question, documents, metadatas, prompt))
 
 
-_REGISTRY: dict[str, type[LLMProvider]] = {}
-
-
-def register_llm_provider(name: str):
-    def decorator(cls):
-        _REGISTRY[name] = cls
-        return cls
-
-    return decorator
+# Populated by side effect when provider modules are imported, each one decorated with
+# @LLM_PROVIDERS.register("<name>"). A duplicate name still replaces the earlier class
+# silently (the behaviour before the shared Registry); 2.5.7 changes that.
+LLM_PROVIDERS: Registry[type[LLMProvider]] = Registry(
+    "LLM provider", duplicates="overwrite", set_name=False
+)
 
 
 def get_llm_provider(name: str, **kwargs) -> LLMProvider:
-    if name not in _REGISTRY:
-        raise ValueError(f"Unknown LLM provider '{name}'. Available: {list(_REGISTRY)}")
-    return _REGISTRY[name](**kwargs)
+    return LLM_PROVIDERS.create(name, **kwargs)
 
 
 def get_llm_provider_from_config(config: AppConfig) -> LLMProvider:

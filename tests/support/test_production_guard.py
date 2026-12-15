@@ -2,7 +2,7 @@ import socket
 
 import pytest
 
-from tests.production_guard import (
+from tests.support.production_guard import (
     PRODUCTION_COLLECTION,
     CollectionCounts,
     chroma_endpoint,

@@ -1,7 +1,6 @@
 import pytest
 from pydantic import ValidationError
 
-from eai.config_overrides import apply_config_overrides
 from eai.evaluation.from_config import (
     evaluate,
     resolve_dataset_path,
@@ -9,6 +8,7 @@ from eai.evaluation.from_config import (
 )
 from eai.evaluation.golden_set import DEFAULT_GOLDEN_SET, REPO_ROOT, GoldenCase
 from eai.settings import DEFAULT_CONFIG_PATH, AppConfig, EvaluationConfig
+from eai.settings.overrides import apply_config_overrides
 
 GOLDEN_YAML = """
 version: 1

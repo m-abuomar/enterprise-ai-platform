@@ -1,10 +1,10 @@
 # eai/llm/providers/ollama.py
 import ollama
 
-from eai.llm.base import LLMProvider, register_llm_provider
+from eai.llm.base import LLM_PROVIDERS, LLMProvider
 
 
-@register_llm_provider("ollama")
+@LLM_PROVIDERS.register("ollama")
 class OllamaProvider(LLMProvider):
     def __init__(
         self,

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import ollama
 
-from eai.embeddings.base import EmbeddingProvider, register_provider
+from eai.embeddings.base import EMBEDDING_PROVIDERS, EmbeddingProvider
 from eai.settings import DeploymentSettings
 
 # nomic-embed-text's known output size — confirmed in 1.2.2 via both
@@ -34,7 +34,7 @@ from eai.settings import DeploymentSettings
 _NOMIC_EMBED_TEXT_DIMENSION = 768
 
 
-@register_provider("ollama")
+@EMBEDDING_PROVIDERS.register("ollama")
 class OllamaEmbeddings(EmbeddingProvider):
     def __init__(self, model_name: str = "nomic-embed-text", host: str | None = None):
         self.model_name = model_name

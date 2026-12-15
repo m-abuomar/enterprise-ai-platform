@@ -2,9 +2,9 @@
 ("contexts") in the same order as "sources", so evaluation can score exactly what the
 pipeline used."""
 
-from eai import rag_pipeline
 from eai.chunking.base import Chunk
 from eai.llm.base import LLMProvider
+from eai.rag import pipeline as rag_pipeline
 from eai.settings import AppConfig, LLMConfig, PromptConfig, RetrievalMode
 
 

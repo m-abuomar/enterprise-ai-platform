@@ -196,7 +196,7 @@ def test_get_embedding_provider_from_config_explicit_model_name_overrides_defaul
 def test_get_embedding_provider_from_config_none_loads_app_config(monkeypatch):
     """config=None must trigger AppConfig.load() rather than silently
     using bare defaults some other way — this is the path every real
-    call site (rag_pipeline.py etc.) relies on when it doesn't pass
+    call site (rag/pipeline.py etc.) relies on when it doesn't pass
     an explicit config."""
     sentinel_config = AppConfig(
         embedding=EmbeddingConfig(provider="ollama", model_name="sentinel-model")

@@ -18,10 +18,10 @@ import httpx2
 from mcp import Client
 
 from eai.mcp.client.consumer import ConsumerError, ConsumerTimeout, ServerUnreachable
-from eai.mcp.client.transport.base import Connection, register_connection
+from eai.mcp.client.transport.base import MCP_CONNECTIONS, Connection
 
 
-@register_connection("http")
+@MCP_CONNECTIONS.register("http")
 class HttpConnection(Connection):
     """Connects to a server that is already running at `url`."""
 

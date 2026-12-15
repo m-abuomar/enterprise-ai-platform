@@ -3,10 +3,10 @@ Chroma adapter — implements VectorDBAdapter directly against the Chroma
 client, rather than wrapping a separate vector_store.py module.
 
 As of 1.2.4: merged src/vector_store.py's implementation in here.
-Every real caller (rag_pipeline.py, vector_db_comparison.py,
+Every real caller (rag/pipeline.py, vector_db_comparison.py,
 reset_vector_db.py) already went through this adapter, not the raw
 module directly — the only thing lost is vector_store.py's own
-standalone __main__ smoke test, which rag_pipeline.py already
+standalone __main__ smoke test, which rag/pipeline.py already
 duplicates. Consolidating now (rather than in 1.2.6) means 1.2.5
 writes tests against this final shape once, not twice.
 
@@ -33,12 +33,12 @@ import chromadb
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
-from eai.vector_db.base import VectorDBAdapter, register_adapter
+from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
 DEFAULT_COLLECTION = "capstone_docs"
 
 
-@register_adapter("chroma")
+@VECTOR_DB_ADAPTERS.register("chroma")
 class ChromaAdapter(VectorDBAdapter):
     def __init__(
         self,

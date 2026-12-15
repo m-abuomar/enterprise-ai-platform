@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from eai.settings import AppConfig
+from eai.settings.app_config import AppConfig
 
 
 def apply_config_overrides(

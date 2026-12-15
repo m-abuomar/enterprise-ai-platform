@@ -76,7 +76,7 @@ clean:
 	docker image prune -f
 	@echo "Containers removed. Data volumes kept (use make reset-db DB=... to empty a database)."
 check-mount:
-	@docker compose exec -T app test -f /app/config.yml -a -f /app/src/eai/settings.py \
+	@docker compose exec -T app test -f /app/config.yml -a -f /app/src/eai/settings/__init__.py \
 		&& echo "OK: the app container sees the repo at /app" \
 		|| { echo "Error: the app container cannot see the repo (not running, or the bind mount is empty/stale)."; \
 			echo "Fix: make up, or docker compose up -d --force-recreate --no-deps app"; exit 1; }
@@ -97,7 +97,7 @@ check-pgvector: up-dbs
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
-	docker compose exec app python -m eai.rag_pipeline
+	docker compose exec app python -m eai.rag.pipeline
 rag-query:
 	@if [ -z "$(QUESTION)" ]; then \
 		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]"; \
@@ -193,7 +193,7 @@ deploy-up: deploy-sync
 	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
 
 deploy-index:
-	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag_pipeline'
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
 
 deploy-query:
 	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
@@ -232,14 +232,14 @@ vm-env:
 # Port 3001 because 8000 (app) and 8001 (Chroma) are in use.
 mcp-hello-server:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp_hello_server --transport streamable-http --port 3001
+	python -m labs.mcp.mcp_hello_server --transport streamable-http --port 3001
 
 # Hello MCP client. stdio starts its own server; url needs make mcp-hello-server running.
 mcp-hello-client:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
+	python -m labs.mcp.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
 
-# MCP Inspector (web UI). hello (default) runs labs/mcp_hello_server.py in the host venv; eai runs the real server in the app container (needs `make up`).
+# MCP Inspector (web UI). hello (default) runs labs/mcp/mcp_hello_server.py in the host venv; eai runs the real server in the app container (needs `make up`).
 # MCP_INSPECT_ARGS go to the Inspector before the server command. It prints a session URL with a token: do not share it.
 mcp-inspect:
 	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)

@@ -1,7 +1,7 @@
 """Qdrant and pgvector through the MCP server layer (Story 2.4.2 lab, throwaway).
 
 Run from the project folder, inside the app container (the script is read from stdin):
-    docker compose exec -T app python - [--ask] < labs/mcp_backends_lab.py
+    docker compose exec -T app python - [--ask] < labs/mcp/mcp_backends_lab.py
 
 Goal: record what the `search` and `ask` tools and the eight resources do when the server's
 adapter is Qdrant or pgvector instead of Chroma. Nothing here touches Chroma or the default
@@ -187,7 +187,7 @@ def main() -> None:
     embedder = get_embedding_provider_from_config(config)
     llm = pipeline = None
     if args.ask:
-        import eai.rag_pipeline as rag_pipeline
+        import eai.rag.pipeline as rag_pipeline
         from eai.llm.base import get_llm_provider_from_config
 
         llm = get_llm_provider_from_config(config)

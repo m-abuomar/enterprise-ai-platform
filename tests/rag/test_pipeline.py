@@ -1,4 +1,4 @@
-"""Tests for src/rag_pipeline.py.
+"""Tests for src/eai/rag/pipeline.py.
 
 This is the first test coverage run_pipeline() has ever had — even
 before Story 1.2, its orchestration logic (loop per document, call
@@ -6,11 +6,11 @@ reconcile_source_chunks once per doc, default the embedder and vector
 DB adapter from AppConfig when not passed explicitly) was only ever
 exercised via manual smoke tests.
 
-Everything is mocked at the names rag_pipeline imports directly
+Everything is mocked at the names the pipeline module imports directly
 (load_documents, get_chunking_strategy_from_config, get_adapter,
 reconcile_source_chunks, get_embedding_provider_from_config,
 AppConfig) — this module binds those names into its own namespace at
-import time, so monkeypatch.setattr targets eai.rag_pipeline's
+import time, so monkeypatch.setattr targets eai.rag.pipeline's
 copies, not the original modules.
 
 As of 1.2.6: the vector DB adapter is resolved via get_adapter(
@@ -35,7 +35,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import eai.rag_pipeline as pipeline_module
+import eai.rag.pipeline as pipeline_module
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.loaders.base import LoadedDocument
@@ -445,7 +445,7 @@ def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_co
 
 
 def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
-    import eai.rag_pipeline as pipeline_module
+    import eai.rag.pipeline as pipeline_module
 
     fake_config = MagicMock()
     fake_config.retrieval.top_k = 5
@@ -472,7 +472,7 @@ def test_answer_question_uses_config_defaults_when_not_passed(monkeypatch):
 
 
 def test_answer_question_explicit_args_override_config(monkeypatch):
-    import eai.rag_pipeline as pipeline_module
+    import eai.rag.pipeline as pipeline_module
 
     from_config_spy = MagicMock(side_effect=AssertionError("should not be called"))
     monkeypatch.setattr(pipeline_module.AppConfig, "load", from_config_spy)

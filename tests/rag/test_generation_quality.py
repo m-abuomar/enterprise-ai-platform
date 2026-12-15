@@ -18,7 +18,7 @@ from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.loaders.base import load_documents
-from eai.rag_pipeline import answer_question
+from eai.rag.pipeline import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 
