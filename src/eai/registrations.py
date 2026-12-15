@@ -7,7 +7,7 @@ imports?" — every script/module that calls load_documents(),
 get_chunking_strategy(), get_adapter(), etc. should import THIS module,
 not the five individual registration packages separately. Eliminates
 the recurring "forgot one registration import" bug class (hit at least
-3 times across rag_pipeline.py, measure_chunking_and_batching.py, and
+3 times across rag/pipeline.py, measure_chunking_and_batching.py, and
 vector_db_comparison.py during Story 1.3)."""
 
 import eai.chunking.strategies  # noqa: F401

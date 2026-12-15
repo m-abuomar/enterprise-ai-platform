@@ -257,7 +257,7 @@ different kind of value:
 
 Both are loaded via `eai/settings.py`: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
-file is missing). Every entry point (`rag_pipeline.py`,
+file is missing). Every entry point (`rag/pipeline.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
 `eai/scripts/rag_query.py`, etc.) reads through these two classes rather
 than calling `os.environ.get()` directly.
@@ -344,7 +344,7 @@ purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
 `vector_db`, `llm.provider`) or file extension (loaders) — no other code
 needs to change. Every entry point registers all five plugin kinds via a
 single `import eai.registrations` (see `eai/registrations.py`), rather than
-importing each registration package individually. (`rag_pipeline.py`
+importing each registration package individually. (`rag/pipeline.py`
 itself, along with the operational CLI tools in `eai/scripts/`, stay in
 the core package rather than being plugins — they're the things that
 *use* the registries above, not implementations registered into them.)
@@ -399,11 +399,11 @@ make rag-demo
 
 # Equivalent, run manually:
 # From inside the container (make shell), or via make:
-python -m eai.rag_pipeline
+python -m eai.rag.pipeline
 
 # From the host venv path, set PYTHONPATH and override the DB address
 # first (e.g. for Chroma):
-PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag_pipeline
+PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag.pipeline
 ```
 
 By default it indexes `notes/` and runs a sample retrieval-only query. See
@@ -670,7 +670,7 @@ It writes `~/eai/results/<timestamp>-<label>.json`. The 3-run golden set took ab
 **SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead: SSH to the VM and `cd ~/eai` (for a VM other than the first, `ssh -i ~/.ssh/oci_capstone_compute ubuntu@"$(./scripts/vm-ip.sh <name>)"`). This command was derived from the Makefile and the Compose file and then run once on the second VM, where it produced the same output as the foreground run:
 
 ```bash
-nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag_pipeline < /dev/null > index.log 2>&1 &
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag.pipeline < /dev/null > index.log 2>&1 &
 tail -f index.log
 ```
 

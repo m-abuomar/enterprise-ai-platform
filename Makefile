@@ -97,7 +97,7 @@ check-pgvector: up-dbs
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
-	docker compose exec app python -m eai.rag_pipeline
+	docker compose exec app python -m eai.rag.pipeline
 rag-query:
 	@if [ -z "$(QUESTION)" ]; then \
 		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]"; \
@@ -193,7 +193,7 @@ deploy-up: deploy-sync
 	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
 
 deploy-index:
-	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag_pipeline'
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
 
 deploy-query:
 	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi

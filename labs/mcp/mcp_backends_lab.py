@@ -187,7 +187,7 @@ def main() -> None:
     embedder = get_embedding_provider_from_config(config)
     llm = pipeline = None
     if args.ask:
-        import eai.rag_pipeline as rag_pipeline
+        import eai.rag.pipeline as rag_pipeline
         from eai.llm.base import get_llm_provider_from_config
 
         llm = get_llm_provider_from_config(config)

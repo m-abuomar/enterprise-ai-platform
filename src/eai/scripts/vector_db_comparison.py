@@ -9,7 +9,7 @@ model are read from AppConfig (config.yml) — tunable product behavior,
 not deployment secrets. NOTE: this tool deliberately does NOT use
 config.yml's vector_db field — it exists specifically to compare ALL
 three DBs regardless of which one is configured as the active choice
-elsewhere (rag_pipeline.py). Unlike the pipeline, this file keeps
+elsewhere (rag/pipeline.py). Unlike the pipeline, this file keeps
 using get_all_adapters(), not get_adapter().
 """
 
@@ -45,7 +45,7 @@ def run_comparison(
     `config` defaults to AppConfig.load() (config.yml) for chunking
     strategy/size/overlap. `embedder` independently defaults to
     config.embedding's resolution if not passed explicitly — same
-    pattern as rag_pipeline.py, kept consistent across entry points.
+    pattern as rag/pipeline.py, kept consistent across entry points.
     """
     if config is None:
         config = AppConfig.load()
