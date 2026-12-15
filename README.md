@@ -255,7 +255,7 @@ different kind of value:
   and changed deliberately via a pull request, not hidden in an untracked
   `.env` file.
 
-Both are loaded via `eai/settings.py`: `DeploymentSettings` (reads `.env`)
+Both are loaded via the `eai/settings/` package: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
 file is missing). Every entry point (`rag/pipeline.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
@@ -832,7 +832,11 @@ enterprise-ai-platform/
 ├── src/
 │   └── eai/                    # production package — import as `eai.*`, see
 │       │                       # "Why eai, not src.eai" above
-│       ├── settings.py         # DeploymentSettings (.env) + AppConfig (config.yml)
+│       ├── settings/           # package; import from `eai.settings`
+│       │   ├── deployment.py       # DeploymentSettings (.env)
+│       │   ├── sections.py         # the nine section models
+│       │   ├── app_config.py       # AppConfig (config.yml), DEFAULT_CONFIG_PATH
+│       │   └── overrides.py        # apply_config_overrides
 │       ├── vector_db/
 │       │   ├── base.py             # VectorDBAdapter interface, registry, reconcile_source_chunks
 │       │   └── adapters/           # chroma.py, qdrant.py, pgvector.py
@@ -859,8 +863,11 @@ enterprise-ai-platform/
 │       │       └── transport/            # how the client reaches the server (2.3.7)
 │       │           ├── base.py           # Connection base class, registry (MCP_CONNECTIONS, get_connection)
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
+│       ├── registry.py             # Registry helper behind the six registries (one `register` name)
+│       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
 │       ├── registrations.py        # single import for all 5 plugin registrations
-│       ├── rag_pipeline.py  # load -> chunk -> embed -> store -> retrieve -> generate
+│       ├── rag/
+│       │   └── pipeline.py     # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —
 │       │                       # it's the tested, documented pipeline
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
@@ -879,6 +886,8 @@ enterprise-ai-platform/
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds
 │                               # the production-data guard
+│   ├── support/                 # shared helpers: paths.py, production_guard.py (and its test)
+│   ├── core/                    # tests for repo_paths.py and registry.py
 │   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures),
 │                            # retrieval_eval/ (small corpus for the retrieval-only CI check)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)
