@@ -116,7 +116,7 @@ Branch `build/2.5.4-path-constants-and-registries`, one commit per step so each 
 
 ## 2.5.5 Test: full suite, ruff and a clean clone against the baselines (2026-12-15 to 2026-12-16)
 
-Branch `test/2.5.5-full-suite-and-clean-clone`. Notes only, no code changed. The first commit (`ad893bc`) recorded PR #173 and its CI figure and replaced the xpass wording of 2.5.4. All runs are single runs.
+Branch `test/2.5.5-full-suite-and-clean-clone`, merged as PR #174; CI on the PR (observed): 899 passed, 6 skipped, 1 xfailed in 695.42 s. Notes only, no code changed. The first commit (`ad893bc`) recorded PR #173 and its CI figure and replaced the xpass wording of 2.5.4. All runs are single runs.
 
 **Results against the 2.5.1 baselines (observed):**
 - Collected: 906 (2.5.1: 881).
@@ -132,7 +132,7 @@ Branch `test/2.5.5-full-suite-and-clean-clone`. Notes only, no code changed. The
 
 **Clean clone (observed):** the branch cloned to a temporary folder, commit `ad893bc`, 291 tracked files, no `.env`. Both Dockerfile stages built from it. In the production image `eai.repo_paths`, `eai.registry`, `eai.settings` and the pipeline module import (an import check only; the image has no real entrypoint, read in the Dockerfile). The dev image with the clone mounted and no database services (`pytest -m "not live"`): 906 collected; 795 passed, 7 skipped, 101 deselected, 3 errors in 154.13 s, and the same counts again in 160.30 s. The 10 tests that differ from `make test-fast` (805 passed) are explained by the missing Chroma, left out on purpose: 7 skips ("Chroma not reachable"; 5 in `test_ingestion_e2e.py`, 2 in `test_reconciliation_live.py`) and 3 setup errors in `test_retrieval_eval.py` (the message says Chroma is not reachable and that the check must not be skipped).
 
-**CI against local (inferred):** CI after PR #173 is 899 passed, 6 skipped, 1 xfailed (906 in all) and the local full run skipped none. Which 6 tests CI skips was not traced. The 7 clean-clone skips are not comparable with it (no Chroma, and the `live` tests were deselected).
+**CI against local (inferred):** CI after PR #173 is 899 passed, 6 skipped, 1 xfailed (906 in all) in 610.30 s, and after PR #174 the same counts in 695.42 s (the longer time was not traced); the local full run skipped none. Which 6 tests CI skips was not traced. The 7 clean-clone skips are not comparable with it (no Chroma, and the `live` tests were deselected).
 
 **Not tested:** a clean-clone run with the database services up (so the 10 tests above and the `live` tests were not run in a clone); starting the application from the production image; the 2.5.4 items still open: running a lab as a script, a real `mcp dev labs/mcp/mcp_hello_server.py`, the `python -m` command of the pipeline module and the VM and README commands that call it, and editor test discovery.
 
