@@ -114,6 +114,30 @@ Branch `build/2.5.4-path-constants-and-registries`, one commit per step so each 
 
 **Leads (proposals, not decided):** (1) 2.5.7: decide where the registries live (one central file or each area's `base.py`) and whether LLM providers and loaders should raise on a duplicate name like the other four; `registry.py` and `registrations.py` stay at the top level until then. (2) Regroup `eai.scripts` (13 modules) into subfolders. Every script runs as `python -m eai.scripts.<name>`; `git grep -c` found mentions in the Makefile (12 lines), the README (10), `.pre-commit-config.yaml` (1) and `docker-compose.prod.yml` (1), plus `docs/portfolio-highlights.md` (count not read), and none in `.github`, `docker-compose.yml`, the Dockerfile or `scripts/`. `tests/rag/test_rag_query_cli.py` would follow its script. (3) `tests/core` holds the tests of the repo-level modules (`repo_paths`, `registry`): keep those modules flat or add a matching `src/eai/core`; to revisit. (4) For 2.5.6: the stale `src/settings.py` mentions (`.env.example:47`, `config.yml:3`, the `eai.rag.pipeline` docstring line 14, `tests/rag/test_pipeline.py` line 19, `tests/ingestion/test_embeddings.py:137`, `tests/settings/test_settings_config_path.py`); the docs claim that `labs/mcp_hello_client.py` has no test (stale: `test_mcp_hello_client_script.py` smoke-tests it); the CHANGELOG entry with the old-to-new names above and the new commands (`python -m eai.rag.pipeline`, `python -m labs.mcp.<name>`); the `xpassed` case and the 8-minute run above.
 
+## 2.5.5 Test: full suite, ruff and a clean clone against the baselines (2026-12-15 to 2026-12-16)
+
+Branch `test/2.5.5-full-suite-and-clean-clone`. Notes only, no code changed. The first commit (`ad893bc`) recorded PR #173 and its CI figure and replaced the xpass wording of 2.5.4. All runs are single runs.
+
+**Results against the 2.5.1 baselines (observed):**
+- Collected: 906 (2.5.1: 881).
+- `make test-fast`: 805 passed, 101 deselected in 88.19 s (2.5.1: 780 passed, 101 deselected).
+- `make test`: exit 0, 904 passed, 1 xfailed, 1 xpassed in 1051.65 s (17:31), no FAILED or ERROR lines in the log (2.5.1: 879 passed, 1 xfailed, 1 xpassed in 2027.12 s, exit line not seen). `real_server_processes()` returned `[]` afterwards.
+- `ruff check .`: all checks passed. `ruff format --check .`: 234 files already formatted (2.5.1: 204).
+- Whole-file ranking test after the notes edit: 7 passed, 1 xfailed in 89.32 s.
+- `capstone_docs` guard: live counts 1367 total / 98 primary, as in 2.5.1. Code: `git diff -M` against the PR #170 merge (`48b2588`) shows `production_guard.py` moved to `tests/support/` with 0 changed lines, and one changed line each in `tests/conftest.py` and `test_production_guard.py` (the import path).
+
+**Test count difference (+25 on collected and on passed; xfailed and xpassed unchanged):** `tests/core` collects 22 (observed), which fits the +6 finder tests and +16 Registry tests recorded in 2.5.4. The other 3 (+2 `PATH_CONSTANTS` rows, +1 connections test) are taken from the 2.5.4 notes and were not re-counted.
+
+**Ruff file counts (not traced):** `.py` files in git: 168 at `48b2588`, 197 now (+29). `ruff format --check` counted 204 then and 234 now (+30). `ruff check --show-files` lists 205 files now (197 `.py`, 7 `.ipynb`, 1 `.toml`), against 234 formatted. Neither gap (+30 against +29, and 205 against 234) was traced and no cause was found. Ruff is clean in both states and no test result differs because of them.
+
+**Clean clone (observed):** the branch cloned to a temporary folder, commit `ad893bc`, 291 tracked files, no `.env`. Both Dockerfile stages built from it. In the production image `eai.repo_paths`, `eai.registry`, `eai.settings` and the pipeline module import (an import check only; the image has no real entrypoint, read in the Dockerfile). The dev image with the clone mounted and no database services (`pytest -m "not live"`): 906 collected; 795 passed, 7 skipped, 101 deselected, 3 errors in 154.13 s, and the same counts again in 160.30 s. The 10 tests that differ from `make test-fast` (805 passed) are explained by the missing Chroma, left out on purpose: 7 skips ("Chroma not reachable"; 5 in `test_ingestion_e2e.py`, 2 in `test_reconciliation_live.py`) and 3 setup errors in `test_retrieval_eval.py` (the message says Chroma is not reachable and that the check must not be skipped).
+
+**CI against local (inferred):** CI after PR #173 is 899 passed, 6 skipped, 1 xfailed (906 in all) and the local full run skipped none. Which 6 tests CI skips was not traced. The 7 clean-clone skips are not comparable with it (no Chroma, and the `live` tests were deselected).
+
+**Not tested:** a clean-clone run with the database services up (so the 10 tests above and the `live` tests were not run in a clone); starting the application from the production image; the 2.5.4 items still open: running a lab as a script, a real `mcp dev labs/mcp/mcp_hello_server.py`, the `python -m` command of the pipeline module and the VM and README commands that call it, and editor test discovery.
+
+**Done when:** counts, times, the guard and ruff match the baselines or are explained (+25 tests, the 10 clean-clone tests); the two ruff file-count gaps are the one difference left unexplained.
+
 ## Old-to-new test path table (2.5.1)
 Built by a script that mapped every top-level test file to a folder exactly once (71 of 71, none unmapped, none missing on disk). The three MCP helpers follow the option B decision. paths.py, conftest.py, production_guard.py and fixtures/ stay at the tests/ root. Not applied yet; the 2.5.2 pilot checks the first area.
 
