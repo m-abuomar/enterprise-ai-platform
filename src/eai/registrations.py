@@ -1,6 +1,6 @@
 """Import this module once, anywhere, to register every plugin
 (chunking strategies, embedding providers, LLM providers, document
-loaders, vector DB adapters) via their @register_* decorators' import-time side effects.
+loaders, vector DB adapters) via their registration decorators' import-time side effects.
 
 Single source of truth for "did I remember all five registration
 imports?" — every script/module that calls load_documents(),

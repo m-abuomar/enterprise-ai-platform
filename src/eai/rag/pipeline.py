@@ -11,7 +11,7 @@ As of 1.2.6: chunking strategy/size/overlap, embedding provider/model,
 and vector DB choice are all read from AppConfig (config.yml) — these
 are tunable product behavior, not deployment secrets, so they live in
 version-controlled config rather than .env/env vars. See
-src/settings.py and notes/embeddings-chunking-overview.md.
+src/eai/settings/ and notes/embeddings-chunking-overview.md.
 
 The vector DB is now genuinely config-selectable (config.yml's
 vector_db field) via the adapter registry (get_adapter), reversing
