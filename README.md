@@ -523,8 +523,9 @@ stale). A pipeline exception is `error` and is never scored; an empty
 retrieval aborts the run rather than reporting a zero.
 
 **Baseline** (`eval/baselines/baseline.json`, committed; production config,
-3 runs, k=5): 8 pass, 1 xfail, keyphrase 1.00, Hit@5 1.00, Recall@5 1.00,
-MRR 0.83, no flaky cases. In a one-run `--compare`, reranking is what matters:
+3 runs, k=5; re-recorded on 2026-12-16 in Story 2.5.6): 7 pass, 2 xfail, keyphrase 1.00,
+Hit@5 1.00, Recall@5 1.00, MRR 0.81, no flaky cases. In a one-run `--compare` (Story 1.6
+figures, not re-run in 2.5.6), reranking is what matters:
 with it every mode passes 8 of 8; without it `vector` passes 2 of 8,
 `keyword` and `hybrid` 6 of 8. Details, the cutoff sensitivity and the open
 questions are in

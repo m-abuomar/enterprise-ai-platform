@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "started_at": "2026-10-09T22:06:39.110562+00:00",
-  "finished_at": "2026-10-09T22:13:47.456487+00:00",
+  "started_at": "2026-12-16T10:23:37.719086+00:00",
+  "finished_at": "2026-12-16T10:29:50.935619+00:00",
   "dataset": "eval/golden_set.yaml",
   "k": 5,
   "repeats": 3,
@@ -20,12 +20,18 @@
       "provider": "ollama",
       "model_name": "llama3.2",
       "temperature": 0.0,
-      "keep_alive": "2m"
+      "keep_alive": "2m",
+      "prompt": {
+        "template": "You are answering questions using only the provided context.\nCite the source filename for any claim you make. If the context doesn't\ncontain the answer, say so — do not guess.\n\nContext:\n{context}\n\nQuestion: {question}\nAnswer:",
+        "source_format": "[Source: {source}]\n{text}",
+        "context_separator": "\n\n"
+      }
     },
     "retrieval": {
       "top_k": 5,
       "doc_type": "primary",
-      "mode": "vector"
+      "mode": "vector",
+      "max_results": 50
     },
     "hybrid_search": {
       "rrf_k": 60,
@@ -51,19 +57,19 @@
       },
       "ok": true,
       "counts": {
-        "pass": 8,
+        "pass": 7,
         "fail": 0,
-        "xfail": 1,
+        "xfail": 2,
         "xpass": 0,
         "error": 0
       },
       "summary": {
-        "cases": 8.0,
+        "cases": 7.0,
         "keyphrase_pass_rate": 1.0,
         "abstain_rate": 0.0,
         "hit_rate": 1.0,
         "mean_recall": 1.0,
-        "mrr": 0.8333333333333334
+        "mrr": 0.8095238095238095
       },
       "inconsistent_cases": [],
       "repeats": [
@@ -71,211 +77,18 @@
           "cases": [
             {
               "id": "extra-hosts-host-gateway",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "You need an explicit extra_hosts entry of \"host.docker.internal:host-gateway\" in your docker-compose.yml file for the container to reach the host's Ollama service. (Source: dev-environment.md)",
-              "sources": [
-                "dev-environment.md",
-                "oci-compute.md",
-                "dev-environment.md",
-                "dev-environment.md",
-                "dev-environment.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "git-files-owned-by-root",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "The issue is caused by running git commands from inside the Dev Container, which runs as root. To fix this, run `sudo chown -R $(whoami):$(whoami) .git` or use a recommended practice of running git operations from the host terminal instead of from inside the container.",
-              "sources": [
-                "dev-environment.md",
-                "dev-environment.md",
-                "azure-foundations.md",
-                "azure-foundations.md",
-                "oci-compute.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "venv-in-dev-container",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "No, according to the context, you should not create a venv inside the container because \"the container itself provides isolation\" and creating a venv would be redundant since dependencies are installed directly into the container's Python via pip install -r requirements.txt at build time. [Source: dev-environment.md]",
-              "sources": [
-                "dev-environment.md",
-                "dev-environment.md",
-                "dev-environment.md",
-                "dev-environment.md",
-                "dev-environment.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "supervised-vs-unsupervised",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "According to the provided context, the main difference between supervised and unsupervised learning is:\n\n* Supervised learning trains on labeled data with both inputs and correct answers, aiming to minimize the gap between predictions and known answers.\n* Unsupervised learning gets no labels at all, only sees raw data, and has to find structure on its own by grouping similar points together.\n\n(Source: ml-fundamentals.md)",
-              "sources": [
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "azure-foundations.md",
-                "ml-fundamentals.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "why-rag-exists",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "According to the context, RAG exists because we can't practically retrain an LLM to know our own documents. This is stated in the source file \"ml-fundamentals.md\" as:\n\nRAG exists because we can't retrain. Since we can't practically retrain an LLM to know our own documents, Retrieval-Augmented Generation instead retrieves relevant text at request time and stuffs it into the prompt as context — letting the already-trained model reason over content it never saw during training.",
-              "sources": [
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "ml-fundamentals.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "self-attention",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "According to the provided context, self-attention mechanism lets the model weigh relevant context regardless of how far apart words are in the sentence.",
-              "sources": [
-                "ml-fundamentals.md",
-                "ml-fundamentals.md",
-                "oci-compute.md",
-                "oci-compute.md",
-                "ml-fundamentals.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 1.0
-              },
-              "error": null
-            },
-            {
-              "id": "oci-compute-shape",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "The OCI compute instance is provisioned as VM.Standard.E2.1.Micro. \n\n[Source: oci-compute.md]",
-              "sources": [
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 0.3333333333333333
-              },
-              "error": null
-            },
-            {
-              "id": "oci-compute-shape-generation-wording",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "VM.Standard.E2.1.Micro",
-              "sources": [
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md",
-                "oci-compute.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
-                "abstained": false,
-                "hit": 1.0,
-                "recall": 1.0,
-                "reciprocal_rank": 0.3333333333333333
-              },
-              "error": null
-            },
-            {
-              "id": "python-version-local-dev",
               "status": "xfail",
-              "known_failing": "The only mention is in capstone-progress-log.md, an archived log that the doc_type=primary filter probably excludes; confirm how doc_type is assigned before changing this case.",
-              "answer": "The context does not mention the specific Python version used for local development.",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "According to the context, you need an explicit extra_hosts entry in docker-compose.yml for the container to reach the host's Ollama service. This is required because of the resolution of \"host.docker.internal\" which needs this entry on Docker Desktop for Mac/Windows but was needed explicitly on WSL2.",
               "sources": [
                 "dev-environment.md",
-                "azure-foundations.md",
-                "ml-fundamentals.md",
+                "oci-compute.md",
+                "dev-environment.md",
                 "dev-environment.md",
                 "dev-environment.md"
               ],
               "metrics": {
                 "keyphrase_pass": false,
-                "abstained": true,
-                "hit": 0.0,
-                "recall": 0.0,
-                "reciprocal_rank": 0.0
-              },
-              "error": null
-            }
-          ]
-        },
-        {
-          "cases": [
-            {
-              "id": "extra-hosts-host-gateway",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "You need an explicit extra_hosts entry of \"host.docker.internal:host-gateway\" in your docker-compose.yml file for the container to reach the host's Ollama service. (Source: dev-environment.md)",
-              "sources": [
-                "dev-environment.md",
-                "oci-compute.md",
-                "dev-environment.md",
-                "dev-environment.md",
-                "dev-environment.md"
-              ],
-              "metrics": {
-                "keyphrase_pass": true,
                 "abstained": false,
                 "hit": 1.0,
                 "recall": 1.0,
@@ -308,7 +121,7 @@
               "id": "venv-in-dev-container",
               "status": "pass",
               "known_failing": null,
-              "answer": "No, according to the context, you should not create a venv inside the container because \"the container itself provides isolation\" and creating a venv would be redundant since dependencies are installed directly into the container's Python via pip install -r requirements.txt at build time. [Source: dev-environment.md]",
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context from dev-environment.md, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
               "sources": [
                 "dev-environment.md",
                 "dev-environment.md",
@@ -392,7 +205,7 @@
               "id": "oci-compute-shape",
               "status": "pass",
               "known_failing": null,
-              "answer": "The OCI compute instance is provisioned with a shape of \"VM.Standard.E2.1.Micro\".",
+              "answer": "The OCI compute instance is provisioned with a shape of \"VM.Standard.E2.1.Micro\". \n\n[Source: oci-compute.md]",
               "sources": [
                 "oci-compute.md",
                 "oci-compute.md",
@@ -433,8 +246,8 @@
             {
               "id": "python-version-local-dev",
               "status": "xfail",
-              "known_failing": "The only mention is in capstone-progress-log.md, an archived log that the doc_type=primary filter probably excludes; confirm how doc_type is assigned before changing this case.",
-              "answer": "The context does not mention the specific Python version used for local development.",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify a particular Python version used for local development. It only mentions that for contributors not using Docker, create a local .venv at the repo root with make venv (CPU-only torch, then requirements-notebooks.txt), but it doesn't mention the specific Python version.",
               "sources": [
                 "dev-environment.md",
                 "azure-foundations.md",
@@ -457,9 +270,9 @@
           "cases": [
             {
               "id": "extra-hosts-host-gateway",
-              "status": "pass",
-              "known_failing": null,
-              "answer": "You need an explicit extra_hosts entry of \"host.docker.internal:host-gateway\" in your docker-compose.yml file for the container to reach the host's Ollama service. (Source: dev-environment.md)",
+              "status": "xfail",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "According to the context, you need an explicit extra_hosts entry in docker-compose.yml for the container to reach the host's Ollama service. This is required because of the resolution of \"host.docker.internal\" which needs this entry on Docker Desktop for Mac/Windows but was needed explicitly on WSL2.",
               "sources": [
                 "dev-environment.md",
                 "oci-compute.md",
@@ -468,7 +281,7 @@
                 "dev-environment.md"
               ],
               "metrics": {
-                "keyphrase_pass": true,
+                "keyphrase_pass": false,
                 "abstained": false,
                 "hit": 1.0,
                 "recall": 1.0,
@@ -501,7 +314,7 @@
               "id": "venv-in-dev-container",
               "status": "pass",
               "known_failing": null,
-              "answer": "No, according to the context, you should not create a venv inside the container because \"the container itself provides isolation\" and creating a venv would be redundant since dependencies are installed directly into the container's Python via pip install -r requirements.txt at build time. [Source: dev-environment.md]",
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context from dev-environment.md, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
               "sources": [
                 "dev-environment.md",
                 "dev-environment.md",
@@ -585,7 +398,7 @@
               "id": "oci-compute-shape",
               "status": "pass",
               "known_failing": null,
-              "answer": "The OCI compute instance is provisioned with a shape of \"VM.Standard.E2.1.Micro\".",
+              "answer": "The OCI compute instance is provisioned with a shape of \"VM.Standard.E2.1.Micro\". \n\n[Source: oci-compute.md]",
               "sources": [
                 "oci-compute.md",
                 "oci-compute.md",
@@ -626,8 +439,201 @@
             {
               "id": "python-version-local-dev",
               "status": "xfail",
-              "known_failing": "The only mention is in capstone-progress-log.md, an archived log that the doc_type=primary filter probably excludes; confirm how doc_type is assigned before changing this case.",
-              "answer": "The context does not mention the specific Python version used for local development.",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify a particular Python version used for local development. It only mentions that for contributors not using Docker, create a local .venv at the repo root with make venv (CPU-only torch, then requirements-notebooks.txt), but it doesn't mention the specific Python version.",
+              "sources": [
+                "dev-environment.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": true,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        },
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xfail",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "According to the context, you need an explicit extra_hosts entry in docker-compose.yml for the container to reach the host's Ollama service. This is required because of the resolution of \"host.docker.internal\" which needs this entry on Docker Desktop for Mac/Windows but was needed explicitly on WSL2.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The issue is caused by running git commands from inside the Dev Container, which runs as root. To fix this, run `sudo chown -R $(whoami):$(whoami) .git` to change the ownership of the `.git` directory. Alternatively, recommended practice is to run git operations from the host terminal, not from inside the container, to avoid this issue entirely.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "No, you should not create a venv inside the Dev Container. According to the context from dev-environment.md, \"Do NOT create a venv inside the container — it's redundant since dependencies are installed directly into the container's Python at build time (the dev stage of the Dockerfile installs CPU-only torch, then requirements.txt and requirements-dev.txt).\"",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, the main difference between supervised and unsupervised learning is:\n\n* Supervised learning trains on labeled data with both inputs and correct answers, aiming to minimize the gap between predictions and known answers.\n* Unsupervised learning gets no labels at all, only sees raw data, and has to find structure on its own by grouping similar points together.\n\n(Source: ml-fundamentals.md)",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the context, RAG exists because we can't practically retrain an LLM to know our own documents. This is stated in the source file \"ml-fundamentals.md\" as:\n\nRAG exists because we can't retrain. Since we can't practically retrain an LLM to know our own documents, Retrieval-Augmented Generation instead retrieves relevant text at request time and stuffs it into the prompt as context — letting the already-trained model reason over content it never saw during training.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "According to the provided context, self-attention mechanism lets the model weigh relevant context regardless of how far apart words are in the sentence.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The OCI compute instance is provisioned with a shape of \"VM.Standard.E2.1.Micro\". \n\n[Source: oci-compute.md]",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "VM.Standard.E2.1.Micro",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.3333333333333333
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The context does not specify a particular Python version used for local development. It only mentions that for contributors not using Docker, create a local .venv at the repo root with make venv (CPU-only torch, then requirements-notebooks.txt), but it doesn't mention the specific Python version.",
               "sources": [
                 "dev-environment.md",
                 "azure-foundations.md",
