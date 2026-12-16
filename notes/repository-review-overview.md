@@ -174,6 +174,8 @@ Branch `review/2.5.6-documentation-pass`. Documents, comments and docstrings onl
 - Baseline re-recorded with `--repeats 3 --strict --output eval/baselines/baseline.json` (6m21.094s): the same figures. Its `config` differs from the old file in two fields that were added after October: `llm.prompt` (1.9.7) and `retrieval.max_results` (2.2.3). The exit code of the strict run was not seen.
 - Whole-file ranking test after each notes commit: 7 passed, 1 xfailed (95.87 s, 90.79 s, 112.87 s, 100.25 s).
 
+**Final checks (observed, single runs):** `ruff check .` clean and `ruff format --check .` 234 files already formatted; 906 tests collected (16.62 s); `make test-fast` 805 passed, 101 deselected in 117.03 s (inside the 82 to 129 s range seen in Story 2.5, which is still unexplained); `git status` clean. The collected count and the test-fast figure are the same as after 2.5.4 and 2.5.5.
+
 **Leads (proposals, not decided):**
 - For 2.5.7 (user, 2026-12-16): split `src/eai/rag/pipeline.py` (338 lines, seven top-level functions). The ingestion side is `run_pipeline`, `_reconcile_documents`, `_remove_deleted_sources`, `_print_ingestion_summary` and `_print_query_results`; the query side is `_resolve_candidates` and `answer_question`. Callers in `src`: `mcp/server/context.py`, `rag_eval.py` and `rag_query.py`; also two labs, three test files, notebook 06, and the Makefile and README (`python -m eai.rag.pipeline`). Size it first: `eai.rag.pipeline` and that command would have to keep working, and three files use the local alias `rag_pipeline`.
 - For 2.5.7: a VM version of the cache-fill step (moved from 2.4.7; no sub-task has it).
