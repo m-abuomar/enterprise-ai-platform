@@ -138,6 +138,48 @@ Branch `test/2.5.5-full-suite-and-clean-clone`, merged as PR #174; CI on the PR 
 
 **Done when:** counts, times, the guard and ruff match the baselines or are explained (+25 tests, the 10 clean-clone tests); the two ruff file-count gaps are the one difference left unexplained.
 
+## 2.5.6 Review: documentation pass (2026-12-16)
+
+Branch `review/2.5.6-documentation-pass`. Documents, comments and docstrings only; no behaviour change. Commits when this was written (read in `git log`): `832ab10` (PR #174 and its CI figure into the notes), `1686d1b` (comments and docstrings), `0a3ac71` (README and portfolio), `913713c` (MCP and review notes), `6490d64` (CHANGELOG), `9202c69` (vm-env.sh notes), `c21783c` (baseline); this notes commit follows. `git diff --stat origin/main...HEAD` before it: 16 files changed, 109 insertions and 68 deletions.
+
+**Rule (user, 2026-12-16):** a statement that describes the current state (README, `docs/`, comments, the current-state parts of the notes) is corrected; history (the progress log, the CHANGELOG entries, the story notes) stays as written, with a pointer where a later fact closes it.
+
+**Method:** a read-only script (kept outside the repository) checked every path, every `python -m eai.*` and `labs.*` module and every `make` target in README, `docs/`, the Makefile, scripts, workflows and config files against what exists, and listed the history files separately; greps covered the rest. Every edit script checked each old text for exactly one match and wrote nothing otherwise.
+
+**Findings, fixed (observed in the diffs):**
+- Five comments and docstrings that pointed to `src/settings.py` (`config.yml`, `.env.example`, `eai/rag/pipeline.py`, `tests/rag/test_pipeline.py`, `tests/ingestion/test_embeddings.py`) now point to `src/eai/settings/`; the `eai/registrations.py` docstring no longer names `@register_*`. Six code lines in all, all comments or docstrings; ruff was clean (234 files) and 49 tests of the touched areas passed.
+- "planned for 2.4.7" (README and `mcp-integration-overview.md`): the progress log says the VM cache-fill step was moved to Story 2.5 instead of being done, so both now say that no VM version of the fill step exists. A grep of all tracked files finds the phrase nowhere.
+- `docs/portfolio-highlights.md`: `python -m eai.mcp_server` is now `python -m eai.mcp.server`.
+- README: the tree lists `cloudflare.py` under `llm/providers/`; the `make test` and `make test-fast` timings use the 2.5.5 runs (single runs) next to the original ones.
+- `mcp-overview.md`: the "not covered by a test" line for the hello client points to its closure in 2.1.7; the "all three transports" headings and one line name the prototype's three transports (memory, stdio, HTTP) and say that the server's own command line offers two (`stdio`, `streamable-http`); the two "for 2.4.7" lines say the work moved to Story 2.5.
+- This file: the `eai.scripts` count was 13 and is now 11 modules (12 `.py` files with `__init__.py`, recounted); the "Not tested" lists of 2.5.2 to 2.5.4 point to the clean clone and image build of 2.5.5; the two 2.4.7 lines describe the outcome.
+- CHANGELOG: 13 new entries for Story 2.5 (Added 2, Changed 7, Fixed 3, Known Issues 1). The Known Issue about duplicate names named `register_connection` and said the other four registries were not read; it now says what `registry.py` shows (LLM providers and document loaders overwrite, the other four raise; the change is planned for 2.5.7). The new Known Issue records that the VM fill step does not exist.
+- `oci-deployment-overview.md` has a new section on `scripts/vm-env.sh`, written from the code (48 lines); the script was not run.
+- Baseline: README and `rag-evaluation-overview.md` quoted the file of 2026-10-09 (8 pass, 1 xfail, MRR 0.83). One golden-set case was marked `known_failing` on 2026-10-21 (commit `6924d18`), so every run since Story 2.2 gives 7 pass, 0 fail, 2 xfail, MRR 0.81. The file was re-recorded and both texts updated.
+
+**Left as written (history):** the scan listed 444 stale-looking paths and module names in history files before the edits (CHANGELOG 136, `mcp-overview.md` 101, this file 105, the progress log 19, the other story notes 83 together). They are the names as they were in each story (old test paths, `src/vector_store.py`, `eai.rag_pipeline`). The 1.2.6 and 1.2.7 CHANGELOG entries about `src/settings.py`, the docstring of `tests/settings/test_settings_config_path.py` and the progress-log and `mcp-overview.md` lines that say "identical to the baseline" for 7 pass and 2 xfail also stay. The scan of the current-state files ended with 11 hits, all judged false positives (the word "make" in prose, name prefixes such as `deploy-*`, the `eai.scripts.<name>` pattern, and the Dockerfile comment that says `src/main.py` was removed).
+
+**Open, with the reason:**
+- The "Chroma-only for v1" messages and the `NotImplementedError` handling: behaviour changes, in the 2.5.7 plan.
+- The `--compare` figures in README and in `rag-evaluation-overview.md` come from Story 1.6, before the `known_failing` change; they were not re-run and their text says so.
+- README says a full run takes "about 20 minutes on a clean clone with cold caches": an old figure, and no newer clean-clone full run is recorded.
+- The `scripts/vm-env.sh` notes come from the code; the actions were not run (`init` was tested in 1.8.7 only through its refusal path).
+- `MODELS` in `scripts/vm-env.sh` and `HF_MODELS` in the Makefile are two copies, and nothing checks that they match.
+- From 2.5.5, still not traced: the ruff file-count gaps, which 6 tests CI skips, and the longer CI time of #174.
+- Not run in 2.5.6: a full `make test` (only comments changed in code; CI on the pull request runs it), a lab as a script, `mcp dev`, starting the production image, editor test discovery.
+
+**Re-index and golden set (observed, single runs):**
+- `make rag-demo`: 1m28.439s; 20 files loaded, 1 skipped (unsupported), 0 errored; 1635 chunks upserted and 32 orphaned chunks removed (`mcp-overview.md` 21, `capstone-progress-log.md` 6, `containerization-overview.md` 2, `oci-deployment-overview.md` 2, `rag-evaluation-overview.md` 1). `containerization-overview.md` and `rag-evaluation-overview.md` had not been edited before the re-index in this sub-task, so their orphans come from older edits (inferred). Live counts from the guard's `snapshot`: 1635 total / 98 primary (2.5.5: 1367 / 98). This was the first run of `python -m eai.rag.pipeline` after the move in 2.5.4: no traceback, and the sample query returned the expected document first. Notes edited after the re-index (the baseline wording, this section, the progress log) are not in the index.
+- `make rag-eval ARGS="--repeats 3 --no-output"`: 6m39.157s; 7 pass, 0 fail, 2 xfail, 0 xpass, 0 error; keyphrase 1.00, Hit@5 1.00, Recall@5 1.00, MRR 0.81; flaky 0. The same as the figures from Story 2.2 on.
+- Baseline re-recorded with `--repeats 3 --strict --output eval/baselines/baseline.json` (6m21.094s): the same figures. Its `config` differs from the old file in two fields that were added after October: `llm.prompt` (1.9.7) and `retrieval.max_results` (2.2.3). The exit code of the strict run was not seen.
+- Whole-file ranking test after each notes commit: 7 passed, 1 xfailed (95.87 s, 90.79 s, 112.87 s, 100.25 s).
+
+**Leads (proposals, not decided):**
+- For 2.5.7 (user, 2026-12-16): split `src/eai/rag/pipeline.py` (338 lines, seven top-level functions). The ingestion side is `run_pipeline`, `_reconcile_documents`, `_remove_deleted_sources`, `_print_ingestion_summary` and `_print_query_results`; the query side is `_resolve_candidates` and `answer_question`. Callers in `src`: `mcp/server/context.py`, `rag_eval.py` and `rag_query.py`; also two labs, three test files, notebook 06, and the Makefile and README (`python -m eai.rag.pipeline`). Size it first: `eai.rag.pipeline` and that command would have to keep working, and three files use the local alias `rag_pipeline`.
+- For 2.5.7: a VM version of the cache-fill step (moved from 2.4.7; no sub-task has it).
+- For 2.5.7: re-run `make rag-eval ARGS="--compare"` and update the comparison figures.
+- For 2.5.7: a check that `MODELS` in `scripts/vm-env.sh` and `HF_MODELS` in the Makefile match.
+
 ## Old-to-new test path table (2.5.1)
 Built by a script that mapped every top-level test file to a folder exactly once (71 of 71, none unmapped, none missing on disk). The three MCP helpers follow the option B decision. paths.py, conftest.py, production_guard.py and fixtures/ stay at the tests/ root. Not applied yet; the 2.5.2 pilot checks the first area.
 
