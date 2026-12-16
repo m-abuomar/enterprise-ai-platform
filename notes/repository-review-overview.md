@@ -148,7 +148,7 @@ Branch `review/2.5.6-documentation-pass`. Documents, comments and docstrings onl
 
 **Findings, fixed (observed in the diffs):**
 - Five comments and docstrings that pointed to `src/settings.py` (`config.yml`, `.env.example`, `eai/rag/pipeline.py`, `tests/rag/test_pipeline.py`, `tests/ingestion/test_embeddings.py`) now point to `src/eai/settings/`; the `eai/registrations.py` docstring no longer names `@register_*`. Six code lines in all, all comments or docstrings; ruff was clean (234 files) and 49 tests of the touched areas passed.
-- "planned for 2.4.7" (README and `mcp-integration-overview.md`): the progress log says the VM cache-fill step was moved to Story 2.5 instead of being done, so both now say that no VM version of the fill step exists. A grep of all tracked files finds the phrase nowhere.
+- The 2.4.7 cache-fill wording (README and `mcp-integration-overview.md`): the progress log says the VM cache-fill step was moved to Story 2.5 instead of being done, so both now say that no VM version of the fill step exists. A grep of all tracked files finds the phrase nowhere.
 - `docs/portfolio-highlights.md`: `python -m eai.mcp_server` is now `python -m eai.mcp.server`.
 - README: the tree lists `cloudflare.py` under `llm/providers/`; the `make test` and `make test-fast` timings use the 2.5.5 runs (single runs) next to the original ones.
 - `mcp-overview.md`: the "not covered by a test" line for the hello client points to its closure in 2.1.7; the "all three transports" headings and one line name the prototype's three transports (memory, stdio, HTTP) and say that the server's own command line offers two (`stdio`, `streamable-http`); the two "for 2.4.7" lines say the work moved to Story 2.5.
