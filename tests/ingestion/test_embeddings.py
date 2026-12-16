@@ -134,7 +134,7 @@ def test_get_embedding_provider_unknown_name_raises():
 # 1.2.4 dead-config bug (EMBEDDING_MODEL_NAME was provider-agnostic
 # with a sentence_transformers-only default). As of 1.2.6 this
 # resolution reads AppConfig (config.yml) instead of env vars — see
-# src/settings.py. Mocks the factory itself so this tests the
+# src/eai/settings/. Mocks the factory itself so this tests the
 # RESOLUTION logic (which provider name + which default model name
 # get picked), not real provider construction. ---
 

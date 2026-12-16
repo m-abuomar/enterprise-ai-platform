@@ -16,7 +16,7 @@ copies, not the original modules.
 As of 1.2.6: the vector DB adapter is resolved via get_adapter(
 config.vector_db, embedder) rather than a hardcoded ChromaAdapter —
 config.vector_db is what selects Chroma/Qdrant/pgvector now. See
-src/settings.py and notes/embeddings-chunking-overview.md.
+src/eai/settings/ and notes/embeddings-chunking-overview.md.
 
 As of 1.3.4: load_documents() returns a (list[LoadedDocument],
 IngestionResult) tuple, not a bare list — every mock below returns

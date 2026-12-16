@@ -259,7 +259,7 @@ Failures seen on purpose (single runs without `-x`; each change was undone and `
 - With the scan broken, the server tests still passed, because their leftover checks compared two empty lists. Only the scan test shows that the scan can find a process.
 - After the in-memory file was removed, the `fail` break was run again and the memory run still caught it.
 
-Not covered by a test: `labs/mcp_hello_client.py`.
+Not covered by a test: `labs/mcp_hello_client.py` (closed in 2.1.7: see Closed below, the client script test).
 
 ### Raw HTTP tests (2.1.6)
 `tests/test_mcp_hello_http_raw.py` (4 tests) posts JSON-RPC to the streamable-http server with the standard library, with no SDK client. It starts the server with `hello_http_server`, one per module.
@@ -429,11 +429,11 @@ Changes against the 2.2.1 table: the type resource is renamed from `eai://source
 - `ask` (retrieval, cross-encoder load, local model call): 54.18 s in memory, 44.64 s over stdio, 45.03 s over HTTP, 41.02 s in a later memory run. The first `ask` in a process includes loading the cross-encoder (seen in the log). The time was not split between loading, retrieval and generation. No client timeout was hit on any transport; the SDK's own limit was not looked up.
 
 ### Transports (observed)
-- In memory, over stdio and over HTTP the same hits and distances, payload byte counts, error codes and messages came back. This was checked by eye in the printed output, not by an automated comparison.
+- In memory, over stdio and over HTTP the same hits and distances, payload byte counts, error codes and messages came back. This was checked by eye in the printed output, not by an automated comparison. The server's own command line offers two transports, `stdio` and `streamable-http`; the in-memory mode is used by the tests, not offered by the command line.
 - The stdio child was given the full parent environment (`env=dict(os.environ)`); whether the SDK's default reduced environment would also have worked was not tested.
 - HTTP: after SIGTERM the server exit code was -15 and the port was closed, as read from uvicorn in 2.1.7. No server process was left after either transport (scan of `/proc`).
 
-### Payload sizes (observed; identical on all three transports)
+### Payload sizes (observed; identical on all three transports of the prototype: memory, stdio, HTTP)
 | Read | Bytes | Items | Time |
 |---|---|---|---|
 | `eai://chunks` | 460,136 | 886 | 0.075 to 0.111 s |
@@ -477,7 +477,7 @@ Pagination (spec read live, 2026-07-28 revision and draft, 2026-11-10): the pagi
 Not tested: a missing production collection at server start (the start-up check uses `get_collection`, which raises and creates nothing), an invalid mode value inside `config.yml`, and non-Chroma backends.
 
 ### `ask` against `search` (observed)
-For the probe's query with `doc_type` primary, `search` returned the dev-environment document four times and one other primary document; `ask` returned the dev-environment document five times (not deduplicated). `same set` was False on all three transports and in four runs. The log shows the cross-encoder loading during `ask`; the difference is consistent with reranking, which was not isolated. Design: `search` stays in raw vector order, and both tool descriptions say how the two differ.
+For the probe's query with `doc_type` primary, `search` returned the dev-environment document four times and one other primary document; `ask` returned the dev-environment document five times (not deduplicated). `same set` was False on all three transports of the prototype (memory, stdio, HTTP) and in four runs. The log shows the cross-encoder loading during `ask`; the difference is consistent with reranking, which was not isolated. Design: `search` stays in raw vector order, and both tool descriptions say how the two differ.
 
 ### Closed from the 2.2.1 open list
 Behaviour over stdio and HTTP; size of `eai://chunks` and pagination; empty or missing collection through a tool; unreachable LLM and invalid mode through `ask`; start-up cost of building the embedder, adapter and LLM provider once; payload format and mime type. Still open: the real server version string (the prototype used `0.0.0-lab`; decide in 2.2.3).
@@ -1016,7 +1016,7 @@ Scope: try real MCP hosts against the real `eai` server (`python -m eai.mcp.serv
 ### Server findings (candidates, each its own later pull request)
 - 2.4.4: accept an empty-string `doc_type` as omitted (seen with Goose); answer `server/discover` before the set-up; set `HF_HUB_OFFLINE=1` in the server process only (observed: about 32 Hugging Face requests per embedder load; with the switch 0 requests and a load of 1.01 s against 7.6 to 8.5 s; first-download caveat; import time varied from 10 to 31 s, cause not found).
 - Observed: `k` as the string `"3"` was accepted by the SDK; no change planned.
-- Qdrant and pgvector through the server: every call fails (documented limit). Observed: the error code is -32603; Inferred: `search` fails at `count()` before the query although a direct `query` works; `ask` failed in 0.0 s (the guard was not isolated). The NotImplementedError handling and the "Chroma-only for v1" messages are for 2.4.7.
+- Qdrant and pgvector through the server: every call fails (documented limit). Observed: the error code is -32603; Inferred: `search` fails at `count()` before the query although a direct `query` works; `ask` failed in 0.0 s (the guard was not isolated). The NotImplementedError handling and the "Chroma-only for v1" messages were moved from 2.4.7 to Story 2.5 (the adapter messages are in the 2.5.7 plan).
 - Inferred: the server does not stop an `ask` the client abandoned (the server log was not captured).
 - Observed: the server's mime type for resources is `application/json`; what a host shows for it is above.
 
@@ -1077,7 +1077,7 @@ Each open item from Story 2.3 is closed, accepted or deferred. Labels: observed,
 - **Inspector 60 s limit: accepted.** The Inspector web UI stopped `ask` at 60 s and showed no setting to change; the Inspector command line ran the same `ask` in 1 m 21.5 s (observed, 2.2.7). Both whole-command times of `make mcp-ask` in 2.4.7 were above 60 s, so a retry of the web UI would very probably stop again (inferred); no retry was made. The limit is in the Inspector web UI, not in the server.
 - **Abandoned `ask`: closed with a result.** Single run, observed in the server log: a client with `--ask-timeout 1` exited with code 4 after about 4 s, and the server went on through the whole `ask` (Chroma query, embedder batch, reranker load, reranker batches) to the call to the model, which returned 200 OK. The reply text was not seen. The server does not stop an `ask` that nobody waits for. Accepted for local use. Candidate fixes (not tried): cancel the handler when the client disconnects, if the SDK supports it; or a server-side time limit on `ask`. A change of this kind is a new feature, so it goes to the remote-access story, where an open port makes the cost real.
 - **First model call time: accepted, unexplained.** Lab: 91.81 s against 3 to 4 s for the next calls. In 2.4.7, two `make mcp-ask` runs with one question took about 89 s and 181 s for the whole command, set-up included (single pair, read from start times, so accurate to a few seconds); the second run was the slower one, so the pair does not show a slow first call followed by fast ones. `ollama ps` printed an empty table after an `ask`, which fits `keep_alive` 0 and also fits a model that had finished; not tested further.
-- **Qdrant and pgvector through the server: accepted as a documented limit.** Every call fails with -32603 (observed, 2.4.2); resource reads on both were not tested. The error handling and the Chroma-only messages are a separate pull request in 2.4.7; running the server on real Qdrant and pgvector services would be new work and is not planned.
+- **Qdrant and pgvector through the server: accepted as a documented limit.** Every call fails with -32603 (observed, 2.4.2); resource reads on both were not tested. The error handling and the Chroma-only messages were moved to Story 2.5 in 2.4.7 (the adapter messages are in the 2.5.7 plan); running the server on real Qdrant and pgvector services would be new work and is not planned.
 - **Unexplained time spreads: accepted, deferred to Story 2.5 as leads for `pytest --durations`.** New figures: CI #167 397.17 s and #168 681.70 s with the same counts; the whole-file ranking test took 175.02 s on 2026-12-10 against 67 to 100 s before. No cause was tested.
 - **One start failure: accepted, unexplained.** Inferred from the notes: this is the first run after the stdio move that waited 150 s on name resolution to huggingface.co and ended in `ConsumerTimeout`, reported as a network problem with no control run. Deferred to Story 2.5 as a lead.
 - Start-up in one HTTP start on 2026-12-11 (single run, from the server log): imports 24.95 s, embedder 15.77 s.

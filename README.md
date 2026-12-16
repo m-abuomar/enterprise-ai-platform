@@ -216,9 +216,11 @@ files require live services and skip cleanly when unreachable:
 `tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
 and `tests/evaluation/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
-only a local run with Ollama running does. `make test` took 11m26s on the original
-repo (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches;
-`make test-fast` took 130s (321 passed, 15 deselected). The time is mostly the live
+only a local run with Ollama running does. `make test` took 17m31s in the latest full
+run (904 passed, 1 xfailed, 1 xpassed; single run, Story 2.5.5); on the original repo it
+took 11m26s (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches.
+`make test-fast` took 88s (805 passed, 101 deselected; 82 to 129 s per run in Story 2.5).
+The time is mostly the live
 generation tests. See
 [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-generation-overview.md)
 Known Limitations for detail.
@@ -521,8 +523,9 @@ stale). A pipeline exception is `error` and is never scored; an empty
 retrieval aborts the run rather than reporting a zero.
 
 **Baseline** (`eval/baselines/baseline.json`, committed; production config,
-3 runs, k=5): 8 pass, 1 xfail, keyphrase 1.00, Hit@5 1.00, Recall@5 1.00,
-MRR 0.83, no flaky cases. In a one-run `--compare`, reranking is what matters:
+3 runs, k=5; re-recorded on 2026-12-16 in Story 2.5.6): 7 pass, 2 xfail, keyphrase 1.00,
+Hit@5 1.00, Recall@5 1.00, MRR 0.81, no flaky cases. In a one-run `--compare` (Story 1.6
+figures, not re-run in 2.5.6), reranking is what matters:
 with it every mode passes 8 of 8; without it `vector` passes 2 of 8,
 `keyword` and `hybrid` 6 of 8. Details, the cutoff sensitivity and the open
 questions are in
@@ -719,7 +722,7 @@ make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0   # streamable HT
 ```
 Set-up (imports and the embedder) ended 16 to 43 s after the start in the single starts recorded outside the full test run. It runs in a background thread: the server answers `server/discover` before it has finished (seen with Goose over stdio), a tool or resource call that arrives earlier waits for it, up to `--setup-wait SECONDS` (default 600), and a failed set-up is logged as `cannot start: <Type>: <reason>` and returned by every call. HTTP mode needs a terminal (no `-T`); to reach the server from the host terminal use `MCP_HOST=0.0.0.0`. Details, limits and the HTTP bind behaviour: `notes/mcp-integration-overview.md`. The MCP Inspector is covered under "Inspect it" below.
 
-Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`) and a VM version of the fill step is planned for 2.4.7. Figures and caveats: `notes/mcp-integration-overview.md`.
+Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`), but there is no VM version of `make hf-cache-fill` yet; on the VM the cache is filled by running `make deploy-index` online first (see the VM section). Figures and caveats: `notes/mcp-integration-overview.md`.
 
 | Tool | Inputs | Returns |
 |---|---|---|
@@ -851,7 +854,7 @@ enterprise-ai-platform/
 │       │   └── providers/          # sentence_transformers.py, ollama.py
 │       ├── llm/
 │       │   ├── base.py             # LLMProvider ABC (generate, answer_from_context), registry, get_llm_provider_from_config()
-│       │   └── providers/          # ollama.py
+│       │   └── providers/          # ollama.py, cloudflare.py
 │       ├── retrieval/
 │       │   ├── keyword.py          # BM25 keyword retrieval
 │       │   ├── hybrid.py           # Reciprocal Rank Fusion, RetrievalMode candidate resolution

@@ -321,10 +321,14 @@ All runs use the production index (`make rag-demo`), llama3.2, `top_k=5`, `doc_t
 and the 9-case golden set (8 scored; `python-version-local-dev` is `known_failing`).
 
 **Baseline** (`eval/baselines/baseline.json`; production config = vector mode, reranker on;
-3 runs, k=5): 8 pass, 1 xfail, 0 fail, 0 error; keyphrase 1.00, Hit@5 1.00, Recall@5 1.00,
-MRR 0.83; no flaky cases.
+3 runs, k=5; re-recorded on 2026-12-16 in Story 2.5.6): 7 pass, 2 xfail, 0 fail, 0 error;
+keyphrase 1.00, Hit@5 1.00, Recall@5 1.00, MRR 0.81; no flaky cases. The file written on
+2026-10-09 said 8 pass, 1 xfail and MRR 0.83: `extra-hosts-host-gateway` was marked
+`known_failing` on 2026-10-21 (commit `6924d18`), so it counts as an expected failure now.
+The golden set itself did not change during Story 2.5, and the 2.5.6 run matches the
+figures recorded from Story 2.2 on (7 pass, 0 fail, 2 xfail, MRR 0.81).
 
-**Mode and reranker comparison** (`make rag-eval ARGS="--compare"`, 1 run, k=5;
+**Mode and reranker comparison** (`make rag-eval ARGS="--compare"`, 1 run, k=5, Story 1.6 figures, not re-run in 2.5.6;
 `all/no-rerank` is skipped because `all` needs the reranker):
 
 | Combination | pass | fail | keyphrase | Hit@5 | Recall@5 | MRR |

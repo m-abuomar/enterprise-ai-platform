@@ -269,6 +269,21 @@ Run on the two micro VMs and on the laptop, from branch `test/2.2.7-inspector-an
 - Considered 2026-11-16 at the user's request: a larger swap file and the local Ollama model on the VM instead of Cloudflare. Not done. The VM has about 950 MB of RAM and a small CPU share, the earlier notes put the local model at roughly 2 GB loaded, and swap sits on the network boot volume, so generation would read most of the weights from disk for every token (not measured; a guess is minutes per answer). The swap-off run above shows how this VM behaves when memory runs out. The VM's Cloudflare model is the same family and size as the local one, so the switch would change the serving and not the model; whether that explains the golden-set gap (6 pass and 1 fail against 7 and 0 locally) was not tested.
 - Options left for a later Story: a longer unbounded A1.Flex retry (12 GB would fit the model; speed on 2 Arm cores unknown), an SSH reverse tunnel to the laptop's Ollama (untested; needs the laptop on, and containers cannot reach the VM's loopback by default), or staying on Cloudflare.
 
+## 2.5.6: scripts/vm-env.sh
+
+Written in 2.5.6 from reading `scripts/vm-env.sh` (48 lines); the script was not run for this note. `make vm-env VM_ACTION=<action> [VM_NAME=<name>]` calls `scripts/vm-env.sh <action> [vm-name]`. It manages `~/eai/.env` on a VM over SSH without printing secret values. With no VM name it acts on the Terraform-managed first VM (the address comes from `scripts/vm-ip.sh`). `VM_USER` (default `ubuntu`) and `VM_KEY` (default: a key file in `~/.ssh`) can be set in the environment.
+
+- **init**: refuses if `~/eai/.env` exists. Otherwise it asks for the Cloudflare account ID and the API token at hidden prompts and writes four keys with mode 600 (`umask 077`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EAI_LLM_PROVIDER=cloudflare` and `EAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct`. It prints only `ls -l` and `wc -l` of the file.
+- **keys**: prints the key names only (`cut -d= -f1`), never the values.
+- **offline-on**: unless `FORCE=1`, checks in the `eai-prod_hf-cache` volume on the VM that both model folders exist (the embedder `all-MiniLM-L6-v2` and the reranker `ms-marco-MiniLM-L-6-v2`) and refuses with a message if one is missing. Then it appends `HF_HUB_OFFLINE=1` to `.env`, or prints "already on".
+- **offline-off**: deletes the `HF_HUB_OFFLINE` line and prints "offline off", whether or not the line was there.
+
+Things to know (read from the code, not tested in 2.5.6):
+- The model list (`MODELS` in the script) is a second copy of `HF_MODELS` in the Makefile. The comments in both files say to keep them in step, and nothing checks it. It must also match `reranker.model_name` in `config.yml` and the embedding model of the index.
+- The script has no `set -e`; failures are handled by explicit checks.
+- `init` was tested in 1.8.7 only through its refusal path (see 1.8.7 under Test Results); this note does not record a test of the other actions.
+- Open: there is no VM version of `make hf-cache-fill`. It was moved from 2.4.7 to Story 2.5 and no sub-task has it yet. Today the cache is filled by running `make deploy-index` online before `offline-on` (README, VM section, step 3).
+
 ## Known Limitations
 
 Each item is tagged by how well it is known: **measured** (observed directly), **single run**, **estimate**, **untested**, or **third-party** (not checked against the vendor's own documentation).
