@@ -27,10 +27,10 @@ class LLMProvider(ABC):
 
 
 # Populated by side effect when provider modules are imported, each one decorated with
-# @LLM_PROVIDERS.register("<name>"). A duplicate name still replaces the earlier class
-# silently (the behaviour before the shared Registry); 2.5.7 changes that.
+# @LLM_PROVIDERS.register("<name>"). A duplicate name raises ValueError (since 2.5.7;
+# before that it replaced the earlier class silently).
 LLM_PROVIDERS: Registry[type[LLMProvider]] = Registry(
-    "LLM provider", duplicates="overwrite", set_name=False
+    "LLM provider", duplicates="error", set_name=False
 )
 
 
