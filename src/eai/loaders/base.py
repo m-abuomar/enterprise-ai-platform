@@ -28,10 +28,10 @@ class DocumentLoader(ABC):
 
 
 # Keyed by lower-case file extension (".pdf"). The values are loader instances, one per class,
-# shared by every extension that class declares. A duplicate extension still replaces the
-# earlier loader silently (the behaviour before the shared Registry); 2.5.7 changes that.
+# shared by every extension that class declares. A duplicate extension raises ValueError
+# (since 2.5.7; before that it replaced the earlier loader silently).
 DOCUMENT_LOADERS: Registry[DocumentLoader] = Registry(
-    "document loader", duplicates="overwrite", set_name=False
+    "document loader", duplicates="error", set_name=False
 )
 
 

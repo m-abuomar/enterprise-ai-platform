@@ -5,10 +5,11 @@ connections and document loaders each keep their own Registry instance and regis
 same decorator: `@SOME_REGISTRY.register("name")`. Document loaders register through
 `add(extension, instance)` instead, because one loader serves several extensions.
 
-Two switches reproduce what each family did before this helper existed (no behaviour change):
+Two switches set what each registry does:
 
 - duplicates: "error" raises ValueError for a name that is already registered, "overwrite"
-  replaces it silently. LLM providers and document loaders still overwrite; 2.5.7 changes that.
+  replaces it silently. All six registries use "error" (since 2.5.7); "overwrite" is
+  still accepted and no registry uses it.
 - set_name: True also sets `cls.name` to the registered name (chunking, embeddings, vector DB).
 
 `kind` is the lower-case label used in the messages, for example "vector DB adapter":
