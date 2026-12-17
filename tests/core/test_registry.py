@@ -178,3 +178,11 @@ def test_the_duplicate_message_capitalises_only_the_first_letter_of_the_kind(kin
         registry.add("x", Plain)
 
     assert str(info.value) == expected
+
+
+def test_duplicates_raise_by_default():
+    registry = Registry("widget", set_name=False)
+    registry.add("k", Plain)
+
+    with pytest.raises(ValueError, match="Widget 'k' already registered"):
+        registry.add("k", Plain)

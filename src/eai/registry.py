@@ -9,7 +9,7 @@ Two switches set what each registry does:
 
 - duplicates: "error" raises ValueError for a name that is already registered, "overwrite"
   replaces it silently. All six registries use "error" (since 2.5.7); "overwrite" is
-  still accepted and no registry uses it.
+  still accepted and no registry uses it. "error" is the default.
 - set_name: True also sets `cls.name` to the registered name (chunking, embeddings, vector DB).
 
 `kind` is the lower-case label used in the messages, for example "vector DB adapter":
@@ -29,7 +29,7 @@ class Registry(Generic[T]):
         self,
         kind: str,
         *,
-        duplicates: Literal["error", "overwrite"],
+        duplicates: Literal["error", "overwrite"] = "error",
         set_name: bool,
     ) -> None:
         self.kind = kind
