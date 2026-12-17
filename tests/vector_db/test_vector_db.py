@@ -896,3 +896,39 @@ def test_chroma_adapter_get_all_sources_info_of_an_empty_collection_is_an_empty_
 def test_base_adapter_get_all_sources_info_raises_not_implemented():
     with pytest.raises(NotImplementedError):
         VectorDBAdapter(FakeEmbedder()).get_all_sources_info()
+
+
+def _qdrant_for_guard():
+    adapter = qdrant_module.QdrantAdapter(FakeEmbedder())
+    adapter.client = MagicMock()
+    adapter.collection_name = "capstone_docs"
+    return adapter
+
+
+def _pgvector_for_guard():
+    adapter = pgvector_module.PgvectorAdapter(FakeEmbedder())
+    adapter.conn = MagicMock()
+    adapter.table_name = "capstone_docs"
+    return adapter
+
+
+GUARD_CALLS = {
+    "query": lambda adapter: adapter.query("test query", k=1, doc_type="primary"),
+    "get_all_chunks": lambda adapter: adapter.get_all_chunks(doc_type="primary"),
+}
+
+
+@pytest.mark.parametrize("method", ["query", "get_all_chunks"])
+@pytest.mark.parametrize(
+    ("class_name", "build"),
+    [("QdrantAdapter", _qdrant_for_guard), ("PgvectorAdapter", _pgvector_for_guard)],
+)
+def test_the_doc_type_guard_names_the_class_and_the_method(class_name, build, method):
+    adapter = build()
+
+    with pytest.raises(NotImplementedError) as info:
+        GUARD_CALLS[method](adapter)
+
+    assert str(info.value) == (
+        f"{class_name}.{method}() does not support doc_type filtering (Chroma-only)"
+    )

@@ -127,11 +127,7 @@ class PgvectorAdapter(VectorDBAdapter):
         value, so comparison code can treat all three DBs uniformly.
         """
         self._check_k(k)
-        if doc_type is not None:
-            raise NotImplementedError(
-                "doc_type filtering is Chroma-only for v1 (comparison-only adapters not "
-                "extended — see notes/rag-v1-retrieval-generation-overview.md, 1.4.4 Decisions)"
-            )
+        self._reject_doc_type("query", doc_type)
 
         query_embedding = self.embedder.embed([query_text])[0]
 
@@ -192,8 +188,5 @@ class PgvectorAdapter(VectorDBAdapter):
         source, chunk_index FROM {table}, filtered by a doc_type
         column if one gets added — no doc_type column exists in the
         current schema (see _get_or_create_table()'s CREATE TABLE)."""
-        if doc_type is not None:
-            raise NotImplementedError(
-                "doc_type filtering is Chroma-only for v1 (see query()'s guard)"
-            )
+        self._reject_doc_type("get_all_chunks", doc_type)
         raise NotImplementedError("get_all_chunks() not implemented for PgvectorAdapter")

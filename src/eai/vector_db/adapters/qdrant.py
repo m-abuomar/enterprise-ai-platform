@@ -119,11 +119,7 @@ class QdrantAdapter(VectorDBAdapter):
         comparison code can treat all three DBs uniformly.
         """
         self._check_k(k)
-        if doc_type is not None:
-            raise NotImplementedError(
-                "doc_type filtering is Chroma-only for v1 (comparison-only adapters not "
-                "extended — see notes/rag-v1-retrieval-generation-overview.md, 1.4.4 Decisions)"
-            )
+        self._reject_doc_type("query", doc_type)
 
         query_embedding = self.embedder.embed([query_text])[0]
 
@@ -199,8 +195,5 @@ class QdrantAdapter(VectorDBAdapter):
         later: walk with with_payload=["chunk_id", "text", "source",
         "chunk_index"] and reconstruct Chunk objects, filtering on the
         payload's doc_type field if present."""
-        if doc_type is not None:
-            raise NotImplementedError(
-                "doc_type filtering is Chroma-only for v1 (see query()'s guard)"
-            )
+        self._reject_doc_type("get_all_chunks", doc_type)
         raise NotImplementedError("get_all_chunks() not implemented for QdrantAdapter")

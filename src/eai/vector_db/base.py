@@ -42,6 +42,17 @@ class VectorDBAdapter:
         if k > self.max_results:
             raise ValueError(f"k ({k}) exceeds max_results ({self.max_results}) for this adapter")
 
+    def _reject_doc_type(self, method: str, doc_type: str | None) -> None:
+        """Qdrant and pgvector call this first in query() and get_all_chunks(): doc_type
+        filtering is Chroma-only, because the two are comparison-only adapters (see
+        notes/rag-v1-retrieval-generation-overview.md, 1.4.4 Decisions). Chroma never calls
+        it."""
+        if doc_type is not None:
+            raise NotImplementedError(
+                f"{type(self).__name__}.{method}() does not support doc_type filtering "
+                "(Chroma-only)"
+            )
+
     def connect(self) -> None:
         raise NotImplementedError
 

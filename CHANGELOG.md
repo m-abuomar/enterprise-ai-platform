@@ -264,6 +264,7 @@ All notable changes to this project will be documented in this file.
 - Registry decorators replaced by one `register` name on each registry (for example `register_connection` is now `MCP_CONNECTIONS.register`); `register_loader` stays and calls `.add`. `normalize_doc_type` in `src/eai/mcp/server/tools.py` is now `none_if_empty`; the duplicate-name message of the connections registry reads `Connection 'x' already registered` (2.5.4)
 - `.github/workflows/dev-env.yml` uses `actions/checkout@v6`; GitHub showed no Node warning on the pull request page afterwards (2.5.3)
 - All six registries now raise `ValueError` on a duplicate name. `LLM_PROVIDERS` and `DOCUMENT_LOADERS` used to replace the earlier entry silently; they now use `duplicates="error"` like the chunking, embeddings, vector DB and MCP connection registries (`src/eai/registry.py`). A loader extension that two loaders claim now stops the import. `tests/core/test_duplicate_names.py` checks the six real registries (2.5.7)
+- The `doc_type` guard of the Qdrant and pgvector adapters is one method, `VectorDBAdapter._reject_doc_type`, and its `NotImplementedError` names the class and the method (for example `QdrantAdapter.query() does not support doc_type filtering (Chroma-only)`). The message no longer points to the 1.4.4 notes; that pointer is in the method's docstring. `tests/vector_db/test_vector_db.py` checks the four messages (2.5.7)
 
 ### Fixed
 - README clone instructions updated to use SSH — HTTPS clone fails with
