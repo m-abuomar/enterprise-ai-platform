@@ -46,6 +46,7 @@ import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.base import load_documents
+from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from eai.vector_db.adapters.pgvector import PgvectorAdapter
 from eai.vector_db.adapters.qdrant import QdrantAdapter
@@ -89,7 +90,7 @@ def _test_adapters(embedder):
 
 def _adapters_reachable():
     try:
-        embedder = get_embedding_provider_from_config()
+        embedder = get_embedding_provider_from_config(AppConfig.load())
         for adapter in _test_adapters(embedder):
             adapter.connect()
         return True
@@ -106,7 +107,7 @@ pytestmark = [
 @pytest.fixture(scope="module")
 def indexed_adapters():
     chunks = _build_chunks()
-    embedder = get_embedding_provider_from_config()
+    embedder = get_embedding_provider_from_config(AppConfig.load())
 
     adapters = _test_adapters(embedder)
     for adapter in adapters:

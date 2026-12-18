@@ -24,6 +24,7 @@ import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
 import eai.embeddings.providers  # noqa: F401 — registers embedding providers
 import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
 from eai.embeddings.base import get_embedding_provider_from_config
+from eai.settings import AppConfig
 from eai.vector_db.base import get_adapter, get_all_adapters
 
 DB_CHOICES = ["chroma", "qdrant", "pgvector", "all"]
@@ -35,7 +36,7 @@ def reset(db_name: str) -> None:
     right destructive operation for its DB (delete_collection,
     DROP TABLE, etc.) — this function doesn't need to know the
     difference."""
-    embedder = get_embedding_provider_from_config()
+    embedder = get_embedding_provider_from_config(AppConfig.load())
 
     adapters = get_all_adapters(embedder) if db_name == "all" else [get_adapter(db_name, embedder)]
 

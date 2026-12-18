@@ -19,6 +19,7 @@ import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
 import eai.embeddings.providers  # noqa: F401 — registers embedding providers
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
+from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from eai.vector_db.base import reconcile_source_chunks
 
@@ -31,7 +32,7 @@ def adapter():
     """Fresh, reset test collection for each test — reset() rather
     than relying on prior state, so this test is repeatable and
     doesn't depend on what a previous run left behind."""
-    embedder = get_embedding_provider_from_config()
+    embedder = get_embedding_provider_from_config(AppConfig.load())
     adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
 
     try:
