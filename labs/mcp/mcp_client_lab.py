@@ -25,7 +25,7 @@ import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.client.consumer import exception_leaves
-from eai.settings import DeploymentSettings
+from eai.settings import AppConfig, DeploymentSettings
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.mcp.server.mcp_server_fixture import CORPUS, QUESTION
 from tests.mcp.server.real_server_helpers import real_server_processes
@@ -56,7 +56,9 @@ def production_counts(client):
 
 
 def build_lab_collection():
-    adapter = ChromaAdapter(get_embedding_provider_from_config(), collection_name=LAB_COLLECTION)
+    adapter = ChromaAdapter(
+        get_embedding_provider_from_config(AppConfig.load()), collection_name=LAB_COLLECTION
+    )
     adapter.connect()
     chunks = [
         Chunk(

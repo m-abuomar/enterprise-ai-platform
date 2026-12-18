@@ -13,6 +13,7 @@ import eai.loaders.formats  # noqa: F401 — registers document loader plugins
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.base import load_documents
+from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.support.paths import FIXTURES_DIR
 
@@ -22,7 +23,7 @@ FIXTURE_DIR = str(FIXTURES_DIR / "sample_docs")
 
 @pytest.fixture(scope="module")
 def indexed_adapter():
-    embedder = get_embedding_provider_from_config()
+    embedder = get_embedding_provider_from_config(AppConfig.load())
     adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
 
     try:

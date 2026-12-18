@@ -19,8 +19,12 @@ in 1.2.2 notes as exactly the pattern to move away from).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 from eai.registry import Registry
+
+if TYPE_CHECKING:
+    from eai.settings import AppConfig
 
 
 class EmbeddingProvider(ABC):
@@ -81,7 +85,7 @@ _DEFAULT_MODEL_NAMES = {
 }
 
 
-def get_embedding_provider_from_config(config=None) -> EmbeddingProvider:
+def get_embedding_provider_from_config(config: AppConfig) -> EmbeddingProvider:
     """Resolve the embedding provider from AppConfig (config.yml),
     with a correct per-provider default model name if
     config.embedding.model_name isn't set. Single source of truth for
@@ -95,15 +99,10 @@ def get_embedding_provider_from_config(config=None) -> EmbeddingProvider:
     version-controlled config rather than .env. See
     notes/embeddings-chunking-overview.md, 1.2.6 Decisions.
 
-    `config` defaults to AppConfig.load() if not passed explicitly —
-    accepting it as a parameter (rather than always loading internally)
-    keeps this testable without needing a real config.yml on disk.
+    `config` is required (since 2.5.7; before that it defaulted to AppConfig.load()). Every
+    caller passes it, so this function never reads config.yml itself and stays testable
+    without a config.yml on disk.
     """
-    from eai.settings import AppConfig
-
-    if config is None:
-        config = AppConfig.load()
-
     provider_name = config.embedding.provider
     model_name = config.embedding.model_name or _DEFAULT_MODEL_NAMES.get(provider_name, "")
     return get_embedding_provider(provider_name, model_name=model_name)

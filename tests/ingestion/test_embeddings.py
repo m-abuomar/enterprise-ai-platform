@@ -193,28 +193,8 @@ def test_get_embedding_provider_from_config_explicit_model_name_overrides_defaul
     assert captured["kwargs"]["model_name"] == "mxbai-embed-large"
 
 
-def test_get_embedding_provider_from_config_none_loads_app_config(monkeypatch):
-    """config=None must trigger AppConfig.load() rather than silently
-    using bare defaults some other way — this is the path every real
-    call site (rag/pipeline.py etc.) relies on when it doesn't pass
-    an explicit config."""
-    sentinel_config = AppConfig(
-        embedding=EmbeddingConfig(provider="ollama", model_name="sentinel-model")
-    )
-    fake_load = MagicMock(return_value=sentinel_config)
-    monkeypatch.setattr(AppConfig, "load", fake_load)
-
-    captured = {}
-
-    def fake_get_embedding_provider(name, **kwargs):
-        captured["name"] = name
-        captured["kwargs"] = kwargs
-        return MagicMock()
-
-    monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-
-    embeddings_module.get_embedding_provider_from_config(config=None)
-
-    fake_load.assert_called_once()
-    assert captured["name"] == "ollama"
-    assert captured["kwargs"]["model_name"] == "sentinel-model"
+def test_get_embedding_provider_from_config_requires_the_config():
+    """The config is a required argument (2.5.7): calling without one is a TypeError, and
+    AppConfig.load() is not reached from here."""
+    with pytest.raises(TypeError):
+        embeddings_module.get_embedding_provider_from_config()

@@ -13,6 +13,7 @@ from mcp import StdioServerParameters
 import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
+from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.support.paths import SRC
 
@@ -60,7 +61,9 @@ CORPUS = [
 
 
 def build_fixture_collection():
-    adapter = ChromaAdapter(get_embedding_provider_from_config(), collection_name=COLLECTION)
+    adapter = ChromaAdapter(
+        get_embedding_provider_from_config(AppConfig.load()), collection_name=COLLECTION
+    )
     adapter.connect()
     adapter.reset()
     chunks = [

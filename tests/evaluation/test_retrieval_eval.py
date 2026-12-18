@@ -79,7 +79,7 @@ def test_golden_set_matches_the_corpus():
 def adapter():
     """The corpus indexed into a dedicated collection (never production capstone_docs)."""
     adapter = ChromaAdapter(
-        get_embedding_provider_from_config(), collection_name=TEST_COLLECTION_NAME
+        get_embedding_provider_from_config(AppConfig.load()), collection_name=TEST_COLLECTION_NAME
     )
     try:
         adapter.connect()

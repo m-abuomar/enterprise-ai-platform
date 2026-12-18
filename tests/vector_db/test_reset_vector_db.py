@@ -29,7 +29,9 @@ def fakes(monkeypatch):
         asked["all"] += 1
         return [FakeAdapter(name, log) for name in ("chroma", "qdrant", "pgvector")]
 
-    monkeypatch.setattr(reset_vector_db, "get_embedding_provider_from_config", lambda: "embedder")
+    monkeypatch.setattr(
+        reset_vector_db, "get_embedding_provider_from_config", lambda _config: "embedder"
+    )
     monkeypatch.setattr(reset_vector_db, "get_adapter", get_adapter)
     monkeypatch.setattr(reset_vector_db, "get_all_adapters", get_all_adapters)
     return log, asked
@@ -73,7 +75,7 @@ def test_a_failing_reset_is_not_reported_as_complete(monkeypatch, capsys):
         def reset(self):
             raise RuntimeError("db down")
 
-    monkeypatch.setattr(reset_vector_db, "get_embedding_provider_from_config", lambda: None)
+    monkeypatch.setattr(reset_vector_db, "get_embedding_provider_from_config", lambda _config: None)
     monkeypatch.setattr(reset_vector_db, "get_adapter", lambda name, e: Broken(name, []))
 
     with pytest.raises(RuntimeError, match="db down"):

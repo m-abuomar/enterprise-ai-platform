@@ -89,12 +89,13 @@ try:
     import eai.embeddings.providers.ollama  # noqa: F401
     import eai.embeddings.providers.sentence_transformers  # noqa: F401
     from eai.embeddings.base import get_embedding_provider, get_embedding_provider_from_config
+    from eai.settings import AppConfig
 
     override = os.environ.get("SMOKE_EMBEDDING")
     if override:
         emb = get_embedding_provider("sentence_transformers", model_name=override)
     else:
-        emb = get_embedding_provider_from_config()
+        emb = get_embedding_provider_from_config(AppConfig.load())
     name = getattr(emb, "model_name", "?")
     print(f"ok   embedding provider builds: {type(emb).__name__} model={name} dim={emb.dimension}")
 except Exception as exc:

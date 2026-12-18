@@ -76,7 +76,7 @@ def indexed_adapter():
     """Index notes/ into a dedicated test collection via ChromaAdapter,
     skip if Chroma unreachable. Returns the connected adapter, not a
     raw collection object — tests call adapter.query() directly."""
-    embedder = get_embedding_provider_from_config()
+    embedder = get_embedding_provider_from_config(AppConfig.load())
     adapter = ChromaAdapter(embedder, collection_name=TEST_COLLECTION_NAME)
 
     try:
