@@ -19,7 +19,7 @@ in 1.2.2 notes as exactly the pattern to move away from).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from eai.registry import Registry
 
@@ -31,6 +31,9 @@ class EmbeddingProvider(ABC):
     """Common interface every embedding provider implements."""
 
     name: str
+    # True when the model comes from the Hugging Face cache (HF_HOME): `make hf-cache-fill`
+    # and `make deploy-cache-fill` download it. Providers that call a server leave it False.
+    uses_hf_cache: ClassVar[bool] = False
 
     @property
     @abstractmethod

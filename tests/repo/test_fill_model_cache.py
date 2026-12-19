@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from huggingface_hub import constants
 
+from eai.embeddings.base import EMBEDDING_PROVIDERS
 from eai.scripts import fill_model_cache
 from eai.settings import AppConfig
 from eai.settings.sections import EmbeddingConfig, RerankerConfig
@@ -68,3 +69,19 @@ def test_another_embedding_provider_loads_only_the_reranker(loads, monkeypatch, 
     out = capsys.readouterr().out
     assert "both models cached" not in out
     assert "embedding provider is ollama" in out
+
+
+def test_only_the_hugging_face_provider_has_the_flag():
+    assert EMBEDDING_PROVIDERS.get("sentence_transformers").uses_hf_cache is True
+    assert EMBEDDING_PROVIDERS.get("ollama").uses_hf_cache is False
+
+
+def test_an_unknown_embedding_provider_stops_with_the_available_names(loads, monkeypatch, capsys):
+    use_config(monkeypatch, AppConfig(embedding=EmbeddingConfig(provider="nope")))
+
+    assert fill_model_cache.main() == 1
+
+    assert loads == []
+    err = capsys.readouterr().err
+    assert "unknown embedding provider 'nope'" in err
+    assert "sentence_transformers" in err

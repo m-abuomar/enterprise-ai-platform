@@ -14,6 +14,8 @@ from eai.embeddings.base import EMBEDDING_PROVIDERS, EmbeddingProvider
 
 @EMBEDDING_PROVIDERS.register("sentence_transformers")
 class SentenceTransformerEmbeddings(EmbeddingProvider):
+    uses_hf_cache = True
+
     def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
         self.model_name = model_name
         # Explicit instance attribute, constructed here — NOT a lazy
