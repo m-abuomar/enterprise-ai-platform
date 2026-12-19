@@ -628,6 +628,7 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
 | `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
+| `make deploy-cache-fill` | downloads both models into the `hf-cache` volume on the VM, using the names in `config.yml`; needs internet and `HF_HUB_OFFLINE` unset, so run it before `offline-on` |
 | `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
 | `make deploy-status` | shows containers, memory, swap and disk |
 | `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, memory) and exits non-zero on failure |
@@ -638,7 +639,7 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make vm-ip [VM_NAME=<name>]` | prints the public IP of a running instance (the first VM without a name) |
 | `make vm-env VM_ACTION=init\|offline-on\|offline-off\|keys [VM_NAME=<name>]` | manages `~/eai/.env` on the VM without showing secrets: `init` prompts for the Cloudflare account ID and token (hidden) and refuses if `.env` exists; `offline-on` adds `HF_HUB_OFFLINE=1` and refuses unless both models are cached; `offline-off` removes it; `keys` prints key names only |
 
-Order for a new VM: `make vm-launch VM_NAME=<name>` (only for a VM other than the first), `make deploy-stack VM_NAME=<name>`, `make vm-env VM_ACTION=init VM_NAME=<name>` (one-time setup, next part), `make deploy-index VM_NAME=<name>`, one `make deploy-query VM_NAME=<name> QUESTION='...'` while offline mode is still off so the reranker model is cached, `make vm-env VM_ACTION=offline-on VM_NAME=<name>`, then `make deploy-smoke VM_NAME=<name>`. For the first VM, leave out `VM_NAME`.
+Order for a new VM: `make vm-launch VM_NAME=<name>` (only for a VM other than the first), `make deploy-stack VM_NAME=<name>`, `make vm-env VM_ACTION=init VM_NAME=<name>` (one-time setup, next part), `make deploy-index VM_NAME=<name>`, `make deploy-cache-fill VM_NAME=<name>` while offline mode is still off, `make vm-env VM_ACTION=offline-on VM_NAME=<name>`, then `make deploy-smoke VM_NAME=<name>`. For the first VM, leave out `VM_NAME`.
 
 `config.yml` and `notes/` are baked into the image, so a change to either needs `make deploy-image` before it reaches the VM.
 
@@ -650,9 +651,11 @@ The Cloudflare token is created by hand; everything else below uses `make` targe
 
 **2. Write `~/eai/.env`.** Run `make vm-env VM_ACTION=init` (with `VM_NAME=<name>` if needed). It asks for the account ID and the token at hidden prompts and writes four keys with mode 600: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EAI_LLM_PROVIDER=cloudflare` and `EAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct`. It refuses if `.env` already exists. `make vm-env VM_ACTION=keys` prints the key names only. `make deploy-sync` never overwrites this file, and Compose reads it because every command runs from `~/eai`.
 
-**3. Index, cache the reranker, then switch to offline mode.** Run `make deploy-index` with `HF_HUB_OFFLINE` unset, so the models download into the `hf-cache` volume (7m39s on the second VM, cold). Then run one `make deploy-query QUESTION='...'` while offline mode is still off. Only then run `make vm-env VM_ACTION=offline-on`, which adds `HF_HUB_OFFLINE=1` and refuses unless both models are in `hf-cache` (`FORCE=1` overrides). Offline mode cannot download models, so setting it earlier makes model loads fail.
+**3. Index, fill the model cache, then switch to offline mode.** Run `make deploy-index` with `HF_HUB_OFFLINE` unset, so the models download into the `hf-cache` volume (7m39s on the second VM, cold). Then run `make deploy-cache-fill` while offline mode is still off: it loads the embedding model and the reranker with the names in `config.yml`, so both are in `hf-cache`. Only then run `make vm-env VM_ACTION=offline-on`, which adds `HF_HUB_OFFLINE=1` and refuses unless both models are in `hf-cache` (`FORCE=1` overrides). Offline mode cannot download models, so setting it earlier makes model loads fail.
 
 What was observed on the second VM: right after indexing, with offline mode on, a query failed loading the reranker model (`cross-encoder/ms-marco-MiniLM-L-6-v2`); after one query with offline mode off, the same query passed and both models were in `hf-cache`. The cache was not listed before that query, so whether indexing alone caches the reranker was not checked. `make deploy-smoke` now loads both models, so it fails in this situation.
+
+`make deploy-cache-fill` (2.5.7) was run once on each VM, with offline mode switched off first and on again after. On the first VM it printed `both models cached` in 2m8s (whether the cache already held the models was not checked). On the second VM the `hub` and `xet` folders of the `hf-cache` volume were moved aside first; the run took 3m25s and left a new `hub` folder with both models, the same size (176 MB) as the old one, and `offline-on` and `make deploy-smoke` then passed. Single runs. Not tested: a VM with a brand-new volume.
 
 **Eval on the VM (optional).** Create the results folder once, owned by the container user (uid 1000; the login user is uid 1001, so `sudo` is needed):
 
@@ -722,7 +725,7 @@ make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0   # streamable HT
 ```
 Set-up (imports and the embedder) ended 16 to 43 s after the start in the single starts recorded outside the full test run. It runs in a background thread: the server answers `server/discover` before it has finished (seen with Goose over stdio), a tool or resource call that arrives earlier waits for it, up to `--setup-wait SECONDS` (default 600), and a failed set-up is logged as `cannot start: <Type>: <reason>` and returned by every call. HTTP mode needs a terminal (no `-T`); to reach the server from the host terminal use `MCP_HOST=0.0.0.0`. Details, limits and the HTTP bind behaviour: `notes/mcp-integration-overview.md`. The MCP Inspector is covered under "Inspect it" below.
 
-Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`), but there is no VM version of `make hf-cache-fill` yet; on the VM the cache is filled by running `make deploy-index` online first (see the VM section). Figures and caveats: `notes/mcp-integration-overview.md`.
+Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`) and its own fill step, `make deploy-cache-fill` (see the VM section). Figures and caveats: `notes/mcp-integration-overview.md`.
 
 | Tool | Inputs | Returns |
 |---|---|---|

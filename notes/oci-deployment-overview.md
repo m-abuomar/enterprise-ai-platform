@@ -282,7 +282,7 @@ Things to know (read from the code, not tested in 2.5.6):
 - The model list (`MODELS` in the script) is a second copy of `HF_MODELS` in the Makefile. The comments in both files say to keep them in step, and nothing checks it. It must also match `reranker.model_name` in `config.yml` and the embedding model of the index.
 - The script has no `set -e`; failures are handled by explicit checks.
 - `init` was tested in 1.8.7 only through its refusal path (see 1.8.7 under Test Results); this note does not record a test of the other actions.
-- Open: there is no VM version of `make hf-cache-fill`. It was moved from 2.4.7 to Story 2.5 and no sub-task has it yet. Today the cache is filled by running `make deploy-index` online before `offline-on` (README, VM section, step 3).
+- Open: there is no VM version of `make hf-cache-fill`. It was moved from 2.4.7 to Story 2.5 and no sub-task has it yet. Today the cache is filled by running `make deploy-index` online before `offline-on` (README, VM section, step 3). Done in 2.5.7: `make deploy-cache-fill` (README, VM section, step 3).
 
 ## Known Limitations
 
