@@ -104,3 +104,26 @@ Request sent from inside the container (`docker exec` into a container named hos
 | 0.0.0.0 | 406 (server answered) | 406 (server answered) |
 
 This confirms the Q2 code reading by measurement. Not tested: localhost:* and [::1]:* as bind values, and any foreign Host other than example.com.
+
+### Item 3: abandoned ask and client disconnect
+
+Measured 2026-12-20. All figures are single runs. The client was always `python -m eai.mcp.client --question "What is the capstone project?" --url <url> --ask-timeout 1` run in the app container; it exited with code 4 each time. The question text differs from the 2026-12-11 run.
+
+**3a. Real server, repeat of the 2026-12-11 test.** Server: `make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0`, url http://127.0.0.1:3001/mcp.
+- Run 1 (the ask arrived while set-up was still running; the server log had no timestamps): the client exited 4 at 07:54:22. The server log then went through the Chroma query, an embedder batch, the reranker load and two reranker batches, and ended with `POST http://host.docker.internal:11434/api/chat "HTTP/1.1 200 OK"`. The reply text was not seen.
+- Run 2 (server ready; each server log line stamped with the host `date` in a pipe): set-up ended 08:01:33.088, the client started 08:01:54.387, its two POSTs were answered at 08:01:55.39, and the client command had returned by 08:01:56.579. The cold reranker load ran from about 08:01:56 to 08:02:05. The model call returned 200 OK at 08:02:48.216, at least 51.6 s after the client command returned. The model request start is not logged; counted from the end of the reranker batches (about 08:02:07, inferred) the call took roughly 40 s. The reply text was not seen. The cold reranker load is included; a warm run was not measured.
+- The wall-clock figures in 3a have no monotonic cross-check (see the clock note below).
+
+**3b. Which protocol path serves the ask.**
+- Captured against a fake listener on 127.0.0.1:3010 that answered `{}` to every request: the first POST was `server/discover` (245 bytes) with `mcp-protocol-version: 2026-07-28` and `mcp-method: server/discover`; the second was `initialize` (152 bytes, protocolVersion 2025-11-25) with no protocol-version header. These are the two POSTs that notes/repository-review-overview.md did not trace. The client exited 4 with `MCPError: Failed to parse JSON response`.
+- Read in code, SDK mcp 2.3.0: in mcp_types/version.py HANDSHAKE_PROTOCOL_VERSIONS holds 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25, and MODERN_PROTOCOL_VERSIONS holds 2026-07-28. In streamable_http_manager.py (lines 185 to 205) a request with a header value outside the handshake set goes to handle_modern_request; everything else goes to the 2025 paths. In _streamable_http_modern.py (lines 488 to 495) watch_disconnect cancels the task group on http.disconnect.
+- The protocol-version header on the `ask` request itself was not captured; the fake listener never got that far. That the ask used 2026-07-28 is inferred from the cancel in 3c.
+
+**3c. Lab: does a disconnect cancel the handler.** labs/mcp/mcp_disconnect_lab.py registers a stand-in `ask` tool that only waits 20 s and logs. Run in the app container: `docker compose exec app python labs/mcp/mcp_disconnect_lab.py --mode <async|sync> --port 3011`, with the real client against http://127.0.0.1:3011/mcp. Lab log lines are in UTC (the host is UTC+11).
+- async tool: started 21:22:03.221, `CANCELLED after 1.00 s` at 21:22:04.223. It never reached 20 s.
+- sync tool (a plain def, run in a worker thread as run_ask is): not stopped. The ticks ran to 20/20 and `finished after 20.01 s` (monotonic) was logged about 21.9 s after the client command returned (21:33:46.404). A plain def cannot log a cancel, so whether the handler task was cancelled is not known; only that the work went on.
+- Both tools are stand-ins. The real run_ask was not run under the lab; 3a shows what it does.
+
+**Clock note (unexplained).** In the sync run the ticks are 1 s apart except between tick 14 (21:33:59.273) and tick 15 (21:34:03.322), a gap of 4.05 s. The same run's monotonic timer says 20.01 s in total while the logged wall-clock times span 23.05 s, so the wall clock stepped forward by about 3 s and the work did not pause. The cause was not tested (a WSL clock sync is a candidate).
+
+**Outcome.** The server does not stop an abandoned ask: seen on the real server on 2026-12-11 and twice on 2026-12-20, and on the sync stand-in. A disconnect does cancel an async handler (stand-in), but not work running in a thread. Cancelling the handler on disconnect, one of the candidate fixes in Q3, would therefore not stop a plain-def run_ask by itself (shown on the stand-in; a fix would need testing on run_ask). A server-side time limit is the other candidate. Neither was tried.
