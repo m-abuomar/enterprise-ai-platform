@@ -67,3 +67,40 @@ Every figure states how it was measured. Single runs are labelled. Unexplained r
 - Which second machine is used, and whether it has the SSH key and the client.
 - The OCI security list and firewall rules (not read).
 - Part 2 (authentication in front) waits for the security stage.
+
+## 2.6.2 Lab results: items 1 and 2
+
+Measured 2026-12-20. All figures are single runs unless stated. Lab script: labs/mcp/mcp_http_host_lab.py, run in one-off containers with `docker compose run --rm --no-deps -p <publish> app python labs/mcp/mcp_http_host_lab.py --host <bind> --port 3001`. docker-compose.yml and src/ were not changed. SDK mcp 2.3.0.
+
+### Conditions
+- WSL kernel 6.18.58.1-microsoft-standard-WSL2, networking mode `nat` (no networkingMode line in .wslconfig), WSL address 172.18.199.135.
+- Docker Desktop, server 29.10.1.
+- Laptop Wi-Fi address 192.168.0.9 (172.18.192.1 is the WSL virtual adapter).
+- Same-host client: curl in WSL to 127.0.0.1. Windows client: curl.exe in PowerShell to 127.0.0.1. Second device: a phone on the same Wi-Fi, Chrome, opening http://192.168.0.9:<port>/mcp.
+- No Windows firewall change was made. The firewall was not tested directly for rows 1 to 3.
+
+### Item 1: bind and publish combinations
+
+| # | Bind in container | Publish | Same host (WSL) | Windows program | Phone (Wi-Fi) |
+|---|---|---|---|---|---|
+| 1 | 127.0.0.1 | 127.0.0.1:3002 | reset (curl exit 56) | empty reply (curl exit 52) | not reached (Chrome: site can't be reached) |
+| 2 | 0.0.0.0 | 127.0.0.1:3003 | reached (400 in server log, curl exit 0) | reached (http_code 400) | not reached (Chrome: site can't be reached) |
+| 3 | 127.0.0.1 | 0.0.0.0:3004 | reset (curl exit 56) | empty reply (curl exit 52) | connected, no data (ERR_EMPTY_RESPONSE) |
+| 4 | 0.0.0.0 | 0.0.0.0:3005 | reached (400 in server log, curl exit 0) | reached (http_code 400) | reached (JSON-RPC error, Missing session ID) |
+
+- For the same-host rows 2 and 4 the 400 comes from the server log; the http_code line of curl was not captured.
+- The bind inside the container decides whether anything answers. The publish address decides whether the phone can connect at all: 127.0.0.1 gave "can't be reached" (rows 1 and 2), 0.0.0.0 gave a connection (rows 3 and 4).
+- Only 127.0.0.1 and 0.0.0.0 were tested as bind addresses.
+
+Unexplained: on rows 1 and 3 (same container setup) the WSL client got `Connection reset by peer` (exit 56) while the Windows client got `Empty reply from server` (exit 52). The cause was not tested.
+
+### Item 2: Host header
+
+Request sent from inside the container (`docker exec` into a container named hostlab, Python urllib to 127.0.0.1:3001/mcp, Host header set by hand). urllib sends no Accept header, so a request that passes the Host check gets 406 "Not Acceptable". The 400 seen with curl and the browser is a different rejection. Both mean the Host check let the request through.
+
+| Bind | Host 127.0.0.1:3001 | Host example.com |
+|---|---|---|
+| 127.0.0.1 | 406 (server answered) | 421 "Invalid Host header" |
+| 0.0.0.0 | 406 (server answered) | 406 (server answered) |
+
+This confirms the Q2 code reading by measurement. Not tested: localhost:* and [::1]:* as bind values, and any foreign Host other than example.com.
