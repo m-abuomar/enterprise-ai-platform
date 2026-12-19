@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end hf-cache-fill
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end hf-cache-fill
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -39,6 +39,7 @@ help:
 	@echo "  deploy-sync   - Copy docker-compose.prod.yml to the VM"
 	@echo "  deploy-up     - Start Chroma on the VM (the production stack)"
 	@echo "  deploy-index  - Index notes/ into Chroma on the VM (takes several minutes)"
+	@echo "  deploy-cache-fill - Download both models into the hf-cache volume on the VM (needs internet; offline mode must be off)"
 	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
 	@echo "  deploy-status - Show VM containers, memory, swap and disk"
 	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, memory"
@@ -195,6 +196,13 @@ deploy-up: deploy-sync
 deploy-index:
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
 
+# Downloads both models into the hf-cache volume on the VM (needs internet; HF_HUB_OFFLINE must be
+# unset, so run it before `make vm-env VM_ACTION=offline-on`). It runs the same module as
+# hf-cache-fill, which reads the model names from config.yml, so the image on the VM must be
+# built after eai.scripts.fill_model_cache was added (make deploy-image).
+deploy-cache-fill:
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.fill_model_cache'
+
 deploy-query:
 	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag_query --question "$(QUESTION)"'
@@ -261,10 +269,11 @@ mcp-server:
 	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST)) $(if $(filter true,$(MCP_OFFLINE)),--offline)
 
 # Downloads both models into the hf-cache volume (needs internet). The volume is shared by
-# every Python process in the app container, not only the MCP server. The names must match
-# HF_MODELS above. It does not check that a download finished.
+# every Python process in the app container, not only the MCP server. The names come from
+# config.yml (eai.scripts.fill_model_cache); HF_MODELS above must still match them. It loads
+# each model, so a model that cannot be loaded stops it with an error.
 hf-cache-fill:
-	@docker compose exec -T app python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('all-MiniLM-L6-v2'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2'); print('both models cached')" </dev/null
+	@docker compose exec -T app python -m eai.scripts.fill_model_cache </dev/null
 
 # One question through the MCP server's tools (needs `make up`). Each run starts its own
 # server (about 30 s), and ask calls the model. MCP_COLLECTION points the server at another
