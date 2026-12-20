@@ -117,7 +117,7 @@ Measured 2026-12-20. All figures are single runs. The client was always `python 
 **3b. Which protocol path serves the ask.**
 - Captured against a fake listener on 127.0.0.1:3010 that answered `{}` to every request: the first POST was `server/discover` (245 bytes) with `mcp-protocol-version: 2026-07-28` and `mcp-method: server/discover`; the second was `initialize` (152 bytes, protocolVersion 2025-11-25) with no protocol-version header. These are the two POSTs that notes/repository-review-overview.md did not trace. The client exited 4 with `MCPError: Failed to parse JSON response`.
 - Read in code, SDK mcp 2.3.0: in mcp_types/version.py HANDSHAKE_PROTOCOL_VERSIONS holds 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25, and MODERN_PROTOCOL_VERSIONS holds 2026-07-28. In streamable_http_manager.py (lines 185 to 205) a request with a header value outside the handshake set goes to handle_modern_request; everything else goes to the 2025 paths. In _streamable_http_modern.py (lines 488 to 495) watch_disconnect cancels the task group on http.disconnect.
-- The protocol-version header on the `ask` request itself was not captured; the fake listener never got that far. That the ask used 2026-07-28 is inferred from the cancel in 3c.
+- The protocol-version header on the `ask` request itself was not captured; the fake listener never got that far. That the ask used 2026-07-28 is inferred from the cancel in 3c; it was measured later in 3d.
 
 **3c. Lab: does a disconnect cancel the handler.** labs/mcp/mcp_disconnect_lab.py registers a stand-in `ask` tool that only waits 20 s and logs. Run in the app container: `docker compose exec app python labs/mcp/mcp_disconnect_lab.py --mode <async|sync> --port 3011`, with the real client against http://127.0.0.1:3011/mcp. Lab log lines are in UTC (the host is UTC+11).
 - async tool: started 21:22:03.221, `CANCELLED after 1.00 s` at 21:22:04.223. It never reached 20 s.
@@ -160,3 +160,20 @@ What this shows:
 - The direct 3001 test cannot tell a loopback bind from a filter, because the listener was on loopback.
 
 Not tested: the real MCP server through the tunnel (item 4b), a long-lived tunnel, a client other than the laptop, a listener on 0.0.0.0 on the VM. Not read: the OCI security list and the VM's firewall rules.
+
+### Item 3d: the protocol-version header on the real `ask` request (measured)
+
+Measured 2026-12-20, single run. The real server was started with `make mcp-server MCP_TRANSPORT=streamable-http` (bind 127.0.0.1) and was ready before the client started. The proxy lab (labs/mcp/mcp_http_proxy_lab.py) ran in the app container on 127.0.0.1:3002 forwarding to 3001, and the real client ran through it with no `--ask-timeout`: `python -m eai.mcp.client --question "What is the capstone project?" --url http://127.0.0.1:3002/mcp`. Proxy log times are UTC.
+- Three POSTs, all with `mcp-protocol-version: 2026-07-28`: `server/discover` (245 bytes), `tools/list` (240 bytes) and `tools/call` (310 bytes, `mcp-name: ask`, arguments only `{"question": "What is the capstone project?"}`). No `initialize` was sent.
+- So the `ask` request takes the modern path (measured). This replaces the inference in 3b and 3c.
+- The reply to the `ask` came after 59.88 s (02:58:45 to 02:59:52): status 200, `content-type: text/event-stream`, 5191 bytes, beginning with three `: ping` comment lines before the `message` event. The server was fresh, so the cold reranker load is included; the time was not split between retrieval, rerank and the model call. The proxy reads each reply in full, so when the pings were sent is not known, and the ping interval value was not read.
+- Read in the SDK code (_streamable_http_modern.py): the pings exist so that a proxy's idle-read timeout cannot close the stream, and on this path a closed stream cancels the handler. A proxy in front of the server therefore has to allow a long response and must not buffer it.
+- The client exited 0. The answer said the context does not state what the capstone project is, with three sources. The answer quality was not evaluated.
+
+### Item 3e: processes left behind in the app container
+
+Observed 2026-12-20, found when a new `make mcp-server MCP_TRANSPORT=streamable-http` failed with `[Errno 98] address already in use` on 127.0.0.1:3001.
+- PID 23002, `python -m eai.mcp.server --transport streamable-http --port 3001 --host 0.0.0.0`, was the server from the timestamped run of 3a, started with `make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0` through a pipe that stamped each line with `date`. Whether Ctrl+C was pressed on it is not recorded.
+- PID 23154, `python -`, was the only other Python process, and port 3010 was in LISTEN state. This matches the fake capture listener of 3b, started with `docker compose exec -T app python -` and a heredoc. The link between the PID and the socket is inferred from the process form and the port number.
+- Both were stopped with `kill` (SIGTERM) and were gone afterwards; nothing was listening on 3001 or 3010.
+- A later server started without a pipe and without `-T` stopped cleanly on Ctrl+C (`stopped by Ctrl+C`, `Finished server process`) and left nothing behind. The cause of the earlier survivals was not tested; the Makefile comment already records that servers started with `-T` kept running after Ctrl+C in 2.3.4.
