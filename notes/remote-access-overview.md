@@ -127,3 +127,36 @@ Measured 2026-12-20. All figures are single runs. The client was always `python 
 **Clock note (unexplained).** In the sync run the ticks are 1 s apart except between tick 14 (21:33:59.273) and tick 15 (21:34:03.322), a gap of 4.05 s. The same run's monotonic timer says 20.01 s in total while the logged wall-clock times span 23.05 s, so the wall clock stepped forward by about 3 s and the work did not pause. The cause was not tested (a WSL clock sync is a candidate).
 
 **Outcome.** The server does not stop an abandoned ask: seen on the real server on 2026-12-11 and twice on 2026-12-20, and on the sync stand-in. A disconnect does cancel an async handler (stand-in), but not work running in a thread. Cancelling the handler on disconnect, one of the candidate fixes in Q3, would therefore not stop a plain-def run_ask by itself (shown on the stand-in; a fix would need testing on run_ask). A server-side time limit is the other candidate. Neither was tried.
+
+### Item 4a: SSH tunnel from the laptop to the VM, no new open port
+
+Measured 2026-12-20. All figures are single runs. Client: the laptop (the machine that also runs the local stack), over the internet to the Terraform-managed VM (952 MB RAM, kernel 7.0.0-1013-oracle). The VM address is not written here. A stand-in listener was used, not the MCP server: item 4b (the real server through the tunnel) is not done, because no MCP server exists on the VM (Q4).
+
+Method: one SSH session opened the tunnel and ran the listener on the VM.
+`ssh -t -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -L 3021:127.0.0.1:3001 ubuntu@<vm-ip> 'cd "$(mktemp -d)" && echo tunnel-test > index.txt && exec python3 -m http.server 3001 --bind 127.0.0.1'`
+The local end is port 3021, not 3001, because the compose app container already publishes 127.0.0.1:3001 on the laptop.
+
+| Check | Result |
+|---|---|
+| `curl -sS -m 5 http://127.0.0.1:3021/index.txt` on the laptop, through the tunnel | body `tunnel-test`, http_code 200, curl exit 0 |
+| The listener's own log on the VM | one request, `GET /index.txt` 200, from 127.0.0.1, 21:47:09 (VM clock, UTC) |
+| `curl -sS -m 5 http://<vm-ip>:3001/` on the laptop, direct | timed out after 5000 ms, http_code 000, curl exit 28 |
+| `ss -ltn` on the VM, filtered for 3001, during the test | LISTEN on 127.0.0.1:3001 only |
+| the same `ss` after Ctrl+C | nothing on 3001 |
+
+Port reach test from the laptop, nothing opened or changed on the VM: `timeout 5 bash -c "</dev/tcp/<vm-ip>/<port>"`.
+
+| Port | Exit | On the VM at the time |
+|---|---|---|
+| 22 | 0 (answered) | sshd on all interfaces |
+| 111 | 124 (no answer in 5 s) | listening on all interfaces (an OS service, not ours) |
+| 3001 | 124 (no answer in 5 s) | nothing listening |
+
+VM seen before the test (one snapshot, not the item 5 baseline): `ss -ltn` showed 22 and 111 on all interfaces and 53 on loopback only; `docker ps` showed only eai-prod-chroma-1 (up 7 weeks, healthy, port 8000/tcp not published); `free -m` showed 952 MB total, 288 used, 663 available, swap 2047 total and 155 used; `~/eai` held docker-compose.prod.yml, disk-test.log, eval-first.log, eval-full.log and results.
+
+What this shows:
+- The tunnel reached a service bound to the VM's loopback, and the VM needed only the SSH port that was already open. The only request the listener logged came from 127.0.0.1 on the VM, which is how a tunnelled connection arrives.
+- Inferred, not tested: port 111 listens on all interfaces on the VM but gave no answer from the laptop, so something in front of it filters it (the OCI security list or a firewall on the VM). Which layer is not identified. The 3001 timeout fits the same filtering, but a port with nothing listening could not show it alone.
+- The direct 3001 test cannot tell a loopback bind from a filter, because the listener was on loopback.
+
+Not tested: the real MCP server through the tunnel (item 4b), a long-lived tunnel, a client other than the laptop, a listener on 0.0.0.0 on the VM. Not read: the OCI security list and the VM's firewall rules.
