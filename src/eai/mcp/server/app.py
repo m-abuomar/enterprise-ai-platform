@@ -13,6 +13,7 @@ import os
 import sys
 
 from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
 from eai.mcp.server.context import PendingContext, build_context
@@ -21,7 +22,24 @@ DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 DEFAULT_SETUP_WAIT = 600.0  # seconds a call waits for the set-up
 
+# Host and Origin names the server accepts over streamable-http, whatever --host says.
+# The SDK turns this check on by itself only for a loopback bind, so a 0.0.0.0 bind
+# (needed inside a container) answered any Host (measured in 2.6.2). The server is
+# published on 127.0.0.1 only and reached through an SSH tunnel, so loopback names are
+# the only legitimate ones. Fixed on purpose: no flag until a real hostname needs one.
+ALLOWED_HOSTS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+ALLOWED_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+
 log = logging.getLogger("eai.mcp.server")
+
+
+def transport_security() -> TransportSecuritySettings:
+    """The Host and Origin check, on for every bind address."""
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=list(ALLOWED_HOSTS),
+        allowed_origins=list(ALLOWED_ORIGINS),
+    )
 
 
 def create_server(context) -> MCPServer:
@@ -148,7 +166,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.transport == "stdio":
             server.run()
         else:
-            server.run(transport="streamable-http", host=args.host, port=args.port)
+            server.run(
+                transport="streamable-http",
+                host=args.host,
+                port=args.port,
+                transport_security=transport_security(),
+            )
     except KeyboardInterrupt:
         log.info("stopped by Ctrl+C")
     return 0
