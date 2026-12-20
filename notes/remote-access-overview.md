@@ -177,3 +177,63 @@ Observed 2026-12-20, found when a new `make mcp-server MCP_TRANSPORT=streamable-
 - PID 23154, `python -`, was the only other Python process, and port 3010 was in LISTEN state. This matches the fake capture listener of 3b, started with `docker compose exec -T app python -` and a heredoc. The link between the PID and the socket is inferred from the process form and the port number.
 - Both were stopped with `kill` (SIGTERM) and were gone afterwards; nothing was listening on 3001 or 3010.
 - A later server started without a pipe and without `-T` stopped cleanly on Ctrl+C (`stopped by Ctrl+C`, `Finished server process`) and left nothing behind. The cause of the earlier survivals was not tested; the Makefile comment already records that servers started with `-T` kept running after Ctrl+C in 2.3.4.
+
+### Item 4b: the real client through the SSH tunnel (measured)
+
+Measured 2026-12-20, single run.
+- Server on the VM: image eai-app:prod (built 2026-12-19 01:18 UTC, 3,234,962,475 bytes; it contains eai.mcp.server and mcp 2.3.0, its entrypoint is empty and its cmd is a placeholder message). Started from ~/eai as a one-off detached run, with docker-compose.prod.yml unchanged: `docker compose -f docker-compose.prod.yml --profile cli run -d --no-deps --name eai-mcp-lab -p 127.0.0.1:3001:3001 app python -m eai.mcp.server --transport streamable-http --host 0.0.0.0 --offline`.
+- Tunnel, from the laptop: `ssh -N -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 3021:127.0.0.1:3001 ubuntu@<vm-ip>`.
+- Client: the real client on the host, `PYTHONPATH=src python -m eai.mcp.client --question "What is the capstone project?" --url http://127.0.0.1:3021/mcp`. The host venv has Python 3.12.13, mcp 2.3.0, anyio 4.14.2, httpx 0.28.1 and pydantic 2.13.4; httpx, httpx-sse 0.4.3 and httpx2 2.16.0 are the same versions in the host venv and in the app container.
+- `make mcp-ask` was not used: its Makefile comment says the client runs inside the app container, where 127.0.0.1 is the container's own loopback, so it could not reach a tunnel on the laptop's loopback (read from the comment, not run).
+
+Results:
+- On the VM, `ss -ltn` filtered for 3001 showed `127.0.0.1:3001` only, although the server inside the container was bound to 0.0.0.0.
+- `curl` through the tunnel to http://127.0.0.1:3021/mcp: http_code 400, body `Missing session ID` (the server answered).
+- The real client printed the answer and three sources (cloud-foundations-overview.md, capstone-progress-log.md, azure-foundations.md) and exited 0. Wall clock 07:52:55.226 to 07:53:25.036 UTC, 29.81 s, no monotonic cross-check; it includes the client's start-up on the laptop and it was the first ask on a fresh server (cold reranker load). The answer text is the same as the raw ask on the VM in item 5 (reading 5); `temperature: 0.0` in config.yml may explain it, untested.
+- Reach test from the laptop with this server running, `timeout 5 bash -c "</dev/tcp/<vm-ip>/<port>"`: port 22 exit 0, port 3001 exit 124. The published port is on the VM's loopback, so this cannot tell a loopback publish from a filter in front of the VM (see item 4a for port 111).
+- Server set-up on the VM, second start (log has no timestamps): imports 71.10 s, collection_check 2.01 s, embedder 6.29 s, adapter_connect 1.12 s, llm_provider 0.00 s, about 80.5 s in all. The first start took about 65.9 s (item 5), and local runs took 10.8 to 22.3 s for imports. The second start was slower than the first, so a cold file cache does not explain it; the cause is not known.
+- With the bind at 0.0.0.0 the Host check is off (item 2), so the Host header `127.0.0.1:3021` is not what keeps the server private; SSH and the loopback publish are. Nothing asks who is calling once a client is through. That is Part 2.
+- The provider on the VM is inferred, not read: scripts/vm-env.sh writes EAI_LLM_PROVIDER=cloudflare and the model `@cf/meta/llama-3.2-3b-instruct`, and the .env values were masked. Each ask on the VM made one call to the Cloudflare account.
+
+### Item 5: start-up memory of the server on the 952 MB VM
+
+How measured: labs/mcp/vm_memory_reading.sh, run on the laptop, reads over SSH and changes nothing on the VM. Each reading records `free -m`, `swapon --show`, `docker stats --no-stream`, and in the server container `memory.current`, `memory.peak`, `memory.swap.current` and `memory.events` from /sys/fs/cgroup, plus `State.OOMKilled`. The VM uses cgroup v2 (`stat -fc %T /sys/fs/cgroup` printed cgroup2fs); kernel 7.0.0-1013-oracle, 952 MB RAM, a 2 GB swapfile. Each reading is one snapshot, and the cgroup lines are two reads (current and swap), not atomic. Values below are MiB, converted from bytes.
+- Server 1: `docker compose -f docker-compose.prod.yml --profile cli run -d --no-deps --name eai-mcp-lab app python -m eai.mcp.server --transport streamable-http --offline` (default bind 127.0.0.1, no published port), started 03:19:38.402 UTC. Requests went in by `docker exec -i eai-mcp-lab python - <tool> "<question>"` with labs/mcp/mcp_raw_call_lab.py on stdin, a stdlib script that sends a hand-built tools/call request with the headers and body shape of the proxy log in 3d. Its request size was 310 bytes, the size seen for the real `ask` request. It was used so that a client's own imports would not count in the container's cgroup. The search used the question "What is the capstone project?": status 200, application/json, 6287 bytes, 3.96 s (monotonic). The ask used the same question: status 200, text/event-stream, 4913 bytes, 25.20 s (monotonic; 05:06:17.534 to 05:06:43.716 by `date`).
+- Server 2 is the one of item 4b (bind 0.0.0.0, published on the VM's loopback), started 07:49:21.913, with one ask from the real client through the tunnel and no search.
+- The limit: docker-compose.prod.yml gives the app `mem_limit: 700m`. In the container that is `memory.max` 734,003,200 and `memory.swap.max` 734,003,200 (Docker memswap 1,468,006,400), so RAM and swap are capped separately and together could reach 1400 MiB. `memory.events` showed max 0 and oom_kill 0 in every reading.
+
+| Reading | Taken (UTC) | Since start | VM used / available | VM swap | Lab current | Lab swap | Lab peak | docker stats (lab) |
+|---|---|---|---|---|---|---|---|---|
+| 1 Chroma only | 03:12:02 | no server | 289 / 662 | 154.2 | n/a | n/a | n/a | n/a |
+| 2 right after start (server 1) | 03:19:41 | 2.6 s | 305 / 646 | 154.2 | 98.0 | 0 | 101.3 | 48.41 |
+| 3 after set-up | 03:21:23 | 105.45 s | 441 / 510 | 441.5 | 324.4 | 280.0 | 493.9 | 198.6 |
+| 4 after one search | 03:27:52 | 494.4 s | 326 / 625 | 554.8 | 277.0 | 387.2 | 493.9 | 168.7 |
+| 5 after one ask | 05:06:44 | 107.1 min | 324 / 627 | 560.0 | 307.0 | 389.0 | 493.9 | 181.6 |
+| 6 server 1 removed | 05:10:22 | n/a | 277 / 674 | 167.7 | n/a | n/a | n/a | n/a |
+| 7 server 2 after one ask | 07:57:23 | 482.0 s | 337 / 614 | 574.1 | 295.8 | 400.2 | 476.3 | 109.2 |
+| 8 server 2 removed | 08:00:13 | n/a | 270 / 682 | 169.2 | n/a | n/a | n/a | n/a |
+
+(VM used and available are from `free -m`. The removal time of server 1 was not recorded; server 2 was removed at 08:00:10.393, taking 1.6 s, and reading 8 followed 1 s later.)
+
+What the readings show:
+- The server started and ran under the 700m limit in both runs, with no OOM kill. The peak in RAM was 493.9 MiB (server 1) and 476.3 MiB (server 2).
+- Server 1's peak went from 101.3 MiB (reading 2) to 493.9 MiB (reading 3), both before any request, and stayed at 517,849,088 bytes through the search and the ask. Server 2's peak (499,429,376 bytes) was not exactly the same as server 1's. When within set-up the peak occurred is not known, and server 2 had no reading between set-up and its ask.
+- After set-up the server held about 604 MiB between RAM and swap (324.4 plus 280.0); at readings 5 and 7 the total was 696.0 MiB both times, from two reads. Of that, about 389 to 400 MiB was in swap with RAM at about 300 MiB, although the container never reached its limit. This fits the VM as a whole running short of RAM and not the cgroup limit; the swappiness and the VM's memory counters were not read, so the cause is inferred.
+- The VM's swap rose from 154.2 MiB to 560.0 and 574.1 MiB with a server running, and fell to 167.7 and 169.2 MiB within seconds of a removal. The drop (392.3 and 404.9 MiB) is close to the container's own swap (389.0 and 400.2 MiB); per-process swap was not read.
+- The VM's available RAM stayed between 510 and 646 MiB while a server ran.
+- `--offline` held: the Hugging Face line counts in the server log were 0 of 22 lines after set-up, 0 of 33 after the ask (server 1), and 0 of 34 after the ask (server 2).
+- Set-up on the VM took about 65.9 s (server 1: imports 60.55, collection_check 1.59, embedder 2.90, adapter_connect 0.85 s) and about 80.5 s (server 2), against 17 to 47 s in the recorded local runs.
+
+Unexplained, recorded as such:
+- `sock_throttled` in memory.events: 0, 2, 7, 7 on server 1 (readings 2 to 5) and 4 on server 2 (reading 7). Not looked up.
+- The slow imports on the VM (60.55 s and 71.10 s against 10.8 to 22.3 s locally), and that the second start was slower.
+- `docker stats` and `memory.current` differ for the same container (for example 198.6 and 324.4 MiB at reading 3). That fits page cache being counted by the cgroup and not by `docker stats`, but memory.stat was not read.
+- The swap stays 13.5 and 15.0 MiB above the baseline of reading 1 after the two removals. Chroma's own use also moved (2.8, 8.7, 18.6, 9.4, 17.6, 10.1 and 11.6 MiB across the readings) and was not separated from the rest.
+- The first server's peak (517,849,088 bytes) and the second's (499,429,376 bytes) differ.
+
+Not tested: the proxy variant of the Part 1 topology (the VM running only a proxy to the laptop); a repeat of set-up with a warm cache under controlled conditions; more than one request at a time; a search on server 2; memory.stat, swappiness and per-process swap; an ask through a client other than the stdlib script on the VM.
+
+### Part 1 topology: what the measurements give for the decision (the decision is open)
+
+- Server on the VM: measured above. It runs under the existing 700m limit only by keeping about 390 to 400 MiB in swap alongside Chroma on this 952 MB VM, with a start-up of 66 to 81 s and every ask going out to Cloudflare. Two runs, no OOM kill, no heavier load.
+- Proxy on the VM forwarding to the laptop: not measured. The tunnel of items 4a and 4b needs no process of ours on the VM beyond the sshd that was already running; a proxy process was not tested, and neither was how the VM would reach a laptop behind NAT.
