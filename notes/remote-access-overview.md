@@ -67,3 +67,173 @@ Every figure states how it was measured. Single runs are labelled. Unexplained r
 - Which second machine is used, and whether it has the SSH key and the client.
 - The OCI security list and firewall rules (not read).
 - Part 2 (authentication in front) waits for the security stage.
+
+## 2.6.2 Lab results: items 1 and 2
+
+Measured 2026-12-20. All figures are single runs unless stated. Lab script: labs/mcp/mcp_http_host_lab.py, run in one-off containers with `docker compose run --rm --no-deps -p <publish> app python labs/mcp/mcp_http_host_lab.py --host <bind> --port 3001`. docker-compose.yml and src/ were not changed. SDK mcp 2.3.0.
+
+### Conditions
+- WSL kernel 6.18.58.1-microsoft-standard-WSL2, networking mode `nat` (no networkingMode line in .wslconfig), WSL address 172.18.199.135.
+- Docker Desktop, server 29.10.1.
+- Laptop Wi-Fi address 192.168.0.9 (172.18.192.1 is the WSL virtual adapter).
+- Same-host client: curl in WSL to 127.0.0.1. Windows client: curl.exe in PowerShell to 127.0.0.1. Second device: a phone on the same Wi-Fi, Chrome, opening http://192.168.0.9:<port>/mcp.
+- No Windows firewall change was made. The firewall was not tested directly for rows 1 to 3.
+
+### Item 1: bind and publish combinations
+
+| # | Bind in container | Publish | Same host (WSL) | Windows program | Phone (Wi-Fi) |
+|---|---|---|---|---|---|
+| 1 | 127.0.0.1 | 127.0.0.1:3002 | reset (curl exit 56) | empty reply (curl exit 52) | not reached (Chrome: site can't be reached) |
+| 2 | 0.0.0.0 | 127.0.0.1:3003 | reached (400 in server log, curl exit 0) | reached (http_code 400) | not reached (Chrome: site can't be reached) |
+| 3 | 127.0.0.1 | 0.0.0.0:3004 | reset (curl exit 56) | empty reply (curl exit 52) | connected, no data (ERR_EMPTY_RESPONSE) |
+| 4 | 0.0.0.0 | 0.0.0.0:3005 | reached (400 in server log, curl exit 0) | reached (http_code 400) | reached (JSON-RPC error, Missing session ID) |
+
+- For the same-host rows 2 and 4 the 400 comes from the server log; the http_code line of curl was not captured.
+- The bind inside the container decides whether anything answers. The publish address decides whether the phone can connect at all: 127.0.0.1 gave "can't be reached" (rows 1 and 2), 0.0.0.0 gave a connection (rows 3 and 4).
+- Only 127.0.0.1 and 0.0.0.0 were tested as bind addresses.
+
+Unexplained: on rows 1 and 3 (same container setup) the WSL client got `Connection reset by peer` (exit 56) while the Windows client got `Empty reply from server` (exit 52). The cause was not tested.
+
+### Item 2: Host header
+
+Request sent from inside the container (`docker exec` into a container named hostlab, Python urllib to 127.0.0.1:3001/mcp, Host header set by hand). urllib sends no Accept header, so a request that passes the Host check gets 406 "Not Acceptable". The 400 seen with curl and the browser is a different rejection. Both mean the Host check let the request through.
+
+| Bind | Host 127.0.0.1:3001 | Host example.com |
+|---|---|---|
+| 127.0.0.1 | 406 (server answered) | 421 "Invalid Host header" |
+| 0.0.0.0 | 406 (server answered) | 406 (server answered) |
+
+This confirms the Q2 code reading by measurement. Not tested: localhost:* and [::1]:* as bind values, and any foreign Host other than example.com.
+
+### Item 3: abandoned ask and client disconnect
+
+Measured 2026-12-20. All figures are single runs. The client was always `python -m eai.mcp.client --question "What is the capstone project?" --url <url> --ask-timeout 1` run in the app container; it exited with code 4 each time. The question text differs from the 2026-12-11 run.
+
+**3a. Real server, repeat of the 2026-12-11 test.** Server: `make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0`, url http://127.0.0.1:3001/mcp.
+- Run 1 (the ask arrived while set-up was still running; the server log had no timestamps): the client exited 4 at 07:54:22. The server log then went through the Chroma query, an embedder batch, the reranker load and two reranker batches, and ended with `POST http://host.docker.internal:11434/api/chat "HTTP/1.1 200 OK"`. The reply text was not seen.
+- Run 2 (server ready; each server log line stamped with the host `date` in a pipe): set-up ended 08:01:33.088, the client started 08:01:54.387, its two POSTs were answered at 08:01:55.39, and the client command had returned by 08:01:56.579. The cold reranker load ran from about 08:01:56 to 08:02:05. The model call returned 200 OK at 08:02:48.216, at least 51.6 s after the client command returned. The model request start is not logged; counted from the end of the reranker batches (about 08:02:07, inferred) the call took roughly 40 s. The reply text was not seen. The cold reranker load is included; a warm run was not measured.
+- The wall-clock figures in 3a have no monotonic cross-check (see the clock note below).
+
+**3b. Which protocol path serves the ask.**
+- Captured against a fake listener on 127.0.0.1:3010 that answered `{}` to every request: the first POST was `server/discover` (245 bytes) with `mcp-protocol-version: 2026-07-28` and `mcp-method: server/discover`; the second was `initialize` (152 bytes, protocolVersion 2025-11-25) with no protocol-version header. These are the two POSTs that notes/repository-review-overview.md did not trace. The client exited 4 with `MCPError: Failed to parse JSON response`.
+- Read in code, SDK mcp 2.3.0: in mcp_types/version.py HANDSHAKE_PROTOCOL_VERSIONS holds 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25, and MODERN_PROTOCOL_VERSIONS holds 2026-07-28. In streamable_http_manager.py (lines 185 to 205) a request with a header value outside the handshake set goes to handle_modern_request; everything else goes to the 2025 paths. In _streamable_http_modern.py (lines 488 to 495) watch_disconnect cancels the task group on http.disconnect.
+- The protocol-version header on the `ask` request itself was not captured; the fake listener never got that far. That the ask used 2026-07-28 is inferred from the cancel in 3c; it was measured later in 3d.
+
+**3c. Lab: does a disconnect cancel the handler.** labs/mcp/mcp_disconnect_lab.py registers a stand-in `ask` tool that only waits 20 s and logs. Run in the app container: `docker compose exec app python labs/mcp/mcp_disconnect_lab.py --mode <async|sync> --port 3011`, with the real client against http://127.0.0.1:3011/mcp. Lab log lines are in UTC (the host is UTC+11).
+- async tool: started 21:22:03.221, `CANCELLED after 1.00 s` at 21:22:04.223. It never reached 20 s.
+- sync tool (a plain def, run in a worker thread as run_ask is): not stopped. The ticks ran to 20/20 and `finished after 20.01 s` (monotonic) was logged about 21.9 s after the client command returned (21:33:46.404). A plain def cannot log a cancel, so whether the handler task was cancelled is not known; only that the work went on.
+- Both tools are stand-ins. The real run_ask was not run under the lab; 3a shows what it does.
+
+**Clock note (unexplained).** In the sync run the ticks are 1 s apart except between tick 14 (21:33:59.273) and tick 15 (21:34:03.322), a gap of 4.05 s. The same run's monotonic timer says 20.01 s in total while the logged wall-clock times span 23.05 s, so the wall clock stepped forward by about 3 s and the work did not pause. The cause was not tested (a WSL clock sync is a candidate).
+
+**Outcome.** The server does not stop an abandoned ask: seen on the real server on 2026-12-11 and twice on 2026-12-20, and on the sync stand-in. A disconnect does cancel an async handler (stand-in), but not work running in a thread. Cancelling the handler on disconnect, one of the candidate fixes in Q3, would therefore not stop a plain-def run_ask by itself (shown on the stand-in; a fix would need testing on run_ask). A server-side time limit is the other candidate. Neither was tried.
+
+### Item 4a: SSH tunnel from the laptop to the VM, no new open port
+
+Measured 2026-12-20. All figures are single runs. Client: the laptop (the machine that also runs the local stack), over the internet to the Terraform-managed VM (952 MB RAM, kernel 7.0.0-1013-oracle). The VM address is not written here. A stand-in listener was used, not the MCP server: item 4b (the real server through the tunnel) is not done, because no MCP server exists on the VM (Q4).
+
+Method: one SSH session opened the tunnel and ran the listener on the VM.
+`ssh -t -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -L 3021:127.0.0.1:3001 ubuntu@<vm-ip> 'cd "$(mktemp -d)" && echo tunnel-test > index.txt && exec python3 -m http.server 3001 --bind 127.0.0.1'`
+The local end is port 3021, not 3001, because the compose app container already publishes 127.0.0.1:3001 on the laptop.
+
+| Check | Result |
+|---|---|
+| `curl -sS -m 5 http://127.0.0.1:3021/index.txt` on the laptop, through the tunnel | body `tunnel-test`, http_code 200, curl exit 0 |
+| The listener's own log on the VM | one request, `GET /index.txt` 200, from 127.0.0.1, 21:47:09 (VM clock, UTC) |
+| `curl -sS -m 5 http://<vm-ip>:3001/` on the laptop, direct | timed out after 5000 ms, http_code 000, curl exit 28 |
+| `ss -ltn` on the VM, filtered for 3001, during the test | LISTEN on 127.0.0.1:3001 only |
+| the same `ss` after Ctrl+C | nothing on 3001 |
+
+Port reach test from the laptop, nothing opened or changed on the VM: `timeout 5 bash -c "</dev/tcp/<vm-ip>/<port>"`.
+
+| Port | Exit | On the VM at the time |
+|---|---|---|
+| 22 | 0 (answered) | sshd on all interfaces |
+| 111 | 124 (no answer in 5 s) | listening on all interfaces (an OS service, not ours) |
+| 3001 | 124 (no answer in 5 s) | nothing listening |
+
+VM seen before the test (one snapshot, not the item 5 baseline): `ss -ltn` showed 22 and 111 on all interfaces and 53 on loopback only; `docker ps` showed only eai-prod-chroma-1 (up 7 weeks, healthy, port 8000/tcp not published); `free -m` showed 952 MB total, 288 used, 663 available, swap 2047 total and 155 used; `~/eai` held docker-compose.prod.yml, disk-test.log, eval-first.log, eval-full.log and results.
+
+What this shows:
+- The tunnel reached a service bound to the VM's loopback, and the VM needed only the SSH port that was already open. The only request the listener logged came from 127.0.0.1 on the VM, which is how a tunnelled connection arrives.
+- Inferred, not tested: port 111 listens on all interfaces on the VM but gave no answer from the laptop, so something in front of it filters it (the OCI security list or a firewall on the VM). Which layer is not identified. The 3001 timeout fits the same filtering, but a port with nothing listening could not show it alone.
+- The direct 3001 test cannot tell a loopback bind from a filter, because the listener was on loopback.
+
+Not tested: the real MCP server through the tunnel (item 4b), a long-lived tunnel, a client other than the laptop, a listener on 0.0.0.0 on the VM. Not read: the OCI security list and the VM's firewall rules.
+
+### Item 3d: the protocol-version header on the real `ask` request (measured)
+
+Measured 2026-12-20, single run. The real server was started with `make mcp-server MCP_TRANSPORT=streamable-http` (bind 127.0.0.1) and was ready before the client started. The proxy lab (labs/mcp/mcp_http_proxy_lab.py) ran in the app container on 127.0.0.1:3002 forwarding to 3001, and the real client ran through it with no `--ask-timeout`: `python -m eai.mcp.client --question "What is the capstone project?" --url http://127.0.0.1:3002/mcp`. Proxy log times are UTC.
+- Three POSTs, all with `mcp-protocol-version: 2026-07-28`: `server/discover` (245 bytes), `tools/list` (240 bytes) and `tools/call` (310 bytes, `mcp-name: ask`, arguments only `{"question": "What is the capstone project?"}`). No `initialize` was sent.
+- So the `ask` request takes the modern path (measured). This replaces the inference in 3b and 3c.
+- The reply to the `ask` came after 59.88 s (02:58:45 to 02:59:52): status 200, `content-type: text/event-stream`, 5191 bytes, beginning with three `: ping` comment lines before the `message` event. The server was fresh, so the cold reranker load is included; the time was not split between retrieval, rerank and the model call. The proxy reads each reply in full, so when the pings were sent is not known, and the ping interval value was not read.
+- Read in the SDK code (_streamable_http_modern.py): the pings exist so that a proxy's idle-read timeout cannot close the stream, and on this path a closed stream cancels the handler. A proxy in front of the server therefore has to allow a long response and must not buffer it.
+- The client exited 0. The answer said the context does not state what the capstone project is, with three sources. The answer quality was not evaluated.
+
+### Item 3e: processes left behind in the app container
+
+Observed 2026-12-20, found when a new `make mcp-server MCP_TRANSPORT=streamable-http` failed with `[Errno 98] address already in use` on 127.0.0.1:3001.
+- PID 23002, `python -m eai.mcp.server --transport streamable-http --port 3001 --host 0.0.0.0`, was the server from the timestamped run of 3a, started with `make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0` through a pipe that stamped each line with `date`. Whether Ctrl+C was pressed on it is not recorded.
+- PID 23154, `python -`, was the only other Python process, and port 3010 was in LISTEN state. This matches the fake capture listener of 3b, started with `docker compose exec -T app python -` and a heredoc. The link between the PID and the socket is inferred from the process form and the port number.
+- Both were stopped with `kill` (SIGTERM) and were gone afterwards; nothing was listening on 3001 or 3010.
+- A later server started without a pipe and without `-T` stopped cleanly on Ctrl+C (`stopped by Ctrl+C`, `Finished server process`) and left nothing behind. The cause of the earlier survivals was not tested; the Makefile comment already records that servers started with `-T` kept running after Ctrl+C in 2.3.4.
+
+### Item 4b: the real client through the SSH tunnel (measured)
+
+Measured 2026-12-20, single run.
+- Server on the VM: image eai-app:prod (built 2026-12-19 01:18 UTC, 3,234,962,475 bytes; it contains eai.mcp.server and mcp 2.3.0, its entrypoint is empty and its cmd is a placeholder message). Started from ~/eai as a one-off detached run, with docker-compose.prod.yml unchanged: `docker compose -f docker-compose.prod.yml --profile cli run -d --no-deps --name eai-mcp-lab -p 127.0.0.1:3001:3001 app python -m eai.mcp.server --transport streamable-http --host 0.0.0.0 --offline`.
+- Tunnel, from the laptop: `ssh -N -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 3021:127.0.0.1:3001 ubuntu@<vm-ip>`.
+- Client: the real client on the host, `PYTHONPATH=src python -m eai.mcp.client --question "What is the capstone project?" --url http://127.0.0.1:3021/mcp`. The host venv has Python 3.12.13, mcp 2.3.0, anyio 4.14.2, httpx 0.28.1 and pydantic 2.13.4; httpx, httpx-sse 0.4.3 and httpx2 2.16.0 are the same versions in the host venv and in the app container.
+- `make mcp-ask` was not used: its Makefile comment says the client runs inside the app container, where 127.0.0.1 is the container's own loopback, so it could not reach a tunnel on the laptop's loopback (read from the comment, not run).
+
+Results:
+- On the VM, `ss -ltn` filtered for 3001 showed `127.0.0.1:3001` only, although the server inside the container was bound to 0.0.0.0.
+- `curl` through the tunnel to http://127.0.0.1:3021/mcp: http_code 400, body `Missing session ID` (the server answered).
+- The real client printed the answer and three sources (cloud-foundations-overview.md, capstone-progress-log.md, azure-foundations.md) and exited 0. Wall clock 07:52:55.226 to 07:53:25.036 UTC, 29.81 s, no monotonic cross-check; it includes the client's start-up on the laptop and it was the first ask on a fresh server (cold reranker load). The answer text is the same as the raw ask on the VM in item 5 (reading 5); `temperature: 0.0` in config.yml may explain it, untested.
+- Reach test from the laptop with this server running, `timeout 5 bash -c "</dev/tcp/<vm-ip>/<port>"`: port 22 exit 0, port 3001 exit 124. The published port is on the VM's loopback, so this cannot tell a loopback publish from a filter in front of the VM (see item 4a for port 111).
+- Server set-up on the VM, second start (log has no timestamps): imports 71.10 s, collection_check 2.01 s, embedder 6.29 s, adapter_connect 1.12 s, llm_provider 0.00 s, about 80.5 s in all. The first start took about 65.9 s (item 5), and local runs took 10.8 to 22.3 s for imports. The second start was slower than the first, so a cold file cache does not explain it; the cause is not known.
+- With the bind at 0.0.0.0 the Host check is off (item 2), so the Host header `127.0.0.1:3021` is not what keeps the server private; SSH and the loopback publish are. Nothing asks who is calling once a client is through. That is Part 2.
+- The provider on the VM is inferred, not read: scripts/vm-env.sh writes EAI_LLM_PROVIDER=cloudflare and the model `@cf/meta/llama-3.2-3b-instruct`, and the .env values were masked. Each ask on the VM made one call to the Cloudflare account.
+
+### Item 5: start-up memory of the server on the 952 MB VM
+
+How measured: labs/mcp/vm_memory_reading.sh, run on the laptop, reads over SSH and changes nothing on the VM. Each reading records `free -m`, `swapon --show`, `docker stats --no-stream`, and in the server container `memory.current`, `memory.peak`, `memory.swap.current` and `memory.events` from /sys/fs/cgroup, plus `State.OOMKilled`. The VM uses cgroup v2 (`stat -fc %T /sys/fs/cgroup` printed cgroup2fs); kernel 7.0.0-1013-oracle, 952 MB RAM, a 2 GB swapfile. Each reading is one snapshot, and the cgroup lines are two reads (current and swap), not atomic. Values below are MiB, converted from bytes.
+- Server 1: `docker compose -f docker-compose.prod.yml --profile cli run -d --no-deps --name eai-mcp-lab app python -m eai.mcp.server --transport streamable-http --offline` (default bind 127.0.0.1, no published port), started 03:19:38.402 UTC. Requests went in by `docker exec -i eai-mcp-lab python - <tool> "<question>"` with labs/mcp/mcp_raw_call_lab.py on stdin, a stdlib script that sends a hand-built tools/call request with the headers and body shape of the proxy log in 3d. Its request size was 310 bytes, the size seen for the real `ask` request. It was used so that a client's own imports would not count in the container's cgroup. The search used the question "What is the capstone project?": status 200, application/json, 6287 bytes, 3.96 s (monotonic). The ask used the same question: status 200, text/event-stream, 4913 bytes, 25.20 s (monotonic; 05:06:17.534 to 05:06:43.716 by `date`).
+- Server 2 is the one of item 4b (bind 0.0.0.0, published on the VM's loopback), started 07:49:21.913, with one ask from the real client through the tunnel and no search.
+- The limit: docker-compose.prod.yml gives the app `mem_limit: 700m`. In the container that is `memory.max` 734,003,200 and `memory.swap.max` 734,003,200 (Docker memswap 1,468,006,400), so RAM and swap are capped separately and together could reach 1400 MiB. `memory.events` showed max 0 and oom_kill 0 in every reading.
+
+| Reading | Taken (UTC) | Since start | VM used / available | VM swap | Lab current | Lab swap | Lab peak | docker stats (lab) |
+|---|---|---|---|---|---|---|---|---|
+| 1 Chroma only | 03:12:02 | no server | 289 / 662 | 154.2 | n/a | n/a | n/a | n/a |
+| 2 right after start (server 1) | 03:19:41 | 2.6 s | 305 / 646 | 154.2 | 98.0 | 0 | 101.3 | 48.41 |
+| 3 after set-up | 03:21:23 | 105.45 s | 441 / 510 | 441.5 | 324.4 | 280.0 | 493.9 | 198.6 |
+| 4 after one search | 03:27:52 | 494.4 s | 326 / 625 | 554.8 | 277.0 | 387.2 | 493.9 | 168.7 |
+| 5 after one ask | 05:06:44 | 107.1 min | 324 / 627 | 560.0 | 307.0 | 389.0 | 493.9 | 181.6 |
+| 6 server 1 removed | 05:10:22 | n/a | 277 / 674 | 167.7 | n/a | n/a | n/a | n/a |
+| 7 server 2 after one ask | 07:57:23 | 482.0 s | 337 / 614 | 574.1 | 295.8 | 400.2 | 476.3 | 109.2 |
+| 8 server 2 removed | 08:00:13 | n/a | 270 / 682 | 169.2 | n/a | n/a | n/a | n/a |
+
+(VM used and available are from `free -m`. The removal time of server 1 was not recorded; server 2 was removed at 08:00:10.393, taking 1.6 s, and reading 8 followed 1 s later.)
+
+What the readings show:
+- The server started and ran under the 700m limit in both runs, with no OOM kill. The peak in RAM was 493.9 MiB (server 1) and 476.3 MiB (server 2).
+- Server 1's peak went from 101.3 MiB (reading 2) to 493.9 MiB (reading 3), both before any request, and stayed at 517,849,088 bytes through the search and the ask. Server 2's peak (499,429,376 bytes) was not exactly the same as server 1's. When within set-up the peak occurred is not known, and server 2 had no reading between set-up and its ask.
+- After set-up the server held about 604 MiB between RAM and swap (324.4 plus 280.0); at readings 5 and 7 the total was 696.0 MiB both times, from two reads. Of that, about 389 to 400 MiB was in swap with RAM at about 300 MiB, although the container never reached its limit. This fits the VM as a whole running short of RAM and not the cgroup limit; the swappiness and the VM's memory counters were not read, so the cause is inferred.
+- The VM's swap rose from 154.2 MiB to 560.0 and 574.1 MiB with a server running, and fell to 167.7 and 169.2 MiB within seconds of a removal. The drop (392.3 and 404.9 MiB) is close to the container's own swap (389.0 and 400.2 MiB); per-process swap was not read.
+- The VM's available RAM stayed between 510 and 646 MiB while a server ran.
+- `--offline` held: the Hugging Face line counts in the server log were 0 of 22 lines after set-up, 0 of 33 after the ask (server 1), and 0 of 34 after the ask (server 2).
+- Set-up on the VM took about 65.9 s (server 1: imports 60.55, collection_check 1.59, embedder 2.90, adapter_connect 0.85 s) and about 80.5 s (server 2), against 17 to 47 s in the recorded local runs.
+
+Unexplained, recorded as such:
+- `sock_throttled` in memory.events: 0, 2, 7, 7 on server 1 (readings 2 to 5) and 4 on server 2 (reading 7). Not looked up.
+- The slow imports on the VM (60.55 s and 71.10 s against 10.8 to 22.3 s locally), and that the second start was slower.
+- `docker stats` and `memory.current` differ for the same container (for example 198.6 and 324.4 MiB at reading 3). That fits page cache being counted by the cgroup and not by `docker stats`, but memory.stat was not read.
+- The swap stays 13.5 and 15.0 MiB above the baseline of reading 1 after the two removals. Chroma's own use also moved (2.8, 8.7, 18.6, 9.4, 17.6, 10.1 and 11.6 MiB across the readings) and was not separated from the rest.
+- The first server's peak (517,849,088 bytes) and the second's (499,429,376 bytes) differ.
+
+Not tested: the proxy variant of the Part 1 topology (the VM running only a proxy to the laptop); a repeat of set-up with a warm cache under controlled conditions; more than one request at a time; a search on server 2; memory.stat, swappiness and per-process swap; an ask through a client other than the stdlib script on the VM.
+
+### Part 1 topology: what the measurements give for the decision (the decision is open)
+
+- Server on the VM: measured above. It runs under the existing 700m limit only by keeping about 390 to 400 MiB in swap alongside Chroma on this 952 MB VM, with a start-up of 66 to 81 s and every ask going out to Cloudflare. Two runs, no OOM kill, no heavier load.
+- Proxy on the VM forwarding to the laptop: not measured. The tunnel of items 4a and 4b needs no process of ours on the VM beyond the sshd that was already running; a proxy process was not tested, and neither was how the VM would reach a laptop behind NAT.
