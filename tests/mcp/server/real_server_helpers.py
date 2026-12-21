@@ -25,10 +25,11 @@ def real_server_processes():
 
 
 @contextmanager
-def real_http_server(tmp_path, collection=None, host=None):
+def real_http_server(tmp_path, collection=None, host=None, extra_args=None):
     """Run the real server over streamable-http on a free port; yield (process, port, stderr
     file); always stop it. collection names the Chroma collection (EAI_MCP_COLLECTION).
-    host is passed as --host; None leaves the server's default (127.0.0.1)."""
+    host is passed as --host; None leaves the server's default (127.0.0.1). extra_args is a
+    list of further command line arguments for the server."""
     port = free_port()
     stderr_path = tmp_path / f"real_server_{port}_stderr.txt"
     env = dict(os.environ)
@@ -46,6 +47,7 @@ def real_http_server(tmp_path, collection=None, host=None):
     ]
     if host is not None:
         command += ["--host", host]
+    command += list(extra_args or [])
     with stderr_path.open("w") as stderr_file:
         proc = subprocess.Popen(
             command,
