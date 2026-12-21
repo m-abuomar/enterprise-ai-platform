@@ -1,11 +1,29 @@
-# Production stack for the OCI VM (Story 1.8.3). Not merged with docker-compose.yml:
-# compose only auto-loads docker-compose.yml and docker-compose.override.yml.
+# Production stack for the OCI VM (Story 1.8.3, MCP server service added in Story 2.6.4).
+# Not merged with docker-compose.yml: compose only auto-loads docker-compose.yml and
+# docker-compose.override.yml.
 #
-# Chroma runs permanently. The app is a CLI image: no long-running service exists, and the
-# production CMD only prints a message, so the app runs as one-off containers:
+# Two services run permanently: Chroma, and the MCP server (mcp). The rest of the app is a CLI
+# image, so those commands run as one-off containers:
 #   docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.scripts.rag_query --question "..."
-# No ports are published; the app reaches Chroma by service name on the compose network.
+# Only the MCP server publishes a port, and only on the VM's loopback (127.0.0.1:3001); it is
+# reached through an SSH tunnel. The app and the server reach Chroma by service name on the
+# compose network.
 name: eai-prod
+
+x-app-environment: &app-environment
+  - CHROMA_HOST=chroma
+  - CHROMA_PORT=8000
+  - HF_HOME=/hf-cache
+  - HF_HUB_DISABLE_PROGRESS_BARS=1
+  - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+  - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID:-}
+  - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
+  - EAI_LLM_PROVIDER=${EAI_LLM_PROVIDER:-}
+  - EAI_LLM_MODEL_NAME=${EAI_LLM_MODEL_NAME:-}
+  - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}
+
+x-app-volumes: &app-volumes
+  - hf-cache:/hf-cache
 
 services:
   chroma:
@@ -29,21 +47,45 @@ services:
     depends_on:
       chroma:
         condition: service_healthy
-    environment:
-      - CHROMA_HOST=chroma
-      - CHROMA_PORT=8000
-      - HF_HOME=/hf-cache
-      - HF_HUB_DISABLE_PROGRESS_BARS=1
-      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
-      - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID:-}
-      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-}
-      - EAI_LLM_PROVIDER=${EAI_LLM_PROVIDER:-}
-      - EAI_LLM_MODEL_NAME=${EAI_LLM_MODEL_NAME:-}
-      - HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}
+    environment: *app-environment
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    volumes:
-      - hf-cache:/hf-cache
+    volumes: *app-volumes
+
+  # MCP server over streamable HTTP. No profile, so `up -d mcp` and `down` manage it.
+  # mem_limit 700m: the value measured in Story 2.6.2 (two runs, no OOM kill, peak RAM 476 to
+  # 494 MiB with about 400 MiB of it in swap). It caps RAM and swap separately.
+  # --ask-time-limit and llm.timeout stay at their defaults (240 s and 120 s, chosen, not measured).
+  # The healthcheck only tests that port 3001 (0BB9) listens; it does not prove the set-up
+  # (66 to 81 s on the VM) has finished.
+  mcp:
+    image: eai-app:prod
+    restart: unless-stopped
+    mem_limit: 700m
+    command:
+      - python
+      - -m
+      - eai.mcp.server
+      - --transport
+      - streamable-http
+      - --host
+      - 0.0.0.0
+      - --offline
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      chroma:
+        condition: service_healthy
+    environment: *app-environment
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes: *app-volumes
+    healthcheck:
+      test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:0BB9:0A) exit 0;; esac; done < $$f; done; exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 volumes:
   chroma-data:
