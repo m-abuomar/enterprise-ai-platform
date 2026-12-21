@@ -44,6 +44,7 @@ def get_llm_provider_from_config(config: AppConfig) -> LLMProvider:
         model=config.llm.model_name,
         temperature=config.llm.temperature,
         keep_alive=config.llm.keep_alive,
+        timeout=config.llm.timeout,
     )
 
 

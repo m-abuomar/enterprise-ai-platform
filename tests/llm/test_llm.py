@@ -173,3 +173,49 @@ def test_braces_in_the_template_that_are_not_placeholders_survive():
     prompt = PromptConfig(template='Reply as JSON like {"a": 1}.\n{context}\n{question}')
     result = captured_prompt("q?", ["text"], [{"source": "a.md"}], prompt)
     assert result == 'Reply as JSON like {"a": 1}.\n[Source: a.md]\ntext\nq?'
+
+
+def test_ollama_provider_passes_timeout_to_client(monkeypatch):
+    import eai.llm.providers.ollama as ollama_provider_module
+
+    client_class = MagicMock(return_value=MagicMock())
+    monkeypatch.setattr(ollama_provider_module.ollama, "Client", client_class)
+
+    get_llm_provider("ollama", model="llama3.2", timeout=7)
+
+    assert client_class.call_args.kwargs["timeout"] == 7
+
+
+def test_llm_config_timeout_defaults_to_120_seconds():
+    assert LLMConfig().timeout == 120
+
+
+def test_llm_config_timeout_must_be_positive():
+    with pytest.raises(ValidationError):
+        LLMConfig(timeout=0)
+
+
+def test_llm_config_timeout_reaches_the_ollama_client(monkeypatch):
+    import eai.llm.providers.ollama as ollama_provider_module
+
+    client_class = MagicMock(return_value=MagicMock())
+    monkeypatch.setattr(ollama_provider_module.ollama, "Client", client_class)
+    config = AppConfig.load()
+    config.llm.provider = "ollama"
+    config.llm.timeout = 33
+
+    get_llm_provider_from_config(config)
+
+    assert client_class.call_args.kwargs["timeout"] == 33
+
+
+def test_llm_config_timeout_reaches_the_cloudflare_provider(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    config = AppConfig.load()
+    config.llm.provider = "cloudflare"
+    config.llm.timeout = 33
+
+    provider = get_llm_provider_from_config(config)
+
+    assert provider.timeout == 33
