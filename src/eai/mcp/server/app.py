@@ -16,11 +16,15 @@ from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
+from eai.mcp.server.ask_limit import AskLimiter
 from eai.mcp.server.context import PendingContext, build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 DEFAULT_SETUP_WAIT = 600.0  # seconds a call waits for the set-up
+# Seconds one ask may take before the client gets an error. Chosen, not measured; it has
+# to stay under the client's own ask timeout (300 s) so the client sees this error.
+DEFAULT_ASK_TIME_LIMIT = 240.0
 
 # Host and Origin names the server accepts over streamable-http, whatever --host says.
 # The SDK turns this check on by itself only for a loopback bind, so a 0.0.0.0 bind
@@ -42,9 +46,10 @@ def transport_security() -> TransportSecuritySettings:
     )
 
 
-def create_server(context) -> MCPServer:
+def create_server(context, ask_time_limit: float = DEFAULT_ASK_TIME_LIMIT) -> MCPServer:
     """Register the tools and the resources over an already-built context."""
     server = MCPServer(SERVER_NAME, version=__version__)
+    ask_limiter = AskLimiter(ask_time_limit)
 
     @server.tool()
     def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
@@ -57,7 +62,9 @@ def create_server(context) -> MCPServer:
         return tools.run_search(context, query, k, doc_type)
 
     @server.tool()
-    def ask(question: str, k: int | None = None, doc_type: str | None = None) -> tools.AskResult:
+    async def ask(
+        question: str, k: int | None = None, doc_type: str | None = None
+    ) -> tools.AskResult:
         """Answer a question through the RAG pipeline: retrieval, rerank, generation.
 
         Unlike search, the sources follow the pipeline's own order (reranked when the reranker
@@ -66,7 +73,7 @@ def create_server(context) -> MCPServer:
         not exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return tools.run_ask(context, question, k, doc_type)
+        return await ask_limiter.run(context, question, k, doc_type)
 
     @server.resource("eai://sources", mime_type=resources.MIME_TYPE)
     def sources_all() -> str:
@@ -124,6 +131,17 @@ def setup_wait_seconds(value: str) -> float:
     return seconds
 
 
+def ask_time_limit_seconds(value: str) -> float:
+    """--ask-time-limit: a positive, finite number of seconds."""
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from None
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError(f"must be a positive number of seconds, got {value!r}")
+    return seconds
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eai.mcp.server", description="EAI MCP server")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
@@ -139,6 +157,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "how long a call waits for the server set-up to finish before it fails "
             f"(default {DEFAULT_SETUP_WAIT:g}); 0 fails at once while the set-up is running"
+        ),
+    )
+    parser.add_argument(
+        "--ask-time-limit",
+        type=ask_time_limit_seconds,
+        default=DEFAULT_ASK_TIME_LIMIT,
+        metavar="SECONDS",
+        help=(
+            "how long one ask may take before the client gets an error "
+            f"(default {DEFAULT_ASK_TIME_LIMIT:g}); the work may still run on in the "
+            "server, and only one ask runs at a time"
         ),
     )
     parser.add_argument(
@@ -161,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["HF_HUB_OFFLINE"] = "1"
         log.info("offline mode on: HF_HUB_OFFLINE=1, models load from the cache only")
     context = PendingContext(build_context, args.setup_wait)
-    server = create_server(context)
+    server = create_server(context, ask_time_limit=args.ask_time_limit)
     try:
         if args.transport == "stdio":
             server.run()

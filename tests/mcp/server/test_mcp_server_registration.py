@@ -124,7 +124,7 @@ class RecordingServer:
 def recording(monkeypatch):
     fake = RecordingServer()
     monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
-    monkeypatch.setattr(app_module, "create_server", lambda context: fake)
+    monkeypatch.setattr(app_module, "create_server", lambda context, ask_time_limit: fake)
     return fake
 
 
@@ -179,7 +179,7 @@ def test_main_keeps_the_server_running_and_logs_the_reason_when_setup_fails(monk
     fake = RecordingServer()
     contexts = []
 
-    def create(context):
+    def create(context, ask_time_limit):
         contexts.append(context)
         return fake
 
@@ -204,7 +204,7 @@ def test_main_creates_the_server_and_runs_it_before_the_setup_has_finished(monke
         release.wait(5)
         return make_context(FakeAdapter())
 
-    def create(context):
+    def create(context, ask_time_limit):
         seen.append(context._done.is_set())
         return fake
 
@@ -325,3 +325,19 @@ def test_collection_override_is_none_when_unset_or_blank():
 
 def test_collection_override_returns_the_trimmed_name():
     assert collection_override({"EAI_MCP_COLLECTION": " my_collection "}) == "my_collection"
+
+
+@pytest.mark.parametrize("argv, expected", [([], 240.0), (["--ask-time-limit", "1.5"], 1.5)])
+def test_main_passes_the_ask_time_limit_to_create_server(monkeypatch, argv, expected):
+    fake = RecordingServer()
+    seen = []
+
+    def create(context, ask_time_limit):
+        seen.append(ask_time_limit)
+        return fake
+
+    monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
+    monkeypatch.setattr(app_module, "create_server", create)
+
+    assert app_module.main(argv) == 0
+    assert seen == [expected]
