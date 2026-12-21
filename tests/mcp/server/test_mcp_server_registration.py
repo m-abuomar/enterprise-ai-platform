@@ -128,6 +128,22 @@ def recording(monkeypatch):
     return fake
 
 
+def assert_http_run_with_host_check(runs, expected):
+    """One streamable-http run with exactly `expected` plus the Host and Origin check (2.6.3)."""
+    assert len(runs) == 1
+    args, kwargs = runs[0]
+    security = kwargs.pop("transport_security")
+    assert args == ()
+    assert kwargs == expected
+    assert security.enable_dns_rebinding_protection is True
+    assert security.allowed_hosts == ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    assert security.allowed_origins == [
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "http://[::1]:*",
+    ]
+
+
 def test_main_runs_stdio_by_default(recording):
     assert app_module.main([]) == 0
     assert recording.runs == [((), {})]
@@ -138,7 +154,7 @@ def test_main_runs_streamable_http_on_the_given_port(recording):
 
     assert code == 0
     expected = {"transport": "streamable-http", "host": "127.0.0.1", "port": 3055}
-    assert recording.runs == [((), expected)]
+    assert_http_run_with_host_check(recording.runs, expected)
 
 
 def test_main_passes_the_host_to_streamable_http(recording):
@@ -148,7 +164,7 @@ def test_main_passes_the_host_to_streamable_http(recording):
 
     expected = {"transport": "streamable-http", "host": "0.0.0.0", "port": 3055}
     assert code == 0
-    assert recording.runs == [((), expected)]
+    assert_http_run_with_host_check(recording.runs, expected)
 
 
 def test_main_ignores_the_host_for_stdio(recording):
