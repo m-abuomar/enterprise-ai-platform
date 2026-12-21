@@ -124,8 +124,24 @@ class RecordingServer:
 def recording(monkeypatch):
     fake = RecordingServer()
     monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
-    monkeypatch.setattr(app_module, "create_server", lambda context: fake)
+    monkeypatch.setattr(app_module, "create_server", lambda context, ask_time_limit: fake)
     return fake
+
+
+def assert_http_run_with_host_check(runs, expected):
+    """One streamable-http run with exactly `expected` plus the Host and Origin check (2.6.3)."""
+    assert len(runs) == 1
+    args, kwargs = runs[0]
+    security = kwargs.pop("transport_security")
+    assert args == ()
+    assert kwargs == expected
+    assert security.enable_dns_rebinding_protection is True
+    assert security.allowed_hosts == ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    assert security.allowed_origins == [
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "http://[::1]:*",
+    ]
 
 
 def test_main_runs_stdio_by_default(recording):
@@ -138,7 +154,7 @@ def test_main_runs_streamable_http_on_the_given_port(recording):
 
     assert code == 0
     expected = {"transport": "streamable-http", "host": "127.0.0.1", "port": 3055}
-    assert recording.runs == [((), expected)]
+    assert_http_run_with_host_check(recording.runs, expected)
 
 
 def test_main_passes_the_host_to_streamable_http(recording):
@@ -148,7 +164,7 @@ def test_main_passes_the_host_to_streamable_http(recording):
 
     expected = {"transport": "streamable-http", "host": "0.0.0.0", "port": 3055}
     assert code == 0
-    assert recording.runs == [((), expected)]
+    assert_http_run_with_host_check(recording.runs, expected)
 
 
 def test_main_ignores_the_host_for_stdio(recording):
@@ -163,7 +179,7 @@ def test_main_keeps_the_server_running_and_logs_the_reason_when_setup_fails(monk
     fake = RecordingServer()
     contexts = []
 
-    def create(context):
+    def create(context, ask_time_limit):
         contexts.append(context)
         return fake
 
@@ -188,7 +204,7 @@ def test_main_creates_the_server_and_runs_it_before_the_setup_has_finished(monke
         release.wait(5)
         return make_context(FakeAdapter())
 
-    def create(context):
+    def create(context, ask_time_limit):
         seen.append(context._done.is_set())
         return fake
 
@@ -309,3 +325,19 @@ def test_collection_override_is_none_when_unset_or_blank():
 
 def test_collection_override_returns_the_trimmed_name():
     assert collection_override({"EAI_MCP_COLLECTION": " my_collection "}) == "my_collection"
+
+
+@pytest.mark.parametrize("argv, expected", [([], 240.0), (["--ask-time-limit", "1.5"], 1.5)])
+def test_main_passes_the_ask_time_limit_to_create_server(monkeypatch, argv, expected):
+    fake = RecordingServer()
+    seen = []
+
+    def create(context, ask_time_limit):
+        seen.append(ask_time_limit)
+        return fake
+
+    monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
+    monkeypatch.setattr(app_module, "create_server", create)
+
+    assert app_module.main(argv) == 0
+    assert seen == [expected]

@@ -8,6 +8,7 @@ The server is always shut down when the block ends.
 
 import json
 import threading
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -19,6 +20,7 @@ class _Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length) or b"{}")
         self.server.requests.append((self.path, body))
+        time.sleep(self.server.delay)
         payload = json.dumps(
             {
                 "model": body.get("model", "stub"),
@@ -39,10 +41,15 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def ollama_stub():
-    """Yield (url, requests); requests is a list of (path, body) in arrival order."""
+def ollama_stub(delay=0.0):
+    """Yield (url, requests); requests is a list of (path, body) in arrival order.
+
+    delay is the seconds each answer is held back after the request has been recorded.
+    The server handles one request at a time, so shutting it down waits for a held
+    answer to end."""
     server = HTTPServer(("127.0.0.1", 0), _Handler)
     server.requests = []
+    server.delay = delay
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

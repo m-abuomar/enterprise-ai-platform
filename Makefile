@@ -261,6 +261,10 @@ HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encod
 # streamable-http is tested inside the container. docker-compose.yml publishes 127.0.0.1:3001 for the app
 # container (the host side is loopback only). A server bound to 127.0.0.1 inside the container got no
 # reply from the host in the 2.3.2 lab, so use MCP_HOST=0.0.0.0 to reach it from the host.
+# Since 2.6.3 the server passes its own Host and Origin check (loopback names only) for every
+# bind address: with MCP_HOST=0.0.0.0 a request with another Host gets 421 and another Origin
+# 403 (tests/mcp/server/test_mcp_server_host_check.py). One ask runs at a time and is cut off
+# after --ask-time-limit SECONDS on the server command line (default 240).
 # HTTP mode runs without -T so that Ctrl+C reaches the server: with -T it kept running after
 # Ctrl+C in two runs (2.3.4, cause not observed). stdio keeps -T so stdout carries only the
 # protocol. Without -T the command needs a terminal.

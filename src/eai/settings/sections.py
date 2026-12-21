@@ -70,6 +70,9 @@ class LLMConfig(BaseModel):
     model_name: str = "llama3.2"
     temperature: float = 0.0
     keep_alive: int | str = 0  # 0 = unload after each call; e.g. "10m" keeps the model loaded
+    # Seconds one model call may take. The Ollama client has no limit without it, and
+    # the Cloudflare provider applies it to each blocking socket operation.
+    timeout: float = Field(default=120, gt=0)
     prompt: PromptConfig = Field(default_factory=PromptConfig)
 
 

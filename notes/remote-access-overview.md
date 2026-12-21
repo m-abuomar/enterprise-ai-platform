@@ -237,3 +237,45 @@ Not tested: the proxy variant of the Part 1 topology (the VM running only a prox
 
 - Server on the VM: measured above. It runs under the existing 700m limit only by keeping about 390 to 400 MiB in swap alongside Chroma on this 952 MB VM, with a start-up of 66 to 81 s and every ask going out to Cloudflare. Two runs, no OOM kill, no heavier load.
 - Proxy on the VM forwarding to the laptop: not measured. The tunnel of items 4a and 4b needs no process of ours on the VM beyond the sshd that was already running; a proxy process was not tested, and neither was how the VM would reach a laptop behind NAT.
+
+## 2.6.3 Build results (Part 1 in code)
+
+Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the app container unless it says otherwise.
+
+### Item 1: the Host and Origin check on a 0.0.0.0 bind
+
+- [read] SDK mcp 2.3.0: `TransportSecuritySettings` (`mcp/server/transport_security.py`) has `enable_dns_rebinding_protection`, `allowed_hosts` and `allowed_origins`; `MCPServer.run` accepts `transport_security` (`mcp/server/mcpserver/server.py`). With no settings the middleware does not check (transport_security.py line 48). The auto-enable for 127.0.0.1, localhost and ::1 that the 2.6.1 notes cite from `lowlevel/server.py` lines 753-760 is right for the streamable-http path; the same-looking block in `mcpserver/server.py` (lines 1164-1167) is inside `sse_app`.
+- [decided] `app.py` passes `transport_security()` to `server.run`: protection on, `ALLOWED_HOSTS` = `127.0.0.1:*`, `localhost:*`, `[::1]:*`, and `ALLOWED_ORIGINS` = the same three with `http://`. Fixed lists, no flag and no `config.yml` setting. Why: the VM service is to be published on `127.0.0.1` only and reached through an SSH tunnel, so loopback names are the only legitimate ones; a flag is extra surface until a real hostname needs one.
+- [measured] `tests/mcp/server/test_mcp_server_host_check.py`: the real server as a child process with `--host 0.0.0.0`, requests from inside the container, Host or Origin set by hand. Before the change: 1 passed, 2 failed (a foreign Host got 200 instead of 421, a foreign Origin 200 instead of 403), 31.97 s. After: 3 passed, 26.36 s. The test that sends Host `127.0.0.1:<port>` passes both before and after by design; it guards against a list that is too strict.
+- [read] `127.0.0.1:*` allows any port, so a Host with a port other than the server's is also accepted.
+- Not tested: `[::1]`, a real SSH tunnel client against the new check (the test sends the Host a tunnel client would send), upper-case names, a trailing dot.
+
+### Item 2: the abandoned ask
+
+- [read] A thread cannot be stopped from outside, `run_ask` runs in one, and the tools were plain `def`. So the server can answer the client at a time limit or at a disconnect and refuse a second ask until the first thread has ended; it cannot stop the work.
+- [read] anyio's `to_thread.run_sync` releases its `CapacityLimiter` slot when the waiting task is cancelled (`async with limiter` wraps the `CancelScope`, `_backends/_asyncio.py` around line 2603; the lines between were not read), so a limiter of 1 would not cap abandoned threads. [decided] `AskLimiter` (`src/eai/mcp/server/ask_limit.py`) keeps its own flag, set before the thread starts and cleared by the thread itself in a `finally`.
+- [decided] `ask` is an `async def` that runs `run_ask` through `AskLimiter.run`, inside `anyio.fail_after(limit)` with `abandon_on_cancel=True`; the flag is `--ask-time-limit SECONDS`.
+- [chosen, not measured] 240 s default: above the longest ask time known (51.6 s in 2.6.2, which is not a total) and under the client's own ask timeout of 300 s (`DEFAULT_ASK_TIMEOUT`, `consumer.py` line 30), so the client sees the server's error.
+- [decided] A second ask while one is running is refused with an error and does not wait. Why: the thread holding the guard is usually abandoned work that runs until the provider timeout (up to 120 s by default), a waiting call holds a connection on a 952 MB VM, and the expected use is one person through a tunnel. The user kept the refusal on 2026-12-21; waiting inside the same limit is a lead for 2.6.7.
+- [decided] `llm.timeout` (default 120, `LLMConfig` and `config.yml`) is passed to both providers, so the thread behind an abandoned ask ends by itself. [read] Before this the Ollama client had no timeout, and the Cloudflare provider had 60 s as the `urlopen` timeout, which limits each blocking socket operation and not the whole call. [chosen, not measured] 120.
+- [measured] Unit tests (`test_mcp_server_ask_limit.py`: no server, a fake pipeline blocking on a `threading.Event`): 5 passed in 2.15 s. A cancelled call returned in under 2 s while the guard stayed busy, and the guard cleared when the thread ended. They failed before only because the class did not exist.
+- [measured] End-to-end (`test_mcp_server_ask_limit_end_to_end.py`): the real server with `--ask-time-limit 1`, a model stub holding each answer for 8 s, over HTTP. The client got an error containing "took longer than 1 s" in under 6 s (the test asserts only the bound, not the elapsed time), the stub received the request afterwards, and a second ask was refused and never reached the stub. 1 passed in 55.92 s. With the limiter call replaced by a direct `run_ask` for one run, the test failed at the `isError` assertion (1 failed in 67.06 s); `app.py` was then restored from the commit.
+- Not tested: a real stalled Ollama call cut by `llm.timeout` (the provider tests check only that the value reaches the client constructor); a real ask time on the VM; the first ask on a cold server, where the set-up wait (66 to 81 s on the VM in 2.6.2) counts against the limit; a call cancelled while it waits for a free slot in anyio's thread pool (40 by default), after which the guard would stay busy.
+
+### Checks
+
+- `make test-fast` after the wiring: 840 passed, 104 deselected in 122.49 s. An earlier run, before the registration tests were updated, gave 823 passed and 3 failed: two registration tests that compare the exact arguments of `server.run`, which now include `transport_security` (my miss: I had run only the new files), and `test_scan_sees_a_process_whose_command_line_names_the_hello_server`, which passed alone and in the next fast run and was not explained.
+- Full run (`make test`, app container, Ollama reachable): 944 passed, 1 xfailed, 1 xpassed in 1553.93 s. Baseline: 915 passed, 6 skipped, 1 xfailed in 582.21 s. The six real-model tests, skipped on CI because the runner has no Ollama, ran locally this time: 944 + 1 xpassed = 945 = 915 + 6 + 24 new tests (arithmetic, not otherwise checked). The extra time is probably those model calls: two files with the real model took 299.34 s in a rerun (10 passed, 1 xfailed, 1 xpassed); not measured further.
+- The xpassed test is `test_known_answer_generation[oci-compute-shape-generation-primacy-bias]` in `tests/rag/test_generation_quality.py`, marked xfail for a llama3.2 limitation, so it depends on the model's output. It was not compared against the branch before 2.6.3; recorded as an observation, not as a regression or a fix.
+- [open] Predicted for CI (no Ollama): 939 passed, 6 skipped, 1 xfailed. Check against the PR.
+- ruff check and format check pass on 245 files: 240 plus 5 new Python files.
+
+### Leads for 2.6.7 (from 2.6.3)
+
+- A second ask that waits for the guard inside the same time limit instead of being refused (needs the thread to wake an async waiter, and a rule for two waiters). The user kept the refusal on 2026-12-21.
+- `search` under abandoned or concurrent load: not measured; add a limit only if a measurement shows it is needed.
+- The lead "reorganize scripts/mcp/* under subfolders (client, server, hello)" means `labs/mcp` (the user corrected it on 2026-12-21); `scripts/mcp` does not exist, and the package is `src/eai/mcp`.
+- `llm.timeout` against a real stalled call; the 240 s and 120 s defaults against measured ask times on the VM.
+- An `--allowed-host` flag, only when a real hostname needs one.
+- The thread-pool edge of `AskLimiter` (a stuck guard), the single failure of the hello scan test, and the xpass above.
+- `CHANGELOG.md` was not touched in 2.6.3: the 2.6 entries go in at 2.6.6 (Review), maybe 2.6.7 (user, 2026-12-21).

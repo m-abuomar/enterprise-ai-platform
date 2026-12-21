@@ -25,3 +25,37 @@ def test_the_stub_port_is_closed_after_the_block():
         assert port_is_open(port)
 
     assert not port_is_open(port)
+
+
+def test_a_delay_holds_the_answer_back_but_the_request_is_recorded_first():
+    import json
+    import threading
+    import time
+    import urllib.request
+
+    answered = []
+
+    with ollama_stub(delay=1.0) as (url, requests):
+
+        def call():
+            request = urllib.request.Request(
+                url + "/api/chat",
+                data=json.dumps({"model": "m"}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                response.read()
+            answered.append(time.monotonic())
+
+        began = time.monotonic()
+        thread = threading.Thread(target=call)
+        thread.start()
+        while not requests and time.monotonic() < began + 5:
+            time.sleep(0.01)
+        answered_before_recorded = bool(answered)
+        thread.join(10)
+
+    assert len(requests) == 1
+    assert answered_before_recorded is False
+    assert answered[0] - began >= 1.0
