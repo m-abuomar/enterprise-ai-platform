@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end hf-cache-fill
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end hf-cache-fill deploy-mcp-up deploy-mcp-down
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -38,6 +38,8 @@ help:
 	@echo "  deploy-image  - Build the production image and send it to the VM (docker save | ssh | docker load)"
 	@echo "  deploy-sync   - Copy docker-compose.prod.yml to the VM"
 	@echo "  deploy-up     - Start Chroma on the VM (the production stack)"
+	@echo "  deploy-mcp-up - Start the MCP server on the VM (127.0.0.1:3001, reach it through an SSH tunnel; also starts Chroma)"
+	@echo "  deploy-mcp-down - Stop the MCP server on the VM (Chroma keeps running)"
 	@echo "  deploy-index  - Index notes/ into Chroma on the VM (takes several minutes)"
 	@echo "  deploy-cache-fill - Download both models into the hf-cache volume on the VM (needs internet; offline mode must be off)"
 	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
@@ -192,6 +194,12 @@ deploy-sync:
 
 deploy-up: deploy-sync
 	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
+
+deploy-mcp-up: deploy-sync
+	$(VM_SSH) '$(VM_COMPOSE) up -d mcp'
+
+deploy-mcp-down:
+	$(VM_SSH) '$(VM_COMPOSE) stop mcp'
 
 deploy-index:
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
