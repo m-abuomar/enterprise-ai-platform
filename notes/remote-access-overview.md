@@ -267,7 +267,7 @@ Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the a
 - `make test-fast` after the wiring: 840 passed, 104 deselected in 122.49 s. An earlier run, before the registration tests were updated, gave 823 passed and 3 failed: two registration tests that compare the exact arguments of `server.run`, which now include `transport_security` (my miss: I had run only the new files), and `test_scan_sees_a_process_whose_command_line_names_the_hello_server`, which passed alone and in the next fast run and was not explained.
 - Full run (`make test`, app container, Ollama reachable): 944 passed, 1 xfailed, 1 xpassed in 1553.93 s. Baseline: 915 passed, 6 skipped, 1 xfailed in 582.21 s. The six real-model tests, skipped on CI because the runner has no Ollama, ran locally this time: 944 + 1 xpassed = 945 = 915 + 6 + 24 new tests (arithmetic, not otherwise checked). The extra time is probably those model calls: two files with the real model took 299.34 s in a rerun (10 passed, 1 xfailed, 1 xpassed); not measured further.
 - The xpassed test is `test_known_answer_generation[oci-compute-shape-generation-primacy-bias]` in `tests/rag/test_generation_quality.py`, marked xfail for a llama3.2 limitation, so it depends on the model's output. It was not compared against the branch before 2.6.3; recorded as an observation, not as a regression or a fix.
-- [open] Predicted for CI (no Ollama): 939 passed, 6 skipped, 1 xfailed. Check against the PR.
+- [measured] CI on PR #183 (no Ollama): 939 passed, 6 skipped, 1 xfailed in 761.30 s, as predicted (single run). The six skips are the real-model tests.
 - ruff check and format check pass on 245 files: 240 plus 5 new Python files.
 
 ### Leads for 2.6.7 (from 2.6.3)
