@@ -341,7 +341,7 @@ Merged as PR #184 (CI 950 passed, 6 skipped, 1 xfailed in 681.40 s).
 
 ## 2.6.5 Test results (Part 1)
 
-Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a single run.
+Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a single run. Merged as PR #185 (CI 957 passed, 6 skipped, 1 xfailed in 782.25 s).
 
 ### Test coverage
 - 2.6.3 behaviours (Host and Origin check, ask time limit and one ask at a time, `llm.timeout`) and the 2.6.4 compose service already had tests; none were added for them.
