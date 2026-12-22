@@ -64,7 +64,7 @@ def test_the_server_reports_its_name_and_version_and_offers_search_and_ask():
 
     info, names = asyncio.run(_describe(server))
 
-    assert (info.name, info.version) == ("eai", "0.2.0")
+    assert (info.name, info.version) == ("eai", "1.0.0")
     assert sorted(names) == ["ask", "search"]
 
 

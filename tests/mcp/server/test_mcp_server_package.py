@@ -8,7 +8,7 @@ from tests.support.paths import SRC
 
 
 def test_version_is_pinned_so_a_bump_is_deliberate():
-    assert mcp_server.__version__ == "0.2.0"
+    assert mcp_server.__version__ == "1.0.0"
 
 
 def test_server_name_is_pinned():
