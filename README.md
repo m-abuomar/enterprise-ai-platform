@@ -617,7 +617,16 @@ gotchas encountered, and testing summary.
 
 This section deploys the production image to the Always Free VM from Cloud Foundations (OCI). It is written from the commands actually run in Story 1.8. Story 1.8.7 repeated the deployment on a second, freshly launched VM. The deploy-stack, index, smoke-check and eval steps were run there as written below; `vm-env` and the extended smoke check were tested on that VM, but `vm-env init` was run there only as the one-off command it wraps, not through the script.
 
-The VM runs Chroma as a permanent container. The app is a CLI image, so each command starts a one-off container that exits. No ports are published and the only way in is SSH. The LLM is Cloudflare Workers AI, not the VM.
+The VM runs Chroma and the MCP server (compose service `mcp`) as permanent containers. The rest of the app is a CLI image, so each other command starts a one-off container that exits. The only published port is the MCP server's `127.0.0.1:3001` on the VM's loopback, so the only ways in are SSH (port 22) and an SSH tunnel to that loopback port. The server has no authentication yet: do not open the port to a network. The LLM is Cloudflare Workers AI, not the VM.
+
+To ask the VM's MCP server from your laptop, open a tunnel in one terminal (Ctrl+C closes it) and run the client in another. Local port 3021 is used because the local app container already publishes 3001:
+
+```
+ssh -N -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 3021:127.0.0.1:3001 ubuntu@$(make -s vm-ip)
+PYTHONPATH=src python -m eai.mcp.client --question "..." --url http://127.0.0.1:3021/mcp
+```
+
+`make mcp-ask` runs inside the app container, so it cannot reach a tunnel on the host. For a run from another VM, see "2.6.4 Build results" in `notes/remote-access-overview.md`.
 
 Run every `make` command below from a host terminal at the repo root. By default the `deploy-*` targets act on the Terraform-managed first VM: `VM_IP` is read from `terraform output` in `infra/oci`, so the Terraform state must be present. To act on another VM, add `VM_NAME=<instance name>`; the IP is looked up from OCI and never needs to be copied. `VM_IP=<ip>` still overrides both.
 
@@ -627,6 +636,8 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-image` | builds the production image, sends it over SSH (about 660 MB; 2m14s to 10m32s measured) and then runs `docker image prune -f` on the VM, because each send otherwise leaves the previous image behind (about 3 GB when few layers are shared) |
 | `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
 | `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
+| `make deploy-mcp-up` | runs `deploy-sync`, then starts the MCP server (and Chroma if it is not running); returns before the server can answer: set-up took about 70 s in three measured starts, and the first ask waits for it |
+| `make deploy-mcp-down` | stops the MCP server; Chroma keeps running. Do not stop or restart it while an ask is running: the client gets `Server disconnected without sending a response` |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
 | `make deploy-cache-fill` | downloads both models into the `hf-cache` volume on the VM, using the names in `config.yml`; needs internet and `HF_HUB_OFFLINE` unset, so run it before `offline-on` |
 | `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
