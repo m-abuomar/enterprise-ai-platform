@@ -29,9 +29,7 @@ class LLMProvider(ABC):
 # Populated by side effect when provider modules are imported, each one decorated with
 # @LLM_PROVIDERS.register("<name>"). A duplicate name raises ValueError (since 2.5.7;
 # before that it replaced the earlier class silently).
-LLM_PROVIDERS: Registry[type[LLMProvider]] = Registry(
-    "LLM provider", duplicates="error", set_name=False
-)
+LLM_PROVIDERS: Registry[type[LLMProvider]] = Registry("LLM provider", set_name=False)
 
 
 def get_llm_provider(name: str, **kwargs) -> LLMProvider:

@@ -122,9 +122,7 @@ class ChunkingStrategy(ABC):
 # @CHUNKING_STRATEGIES.register("<name>") — never edited directly, never hardcoded here.
 # A new strategy never requires editing this file; it just needs its module imported once
 # (see chunking/strategies/__init__.py).
-CHUNKING_STRATEGIES: Registry[type[ChunkingStrategy]] = Registry(
-    "chunking strategy", duplicates="error", set_name=True
-)
+CHUNKING_STRATEGIES: Registry[type[ChunkingStrategy]] = Registry("chunking strategy", set_name=True)
 
 
 def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:

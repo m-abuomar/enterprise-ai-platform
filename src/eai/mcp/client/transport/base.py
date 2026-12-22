@@ -140,9 +140,7 @@ class Connection:
 
 # Populated by side effect when the connection modules are imported, each one decorated with
 # @MCP_CONNECTIONS.register("<name>"). A duplicate name raises ValueError.
-MCP_CONNECTIONS: Registry[type[Connection]] = Registry(
-    "connection", duplicates="error", set_name=False
-)
+MCP_CONNECTIONS: Registry[type[Connection]] = Registry("connection", set_name=False)
 
 
 def get_connection(name: str, **settings) -> Connection:

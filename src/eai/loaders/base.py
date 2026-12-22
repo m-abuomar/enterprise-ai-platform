@@ -30,9 +30,7 @@ class DocumentLoader(ABC):
 # Keyed by lower-case file extension (".pdf"). The values are loader instances, one per class,
 # shared by every extension that class declares. A duplicate extension raises ValueError
 # (since 2.5.7; before that it replaced the earlier loader silently).
-DOCUMENT_LOADERS: Registry[DocumentLoader] = Registry(
-    "document loader", duplicates="error", set_name=False
-)
+DOCUMENT_LOADERS: Registry[DocumentLoader] = Registry("document loader", set_name=False)
 
 
 def register_loader(cls):
