@@ -1,4 +1,6 @@
-# Remote access to the MCP server: study (Story 2.6.1)
+# Remote access to the MCP server (Story 2.6)
+
+## 2.6.1 Study
 
 Labels: [read] seen in a file or in command output, [inferred] follows from code but not tested, [open] not known yet. Nothing here was measured; all measurements belong to 2.6.2.
 
@@ -238,6 +240,8 @@ Not tested: the proxy variant of the Part 1 topology (the VM running only a prox
 - Server on the VM: measured above. It runs under the existing 700m limit only by keeping about 390 to 400 MiB in swap alongside Chroma on this 952 MB VM, with a start-up of 66 to 81 s and every ask going out to Cloudflare. Two runs, no OOM kill, no heavier load.
 - Proxy on the VM forwarding to the laptop: not measured. The tunnel of items 4a and 4b needs no process of ours on the VM beyond the sshd that was already running; a proxy process was not tested, and neither was how the VM would reach a laptop behind NAT.
 
+Decision (confirmed 2026-12-22): the server runs on the VM as a compose service, not as a proxy to the laptop. It was built in 2.6.4.
+
 ## 2.6.3 Build results (Part 1 in code)
 
 Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the app container unless it says otherwise.
@@ -355,3 +359,13 @@ Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a 
 ### Second machine
 - Laptop, through the SSH tunnel in the README, host client, started 2026-12-22T09:23:17Z: the answer was 512m with sources oci-deployment-overview.md and containerization-overview.md, 33.778 s (`time`, includes client start-up). The `mcp` container had been up and healthy for about 3 hours.
 - The run from VM 2 was not repeated; see "2.6.4 Build results".
+
+## Leads for 2.6.7 (combined list, from the 2.6.6 review)
+
+- VM service: stop or restart during an ask (10 s grace period); a readiness check that proves set-up is done; memory with a one-off container beside the server; a second client at once; the OCI security list and VM firewall (not read).
+- Ask limit: a second ask that waits instead of being refused; `search` under concurrent load; `llm.timeout` against a real stall; the `AskLimiter` thread-pool edge.
+- Tests: the model-dependent xpass; the single failure of the hello scan test.
+- Measurements: slow set-up on the VM; left-behind processes; the proxy topology (not measured).
+- `deploy-status`: add the cgroup memory lines for the `mcp` service (`labs/mcp/vm_memory_reading.sh` reads only the lab container `eai-mcp-lab`).
+- Older: duplicated cache folder names; the private `_load_cross_encoder` import; split `src/eai/rag/pipeline.py`; the unused "overwrite" option; the "for v1" wording; a `--compare` re-run; the analysis tools line; the settings package; VM index refresh.
+- From the user: subfolders for `labs/mcp`; dynamic registrations; clean the renamed cache paths on the VM; bump the patch version in `src/eai/mcp/server/__init__.py`.

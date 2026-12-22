@@ -636,7 +636,7 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-image` | builds the production image, sends it over SSH (about 660 MB; 2m14s to 10m32s measured) and then runs `docker image prune -f` on the VM, because each send otherwise leaves the previous image behind (about 3 GB when few layers are shared) |
 | `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
 | `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
-| `make deploy-mcp-up` | runs `deploy-sync`, then starts the MCP server (and Chroma if it is not running); returns before the server can answer: set-up took about 70 s in three measured starts, and the first ask waits for it |
+| `make deploy-mcp-up` | runs `deploy-sync`, then starts the MCP server (and Chroma if it is not running); returns before the server can answer: set-up took about 70 s in three measured starts, and the first ask waits for it. A clean VM first needs the image (`deploy-image`), `~/eai/.env` (`vm-env`), the model cache (`deploy-cache-fill`, because the server always starts with `--offline`) and the index (`deploy-index`) |
 | `make deploy-mcp-down` | stops the MCP server; Chroma keeps running. Do not stop or restart it while an ask is running: the client gets `Server disconnected without sending a response` |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
 | `make deploy-cache-fill` | downloads both models into the `hf-cache` volume on the VM, using the names in `config.yml`; needs internet and `HF_HUB_OFFLINE` unset, so run it before `offline-on` |
@@ -782,7 +782,7 @@ make mcp-resources RESOURCE_URI=eai://sources MCP_URL=http://127.0.0.1:3001/mcp 
 
 Exit codes: `0` success; `1` the server returned a tool error or rejected a resource URI (its message is printed); `2` bad arguments; `3` the server failed to start or closed the connection (its stderr is shown) or, with `--url`, could not be reached; `4` a timeout, an unexpected result or any other exception (one `Error:` line, no traceback). `make` reports any non-zero exit as its own status 2, so run the module directly to see the literal code. The answer goes to stdout and errors to stderr.
 
-Reaching the server from other machines or from a VM is not supported yet: the server has no authentication and the VM setup publishes only SSH. It is planned as a follow-up story (see `notes/mcp-overview.md`, "Remote access is a planned follow-up").
+To reach the server on a VM, start it there with `make deploy-mcp-up` and connect through an SSH tunnel (see the VM section). It has no authentication, so it is published only on the VM's loopback. Authentication in front of it is planned (Part 2 of Story 2.6).
 
 Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 
@@ -799,7 +799,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
 | Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `support/response_decoding.py`, `support/ollama_stub.py`, `../support/paths.py` (shared with the other areas) |
 
-Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server from other machines or a VM (no authentication yet).
+Not covered by tests: any real MCP host (Goose, VS Code and LM Studio were tried by hand; see `notes/mcp-integration-overview.md`), the Qdrant and pgvector backends, and reaching the server on a VM through an SSH tunnel (checked by hand, see `notes/remote-access-overview.md`).
 
 ## Azure Foundations
 

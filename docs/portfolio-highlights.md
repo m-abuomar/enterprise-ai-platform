@@ -780,3 +780,20 @@ clone.
 **Honest limits.** Host runs were by hand, not in the suite, and tool calls in VS Code were not tested. The script never checks the answer text of `ask`, so a wrong model answer passes. A failed set-up and `--setup-wait 0` were not run against a real server, and a missing model with `--offline` was not run. Several time spreads (the end-to-end file at 218.58 s against 46 to 53 s with offline mode, `make test` at 2007.98 s locally against 397.17 s in CI) and one unexpected pass of a model-dependent test are unexplained. Remote access and authentication are a later story. Each limit is tagged in the notes.
 
 **Skills demonstrated:** testing against real clients and reading their protocol traffic, turning host failures into small server changes, proving an end-to-end check can fail with deliberate breaks and fixing the gaps it showed, running a clean-clone check of the documented setup, and recounting every figure before it is written and saying what each one measures.
+
+## Story 2.6 - Reaching the MCP Server on a Small VM, Without Opening a Port
+
+**What was built.** The MCP server runs as a compose service on an Always Free VM with 952 MB of RAM, published on the VM's loopback only and reached through an SSH tunnel. It keeps its Host and Origin check on for any bind address, answers one `ask` at a time within a time limit, and bounds the model call with `llm.timeout`.
+
+**Design from evidence.** The Lab showed that binding to 0.0.0.0, needed inside a container, switched the SDK's Host check off; with the server passing its own settings, a foreign Host went from 200 to 421. It also showed that an abandoned `ask` runs on: a disconnect cancelled an async stand-in after 1.00 s but not a worker thread, which ran its full 20 s. So the server answers the client at the limit and refuses a second `ask` until the thread has ended.
+
+**Results (single runs).** Four runs stayed under the 700m limit with no OOM kill (RAM peak 476 to 508 MiB). Correct answers came back through the tunnel from the laptop (33.778 s) and from a second VM (37.14 s). CI at the last build and test merge (#185) was 957 passed, 6 skipped, 1 xfailed.
+
+**Real findings:**
+- **Healthy did not mean ready.** The healthcheck passes when the port listens, while set-up can still be running: it took about 70 s in three measured starts.
+- **A restart during an `ask` cut the client off**, so the server should not be stopped while one is running.
+- **The server fits only with swap.** Up to 425 MiB of its memory was in swap.
+
+**Honest limits.** There is no authentication yet. The OCI security list and VM firewall were not read, `llm.timeout` was not tested against a real stall, and a second client at once was not measured. Each figure and its method is in `notes/remote-access-overview.md`.
+
+**Skills demonstrated:** measuring SDK behaviour before designing around it, deploying a long-running service on a memory-limited host, keeping it private with loopback publishing and SSH tunnelling, and recording what was not tested.
