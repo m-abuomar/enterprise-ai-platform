@@ -4,11 +4,12 @@ The Makefile is read as text: the app container has no `make`.
 """
 
 import re
-from pathlib import Path
 
 import pytest
 
-MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+from tests.support.paths import REPO_ROOT
+
+MAKEFILE = REPO_ROOT / "Makefile"
 TARGETS = ["deploy-mcp-up", "deploy-mcp-down"]
 
 

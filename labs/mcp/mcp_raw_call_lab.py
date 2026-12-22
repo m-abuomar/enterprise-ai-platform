@@ -8,7 +8,7 @@ request, then the status, the content type, the time taken and the start of the 
 
 Standard library only. Run it inside the server's container with the file fed on stdin:
     docker exec -i eai-mcp-lab python - search "<question>" < labs/mcp/mcp_raw_call_lab.py
-Single use; nothing here is merged.
+Kept as a record of the 2.6.2 measurement; not part of the package or the tests.
 """
 
 import json

@@ -53,8 +53,8 @@ services:
     volumes: *app-volumes
 
   # MCP server over streamable HTTP. No profile, so `up -d mcp` and `down` manage it.
-  # mem_limit 700m: the value measured in Story 2.6.2 (two runs, no OOM kill, peak RAM 476 to
-  # 494 MiB with about 400 MiB of it in swap). It caps RAM and swap separately.
+  # mem_limit 700m: the value measured in Stories 2.6.2 and 2.6.4 (four runs, no OOM kill, RAM
+  # peak up to 508 MiB, swap up to 425 MiB). It caps RAM and swap separately.
   # --ask-time-limit and llm.timeout stay at their defaults (240 s and 120 s, chosen, not measured).
   # The healthcheck only tests that port 3001 (0BB9) listens; it does not prove the set-up
   # (66 to 81 s on the VM) has finished.
