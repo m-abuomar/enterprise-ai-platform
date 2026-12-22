@@ -267,7 +267,7 @@ Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the a
 - `make test-fast` after the wiring: 840 passed, 104 deselected in 122.49 s. An earlier run, before the registration tests were updated, gave 823 passed and 3 failed: two registration tests that compare the exact arguments of `server.run`, which now include `transport_security` (my miss: I had run only the new files), and `test_scan_sees_a_process_whose_command_line_names_the_hello_server`, which passed alone and in the next fast run and was not explained.
 - Full run (`make test`, app container, Ollama reachable): 944 passed, 1 xfailed, 1 xpassed in 1553.93 s. Baseline: 915 passed, 6 skipped, 1 xfailed in 582.21 s. The six real-model tests, skipped on CI because the runner has no Ollama, ran locally this time: 944 + 1 xpassed = 945 = 915 + 6 + 24 new tests (arithmetic, not otherwise checked). The extra time is probably those model calls: two files with the real model took 299.34 s in a rerun (10 passed, 1 xfailed, 1 xpassed); not measured further.
 - The xpassed test is `test_known_answer_generation[oci-compute-shape-generation-primacy-bias]` in `tests/rag/test_generation_quality.py`, marked xfail for a llama3.2 limitation, so it depends on the model's output. It was not compared against the branch before 2.6.3; recorded as an observation, not as a regression or a fix.
-- [open] Predicted for CI (no Ollama): 939 passed, 6 skipped, 1 xfailed. Check against the PR.
+- [measured] CI on PR #183 (no Ollama): 939 passed, 6 skipped, 1 xfailed in 761.30 s, as predicted (single run). The six skips are the real-model tests.
 - ruff check and format check pass on 245 files: 240 plus 5 new Python files.
 
 ### Leads for 2.6.7 (from 2.6.3)
@@ -279,3 +279,60 @@ Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the a
 - An `--allowed-host` flag, only when a real hostname needs one.
 - The thread-pool edge of `AskLimiter` (a stuck guard), the single failure of the hello scan test, and the xpass above.
 - `CHANGELOG.md` was not touched in 2.6.3: the 2.6 entries go in at 2.6.6 (Review), maybe 2.6.7 (user, 2026-12-21).
+
+## 2.6.4 Build results (VM service)
+
+Measured 2026-12-21 and 2026-12-22 (UTC timestamps in the VM logs). Every figure is a single run unless stated. VM 1 is capstone-compute-01 (the Terraform-managed one), VM 2 is capstone-compute-02; both VM.Standard.E2.1.Micro, 952 MB.
+
+### What was built
+- Service `mcp` in `docker-compose.prod.yml`: image `eai-app:prod`, no profile (so `up` and `down` manage it), `restart: unless-stopped`, `mem_limit: 700m`, published only as `127.0.0.1:3001:3001`, same environment and volume as `app` through YAML anchors, waits for a healthy Chroma. `tests/deploy/test_compose_prod_mcp_service.py` parses the file (11 tests; 9 failed with KeyError before the service existed, 11 passed after).
+- `make deploy-mcp-up` (runs `deploy-sync`, then `up -d mcp`, no `--wait`) and `make deploy-mcp-down` (`stop mcp`). `deploy-up` stays Chroma-only.
+- Decisions: `mem_limit` 700m because it is the only value measured (see below); `--ask-time-limit` (240 s) and `llm.timeout` (120 s) left at their defaults, since the measured ask times are far below them. Neither was tested against a real stall.
+
+### Code on the VM
+- `make deploy-image` from this branch: 2m18.052 s to VM 1 and 2m19.853 s to VM 2 (`time` on the laptop). On VM 1 the image shows `--ask-time-limit` with default 240 in `--help`, and `config.yml` line 21 has `timeout: 120` (read with `docker run`, not run as a service).
+
+### Start-up and the healthcheck (VM 1, three cold starts)
+- First start, polled every 5 to 6 s: at the first poll (21:57:16) port 3001 was listening and the container was `healthy`; the `setup llm_provider` log line appeared between 21:58:02 and 21:58:08. Logged set-up steps added up to 71.50 s; the two later starts gave 73.28 s and 70.48 s. I did not poll before the port opened, so how long it took to open is unknown.
+- So `healthy` means the port accepts connections, not that set-up has finished: for about a minute a client can connect and its first ask waits for the set-up. `--wait` is therefore not used. `start_period` was lowered from 30s to 5s because the check passed on the first poll. After the change `make deploy-mcp-up` recreated the container (fourth cold start, single run, container started 2026-12-22 06:07:38 UTC): `docker inspect` showed `start_period_ns=5s` and `restarts=0`; polled every 5 to 6 s, health was `starting` until 06:07:52 and `healthy` at 06:07:58, so the check passed within 20 s of the start (when the port opened is unknown, the check runs every 10 s); the `setup llm_provider` line appeared between 06:08:59 and 06:09:05, 81 to 87 s after the container started (the logged set-up steps were not read). One ask through the laptop tunnel afterwards took 1m14.484 s (`time`, correct 512m answer); when the client started relative to the end of set-up was not recorded, so it is not counted as a warm or a cold sample.
+- A healthcheck that proves readiness was not found: a log line cannot be read from inside the container, and an HTTP request would not show whether set-up is done (not tried).
+
+### Memory (VM 1, cgroup v2, `memory.peak` and `memory.swap.peak`; 1 MiB = 1,048,576 bytes)
+- Run A (start-up and two asks, no restart): RAM peak 532,930,560 bytes (508.2 MiB), swap peak 445,190,144 bytes (424.6 MiB), `oom` 0, `oom_kill` 0, `sock_throttled` 0 (non-zero in 2.6.2, unexplained, so this difference is unexplained too).
+- Run B (restart, then one ask): before the ask 468,262,912 bytes (446.6 MiB) RAM and 76,468,224 bytes (72.9 MiB) swap; after the ask 522,993,664 bytes (498.8 MiB) and 428,347,392 bytes (408.5 MiB); `oom` and `oom_kill` 0. Start-up alone barely uses swap; the ask drives it.
+- With the 2.6.2 peaks (493.9 and 476.3 MiB) that is four runs under 700m with no OOM kill, about 190 MiB of RAM headroom at the highest. The limit caps RAM and swap separately.
+- Point readings, not peaks: after set-up (22:00:43 UTC) the server container showed 177.4 MiB in `docker stats` and VM swap was 458.4 MiB; after the first ask 147.8 MiB and 585.9 MiB. VM swap with only Chroma was 166.1 MiB before the start.
+
+### Ask times (client `time`, so they include connect and Python start-up)
+- Warm, laptop through the tunnel: 29.18 s (answer was a retrieval miss on that question's wording) and 31.27 s (correct answer, 512m).
+- Cold, about 9 s after the process started: 1m44.105 s (correct answer). The client was started a few seconds after `docker restart` returned, so process start to answer is about 113 s.
+- 38.09 s after a restart; whether set-up had finished is unknown, so it is not counted as a warm sample.
+- The longest measured ask is 104.1 s against the 240 s limit; the defaults were kept, not proven.
+
+### A stop during an ask
+- A restart was issued while an ask was running; the client reported `RemoteProtocolError: Server disconnected without sending a response` after 14.7 s. The server log shows `Shutting down` at 22:13:33, the `Batches` output continuing afterwards, and the new container starting at 22:13:45. `restarts=0`, `oomkilled=false`, `exit=0`.
+- Inferred, not confirmed: the process was killed when Docker's 10 s stop timeout ran out. The order of the commands was not recorded exactly. An earlier guess that connecting just after a restart fails was not supported: a client connecting 9 s after a start got an answer.
+- Do not stop or restart the server during an ask (also true for `deploy-mcp-down`).
+
+### deploy-smoke with the server up
+- `SMOKE PASSED` in 81.25 s (`time`), server idle. Host available memory 700 MB and swap 666 MiB after the one-off container exited; the peak while it ran was not captured. After the run the server and Chroma had `restarts=0` and `oomkilled=false`.
+
+### The path from a second machine
+- VM 2 reaches port 22 on VM 1 (`/dev/tcp` check). Agent forwarding (`ssh -A`) was used so the private key is not copied to VM 2; a local `ssh-agent` had to be started first (`eval "$(ssh-agent -s)"; ssh-add ~/.ssh/oci_capstone_compute`).
+- The block that ran, from the laptop (client in the `eai-app:prod` container with host networking, so it can reach the tunnel on VM 2's loopback):
+  `ssh -A -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes ubuntu@<vm2-ip> "ssh -f -N -o ExitOnForwardFailure=yes -L 3021:127.0.0.1:3001 ubuntu@<vm1-ip> && sleep 2 && time docker run --rm --network host eai-app:prod python -m eai.mcp.client --question '...' --url http://127.0.0.1:3021/mcp; pkill -f 'ssh -f -N.*3021'"`
+- Result: the correct 512m answer in 37.14 s (`time` on VM 2, warm server). The trailing `echo` did not print: `pkill -f` matched its own remote shell. The tunnel was gone afterwards (no `ssh -N` process, nothing on 3021). A safer pattern such as `pkill -f '[s]sh -f -N.*3021'` was not tried.
+- `make mcp-ask` runs inside the app container, so it cannot reach a tunnel; the host client or a host-network container is needed.
+
+### Not done
+- The OCI security list and VM firewall were not read; only 22 answered from outside in 2.6.2.
+- `deploy-query` or an ask running beside the server (only an idle server during smoke), and the memory peak while smoke runs.
+- The `mcp` service with a second client at once (not measured).
+
+### Leads for 2.6.7 (from 2.6.4)
+- Stop and restart during an ask: the 10 s grace period; `stop_grace_period` or a drain, as a design change.
+- A readiness check that proves set-up is done.
+- Memory with a one-off container (`deploy-query`, smoke) beside the server; the peak during smoke; `docker stats` against `memory.peak`.
+- Add the cgroup memory lines to `deploy-status` (optional).
+- The `pkill` pattern for the second-machine block, or a control-socket tunnel closed with `ssh -O exit`.
+- `.PHONY` in the Makefile may lack some older `deploy-*` targets (only the four seen in grep were checked).
