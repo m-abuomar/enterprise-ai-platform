@@ -362,7 +362,7 @@ Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a 
 
 ## 2.6.6 Review results (Part 1)
 
-Branch `review/2.6.6-remote-access-part1`, 2026-12-22. The diffs of the 27 files changed by Story 2.6 (`7c65ba3..da949c7`) were reviewed. No file was renamed or deleted, so there were no moved paths to search for. No functional fault was found in the code diffs.
+Branch `review/2.6.6-remote-access-part1`, 2026-12-22. The diffs of the 27 files changed by Story 2.6 (`7c65ba3..da949c7`) were reviewed. No file was renamed or deleted, so there were no moved paths to search for. No functional fault was found in the code diffs. Merged as PR #186 (CI 957 passed, 6 skipped, 1 xfailed in 752.71 s).
 
 | # | Finding | Outcome |
 |---|---|---|
