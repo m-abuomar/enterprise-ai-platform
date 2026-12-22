@@ -284,6 +284,8 @@ Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the a
 
 Measured 2026-12-21 and 2026-12-22 (UTC timestamps in the VM logs). Every figure is a single run unless stated. VM 1 is capstone-compute-01 (the Terraform-managed one), VM 2 is capstone-compute-02; both VM.Standard.E2.1.Micro, 952 MB.
 
+Merged as PR #184 (CI 950 passed, 6 skipped, 1 xfailed in 681.40 s).
+
 ### What was built
 - Service `mcp` in `docker-compose.prod.yml`: image `eai-app:prod`, no profile (so `up` and `down` manage it), `restart: unless-stopped`, `mem_limit: 700m`, published only as `127.0.0.1:3001:3001`, same environment and volume as `app` through YAML anchors, waits for a healthy Chroma. `tests/deploy/test_compose_prod_mcp_service.py` parses the file (11 tests; 9 failed with KeyError before the service existed, 11 passed after).
 - `make deploy-mcp-up` (runs `deploy-sync`, then `up -d mcp`, no `--wait`) and `make deploy-mcp-down` (`stop mcp`). `deploy-up` stays Chroma-only.
