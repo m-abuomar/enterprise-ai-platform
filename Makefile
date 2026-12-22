@@ -216,7 +216,7 @@ deploy-query:
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag_query --question "$(QUESTION)"'
 
 deploy-status:
-	$(VM_SSH) '$(VM_COMPOSE) ps; docker stats --no-stream; free -m; swapon --show; df -h /'
+	$(VM_SSH) '($(VM_COMPOSE) ps); docker stats --no-stream; ($(VM_COMPOSE) exec -T mcp sh -c "cd /sys/fs/cgroup && grep . memory.current memory.peak memory.swap.current memory.events") || echo "mcp cgroup memory not read"; free -m; swapon --show; df -h /'
 
 deploy-smoke:
 	$(VM_SSH) 'bash -s' < scripts/vm-smoke.sh
