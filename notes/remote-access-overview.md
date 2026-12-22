@@ -338,3 +338,20 @@ Merged as PR #184 (CI 950 passed, 6 skipped, 1 xfailed in 681.40 s).
 - Add the cgroup memory lines to `deploy-status` (optional).
 - The `pkill` pattern for the second-machine block, or a control-socket tunnel closed with `ssh -O exit`.
 - `.PHONY` in the Makefile may lack some older `deploy-*` targets (only the four seen in grep were checked).
+
+## 2.6.5 Test results (Part 1)
+
+Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a single run.
+
+### Test coverage
+- 2.6.3 behaviours (Host and Origin check, ask time limit and one ask at a time, `llm.timeout`) and the 2.6.4 compose service already had tests; none were added for them.
+- New: `tests/deploy/test_makefile_mcp_targets.py` (7 tests) for `deploy-mcp-up` and `deploy-mcp-down`. It reads the Makefile as text because the app container has no `make`. 7 passed in 1.46 s. With the Makefile broken on purpose (`deploy-sync` dropped, `--wait` added, the service name removed from `stop`, both names removed from `.PHONY` and from `help`) 7 failed; the Makefile was then restored.
+
+### Checks against the baselines
+- `make test-fast` (local): 859 passed, 105 deselected in 136.97 s. Baseline: 852 passed, 105 deselected in 156.22 s.
+- `ruff check` and `ruff format --check`: clean, 247 files (246 before).
+- Full suite: left to CI (baseline 950 passed, 6 skipped, 1 xfailed in 681.40 s); not run locally in 2.6.5.
+
+### Second machine
+- Laptop, through the SSH tunnel in the README, host client, started 2026-12-22T09:23:17Z: the answer was 512m with sources oci-deployment-overview.md and containerization-overview.md, 33.778 s (`time`, includes client start-up). The `mcp` container had been up and healthy for about 3 hours.
+- The run from VM 2 was not repeated; see "2.6.4 Build results".
