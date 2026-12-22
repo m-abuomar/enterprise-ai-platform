@@ -134,7 +134,7 @@ def _rows(result):
 
 def test_the_server_offers_search_and_ask_and_reports_its_version(results):
     assert results["tools"] == ["ask", "search"]
-    assert results["version"] == "0.2.0"
+    assert results["version"] == "1.0.0"
 
 
 def test_a_known_answer_query_returns_the_expected_chunk_first(results):
