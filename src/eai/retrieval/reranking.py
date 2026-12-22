@@ -16,7 +16,7 @@ from eai.chunking.base import Chunk
 
 
 @lru_cache(maxsize=2)
-def _load_cross_encoder(model_name: str):
+def load_cross_encoder(model_name: str):
     """Load the cross-encoder once per model name for the life of the process.
 
     Without the cache, every rerank() call rebuilt the model (16 loads for 8 questions
@@ -27,7 +27,7 @@ def _load_cross_encoder(model_name: str):
 
 
 def rerank(question: str, candidates: list[Chunk], model_name: str, top_n: int) -> list[Chunk]:
-    ce = _load_cross_encoder(model_name)
+    ce = load_cross_encoder(model_name)
     scored = ce.predict([(question, c.text) for c in candidates])
     ranked = [c for _, c in sorted(zip(scored, candidates), key=lambda p: p[0], reverse=True)]
     return ranked[:top_n]

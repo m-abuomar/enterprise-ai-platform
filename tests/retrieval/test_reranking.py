@@ -7,7 +7,7 @@ Marked slow since it downloads/runs a real model."""
 import pytest
 
 from eai.chunking.base import Chunk
-from eai.retrieval.reranking import _load_cross_encoder, rerank
+from eai.retrieval.reranking import load_cross_encoder, rerank
 
 pytestmark = pytest.mark.slow
 
@@ -40,10 +40,10 @@ def test_rerank_respects_top_n():
 
 def test_rerank_loads_the_model_once_per_name():
     """The cross-encoder is cached, so repeated rerank() calls must not rebuild it."""
-    _load_cross_encoder.cache_clear()
+    load_cross_encoder.cache_clear()
     candidates = [make_chunk("some text", cid="a"), make_chunk("other text", cid="b")]
     for _ in range(2):
         rerank("query", candidates, model_name="cross-encoder/ms-marco-MiniLM-L-6-v2", top_n=2)
-    info = _load_cross_encoder.cache_info()
+    info = load_cross_encoder.cache_info()
     assert info.misses == 1
     assert info.hits == 1

@@ -24,7 +24,7 @@ def loads(monkeypatch):
         calls.append(("reranker", name))
 
     monkeypatch.setattr(fill_model_cache, "get_embedding_provider_from_config", fake_embedder)
-    monkeypatch.setattr(fill_model_cache, "_load_cross_encoder", fake_reranker)
+    monkeypatch.setattr(fill_model_cache, "load_cross_encoder", fake_reranker)
     monkeypatch.setattr(constants, "HF_HUB_OFFLINE", False)
     return calls
 
