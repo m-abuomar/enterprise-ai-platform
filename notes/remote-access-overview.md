@@ -400,3 +400,4 @@ Checks, all single runs:
 
 - MCP server version 1.0.0: merged as PR #187 (CI 957 passed, 6 skipped, 1 xfailed in 809.40 s).
 - `make deploy-status` shows the `mcp` cgroup memory (2026-12-23, single reading): current about 161 MiB, peak 501 MiB, swap 439 MiB, no OOM kill. The first recipe failed on the VM (a second `cd eai`), so each Compose call now runs in a subshell.
+- `deploy-status` memory lines: merged as PR #188 (CI 958 passed, 6 skipped, 1 xfailed in 482.07 s).

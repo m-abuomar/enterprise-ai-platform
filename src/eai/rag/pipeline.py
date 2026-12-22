@@ -37,7 +37,7 @@ As of 1.5.3/1.5.4: answer_question() supports four retrieval modes
 optional cross-encoder reranking via config.reranker.enabled — either
 can be overridden per-call. mode="all" bypasses vector/BM25 scoring
 entirely and REQUIRES reranking (raises ValueError otherwise). Modes
-other than vector are Chroma-only for v1 (see
+other than vector are Chroma-only (see
 VectorDBAdapter.get_all_chunks()'s docstring); Qdrant/pgvector raise
 NotImplementedError if requested. 1.5.2's lab notebook found hybrid
 search alone inconclusive against Story 1.4's primacy-bias limitation

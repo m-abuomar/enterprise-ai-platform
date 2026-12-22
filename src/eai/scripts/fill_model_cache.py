@@ -19,7 +19,7 @@ from huggingface_hub import constants
 
 import eai.registrations  # noqa: F401 - registers the embedding providers
 from eai.embeddings.base import EMBEDDING_PROVIDERS, get_embedding_provider_from_config
-from eai.retrieval.reranking import _load_cross_encoder
+from eai.retrieval.reranking import load_cross_encoder
 from eai.settings import AppConfig
 
 
@@ -47,7 +47,7 @@ def main() -> int:
         provider = get_embedding_provider_from_config(config)
         print(f"embedding model cached: {provider.model_name}")
     reranker_name = config.reranker.model_name
-    _load_cross_encoder(reranker_name)
+    load_cross_encoder(reranker_name)
     print(f"reranker cached: {reranker_name}")
     if embedder_loaded:
         print("both models cached")
