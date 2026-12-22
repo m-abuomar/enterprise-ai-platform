@@ -360,6 +360,32 @@ Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a 
 - Laptop, through the SSH tunnel in the README, host client, started 2026-12-22T09:23:17Z: the answer was 512m with sources oci-deployment-overview.md and containerization-overview.md, 33.778 s (`time`, includes client start-up). The `mcp` container had been up and healthy for about 3 hours.
 - The run from VM 2 was not repeated; see "2.6.4 Build results".
 
+## 2.6.6 Review results (Part 1)
+
+Branch `review/2.6.6-remote-access-part1`, 2026-12-22. The diffs of the 27 files changed by Story 2.6 (`7c65ba3..da949c7`) were reviewed. No file was renamed or deleted, so there were no moved paths to search for. No functional fault was found in the code diffs.
+
+| # | Finding | Outcome |
+|---|---|---|
+| F1 | Compose memory comment older than the 2.6.4 figures | fixed |
+| F2 | README did not say what `deploy-mcp-up` needs on a clean VM | fixed |
+| F3 | Two lab scripts said they were not merged | fixed |
+| F4 | These notes were titled as the 2.6.1 study only | fixed |
+| F5 | The Part 1 topology decision was not recorded | fixed |
+| F6 | The Makefile test did not use the shared `REPO_ROOT` | fixed |
+| F7 | No CHANGELOG entry for Story 2.6 | fixed |
+| F8 | No portfolio section for Story 2.6 | fixed |
+| F9 | `vm_memory_reading.sh` reads only the lab container | deferred to 2.6.7 (`deploy-status`) |
+| F10 | README still said access from a VM was not supported | fixed |
+| F11 | Server version not bumped for the 2.6.3 behaviour | deferred to 2.6.7 |
+| F12 | Some open leads were not in the lead lists | fixed (list below) |
+
+Checks, all single runs:
+- `make test-fast`: 859 passed, 105 deselected in 95.77 s (136.97 s in 2.6.5; time difference not explained).
+- Full suite (`make test`, Ollama running): 962 passed, 1 xfailed, 1 xpassed in 1237.65 s. The last local run (2.6.3) was 944 passed, 1 xfailed, 1 xpassed in 1553.93 s: the 18 more are the compose (11) and Makefile (7) tests; the time difference is not explained.
+- `ruff check` and `ruff format --check`: clean, 247 files.
+- Golden set (`make rag-eval`, 1 run per case): 7 pass, 0 fail, 2 xfail, MRR 0.81, hit and recall 1.00, as the baseline.
+- `capstone_docs` after re-indexing: 1836 total / 98 primary, the same before and after the full suite.
+
 ## Leads for 2.6.7 (combined list, from the 2.6.6 review)
 
 - VM service: stop or restart during an ask (10 s grace period); a readiness check that proves set-up is done; memory with a one-off container beside the server; a second client at once; the OCI security list and VM firewall (not read).
