@@ -422,7 +422,7 @@ limitations.
 Full retrieve → generate loop, built on the ingestion pipeline above.
 Generation runs through a fifth self-registering plugin kind — LLM
 providers (`eai/llm/base.py` + `eai/llm/providers/`) — with
-Ollama as the only provider implemented for v1.
+Ollama (the default) and Cloudflare Workers AI as providers.
 
 **Usage:**
 ```bash
@@ -541,7 +541,7 @@ In addition to Chroma (the pipeline's current default backing store, via
 Docker Compose services for a hands-on comparison of the three approaches —
 embedded/library-style (Chroma), dedicated server-based (Qdrant), and
 Postgres-extension-based (pgvector). `doc_type` filtering (see "RAG
-Generation" above) is Chroma-only for v1 — Qdrant and pgvector raise
+Generation" above) is Chroma-only — Qdrant and pgvector raise
 `NotImplementedError` if a filtered query is attempted against them,
 since both are comparison-only, not production backing stores.
 
