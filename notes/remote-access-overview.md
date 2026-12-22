@@ -1,4 +1,6 @@
-# Remote access to the MCP server: study (Story 2.6.1)
+# Remote access to the MCP server (Story 2.6)
+
+## 2.6.1 Study
 
 Labels: [read] seen in a file or in command output, [inferred] follows from code but not tested, [open] not known yet. Nothing here was measured; all measurements belong to 2.6.2.
 
@@ -238,6 +240,8 @@ Not tested: the proxy variant of the Part 1 topology (the VM running only a prox
 - Server on the VM: measured above. It runs under the existing 700m limit only by keeping about 390 to 400 MiB in swap alongside Chroma on this 952 MB VM, with a start-up of 66 to 81 s and every ask going out to Cloudflare. Two runs, no OOM kill, no heavier load.
 - Proxy on the VM forwarding to the laptop: not measured. The tunnel of items 4a and 4b needs no process of ours on the VM beyond the sshd that was already running; a proxy process was not tested, and neither was how the VM would reach a laptop behind NAT.
 
+Decision (confirmed 2026-12-22): the server runs on the VM as a compose service, not as a proxy to the laptop. It was built in 2.6.4.
+
 ## 2.6.3 Build results (Part 1 in code)
 
 Branch `build/2.6.3-remote-access-part-1`. Every figure is a single run in the app container unless it says otherwise.
@@ -341,7 +345,7 @@ Merged as PR #184 (CI 950 passed, 6 skipped, 1 xfailed in 681.40 s).
 
 ## 2.6.5 Test results (Part 1)
 
-Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a single run.
+Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a single run. Merged as PR #185 (CI 957 passed, 6 skipped, 1 xfailed in 782.25 s).
 
 ### Test coverage
 - 2.6.3 behaviours (Host and Origin check, ask time limit and one ask at a time, `llm.timeout`) and the 2.6.4 compose service already had tests; none were added for them.
@@ -355,3 +359,39 @@ Branch `test/2.6.5-remote-access-part1`. Measured 2026-12-22. Every figure is a 
 ### Second machine
 - Laptop, through the SSH tunnel in the README, host client, started 2026-12-22T09:23:17Z: the answer was 512m with sources oci-deployment-overview.md and containerization-overview.md, 33.778 s (`time`, includes client start-up). The `mcp` container had been up and healthy for about 3 hours.
 - The run from VM 2 was not repeated; see "2.6.4 Build results".
+
+## 2.6.6 Review results (Part 1)
+
+Branch `review/2.6.6-remote-access-part1`, 2026-12-22. The diffs of the 27 files changed by Story 2.6 (`7c65ba3..da949c7`) were reviewed. No file was renamed or deleted, so there were no moved paths to search for. No functional fault was found in the code diffs.
+
+| # | Finding | Outcome |
+|---|---|---|
+| F1 | Compose memory comment older than the 2.6.4 figures | fixed |
+| F2 | README did not say what `deploy-mcp-up` needs on a clean VM | fixed |
+| F3 | Two lab scripts said they were not merged | fixed |
+| F4 | These notes were titled as the 2.6.1 study only | fixed |
+| F5 | The Part 1 topology decision was not recorded | fixed |
+| F6 | The Makefile test did not use the shared `REPO_ROOT` | fixed |
+| F7 | No CHANGELOG entry for Story 2.6 | fixed |
+| F8 | No portfolio section for Story 2.6 | fixed |
+| F9 | `vm_memory_reading.sh` reads only the lab container | deferred to 2.6.7 (`deploy-status`) |
+| F10 | README still said access from a VM was not supported | fixed |
+| F11 | Server version not bumped for the 2.6.3 behaviour | deferred to 2.6.7 |
+| F12 | Some open leads were not in the lead lists | fixed (list below) |
+
+Checks, all single runs:
+- `make test-fast`: 859 passed, 105 deselected in 95.77 s (136.97 s in 2.6.5; time difference not explained).
+- Full suite (`make test`, Ollama running): 962 passed, 1 xfailed, 1 xpassed in 1237.65 s. The last local run (2.6.3) was 944 passed, 1 xfailed, 1 xpassed in 1553.93 s: the 18 more are the compose (11) and Makefile (7) tests; the time difference is not explained.
+- `ruff check` and `ruff format --check`: clean, 247 files.
+- Golden set (`make rag-eval`, 1 run per case): 7 pass, 0 fail, 2 xfail, MRR 0.81, hit and recall 1.00, as the baseline.
+- `capstone_docs` after re-indexing: 1836 total / 98 primary, the same before and after the full suite.
+
+## Leads for 2.6.7 (combined list, from the 2.6.6 review)
+
+- VM service: stop or restart during an ask (10 s grace period); a readiness check that proves set-up is done; memory with a one-off container beside the server; a second client at once; the OCI security list and VM firewall (not read).
+- Ask limit: a second ask that waits instead of being refused; `search` under concurrent load; `llm.timeout` against a real stall; the `AskLimiter` thread-pool edge.
+- Tests: the model-dependent xpass; the single failure of the hello scan test.
+- Measurements: slow set-up on the VM; left-behind processes; the proxy topology (not measured).
+- `deploy-status`: add the cgroup memory lines for the `mcp` service (`labs/mcp/vm_memory_reading.sh` reads only the lab container `eai-mcp-lab`).
+- Older: duplicated cache folder names; the private `_load_cross_encoder` import; split `src/eai/rag/pipeline.py`; the unused "overwrite" option; the "for v1" wording; a `--compare` re-run; the analysis tools line; the settings package; VM index refresh.
+- From the user: subfolders for `labs/mcp`; dynamic registrations; clean the renamed cache paths on the VM; bump the patch version in `src/eai/mcp/server/__init__.py`.
