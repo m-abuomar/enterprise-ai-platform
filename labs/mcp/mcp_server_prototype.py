@@ -105,7 +105,7 @@ class ChromaLookups:
 def _imports():
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
-    from eai.rag.pipeline import answer_question
+    from eai.rag.query import answer_question
     from eai.settings import AppConfig, DeploymentSettings
     from eai.settings.overrides import apply_config_overrides
     from eai.vector_db.base import get_adapter

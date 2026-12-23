@@ -1,6 +1,6 @@
 """
 Sub 1.4.4 — CLI entry point for the retrieval + generation pipeline
-(eai.rag.pipeline.answer_question()). Reads k/doc_type/llm settings
+(eai.rag.query.answer_question()). Reads k/doc_type/llm settings
 from AppConfig (config.yml) by default — see notes/
 rag-v1-retrieval-generation-overview.md, 1.4.4 Decisions — with
 optional --k/--doc-type/--mode/--reranker overrides for ad-hoc testing
@@ -12,7 +12,7 @@ from collections import Counter
 
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
-from eai.rag.pipeline import answer_question
+from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
 from eai.vector_db.base import get_adapter
