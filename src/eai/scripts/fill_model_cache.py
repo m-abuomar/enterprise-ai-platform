@@ -8,21 +8,60 @@ want both folders. An embedding provider that does not use the Hugging Face cach
 model to cache (its `uses_hf_cache` flag is False), so only the reranker is loaded then.
 
 Usage:
-    python -m eai.scripts.fill_model_cache
+    python -m eai.scripts.fill_model_cache            download and load both models
+    python -m eai.scripts.fill_model_cache --check    only report missing cache folders
 
-Run by `make hf-cache-fill` (app container) and `make deploy-cache-fill` (VM).
+Run by `make hf-cache-fill` (app container) and `make deploy-cache-fill` (VM). --check is run by
+`make mcp-server MCP_OFFLINE=true` and `scripts/vm-env.sh offline-on`. It loads no model and
+prints nothing on success, so it is safe in front of a stdio server.
 """
 
+import argparse
 import sys
+from pathlib import Path
 
 from huggingface_hub import constants
 
-from eai.embeddings.base import EMBEDDING_PROVIDERS, get_embedding_provider_from_config
+from eai.embeddings.base import (
+    DEFAULT_MODEL_NAMES,
+    EMBEDDING_PROVIDERS,
+    get_embedding_provider_from_config,
+)
 from eai.retrieval.reranking import load_cross_encoder
 from eai.settings import AppConfig
 
 
-def main() -> int:
+def cache_folder(model_name: str) -> str:
+    """The folder a model has under the hub cache."""
+    # sentence-transformers adds its own organisation to a bare model name
+    if "/" not in model_name:
+        model_name = f"sentence-transformers/{model_name}"
+    return "models--" + model_name.replace("/", "--")
+
+
+def required_folders(config: AppConfig) -> list[str]:
+    """The cache folders the configured models need. Does not load the provider plugins,
+    which would import the model libraries."""
+    models = []
+    if config.embedding.provider == "sentence_transformers":
+        models.append(config.embedding.model_name or DEFAULT_MODEL_NAMES["sentence_transformers"])
+    models.append(config.reranker.model_name)
+    return [cache_folder(model) for model in models]
+
+
+def check() -> int:
+    hub = Path(constants.HF_HUB_CACHE)
+    missing = [f for f in required_folders(AppConfig.load()) if not (hub / f).is_dir()]
+    for folder in missing:
+        print(f"Missing model cache: {folder}", file=sys.stderr)
+    return 1 if missing else 0
+
+
+def main(argv: tuple[str, ...] | list[str] = ()) -> int:
+    parser = argparse.ArgumentParser(description="Fill or check the Hugging Face model cache.")
+    parser.add_argument("--check", action="store_true", help="only report missing cache folders")
+    if parser.parse_args(argv).check:
+        return check()
     # Read here, not at import time, so a test can change it.
     if constants.HF_HUB_OFFLINE:
         print(
@@ -56,4 +95,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -260,10 +260,6 @@ mcp-hello-client:
 mcp-inspect:
 	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)
 
-# Cache folder names of the two models. They must match config.yml (reranker.model_name),
-# the embedding model the index uses, and MODELS in scripts/vm-env.sh.
-HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encoder--ms-marco-MiniLM-L-6-v2
-
 # EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
 # streamable-http is tested inside the container. docker-compose.yml publishes 127.0.0.1:3001 for the app
@@ -277,12 +273,12 @@ HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encod
 # Ctrl+C in two runs (2.3.4, cause not observed). stdio keeps -T so stdout carries only the
 # protocol. Without -T the command needs a terminal.
 mcp-server:
-	@$(if $(filter true,$(MCP_OFFLINE)),$(if $(filter 1,$(FORCE)),,for m in $(HF_MODELS); do docker compose exec -T app test -d /hf-cache/hub/$$m </dev/null || { echo "Missing model cache: $$m. Run make hf-cache-fill first (needs internet) or set FORCE=1 to skip this check." >&2; exit 1; }; done))
+	@$(if $(filter true,$(MCP_OFFLINE)),$(if $(filter 1,$(FORCE)),,docker compose exec -T app python -m eai.scripts.fill_model_cache --check </dev/null || { echo "Run make hf-cache-fill first (needs internet) or set FORCE=1 to skip this check." >&2; exit 1; }))
 	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST)) $(if $(filter true,$(MCP_OFFLINE)),--offline)
 
 # Downloads both models into the hf-cache volume (needs internet). The volume is shared by
 # every Python process in the app container, not only the MCP server. The names come from
-# config.yml (eai.scripts.fill_model_cache); HF_MODELS above must still match them. It loads
+# config.yml (eai.scripts.fill_model_cache). It loads
 # each model, so a model that cannot be loaded stops it with an error.
 hf-cache-fill:
 	@docker compose exec -T app python -m eai.scripts.fill_model_cache </dev/null
