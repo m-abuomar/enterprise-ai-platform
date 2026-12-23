@@ -8,7 +8,7 @@ The production collection (capstone_docs) is only counted, with get_collection, 
 after. The lab collection is deleted at the end and the list of collections is printed.
 
 Run from the host (see the Jira task for the exact command):
-  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/client/mcp_client_lab.py
+  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/client/use_server_tools.py
 """
 
 import asyncio

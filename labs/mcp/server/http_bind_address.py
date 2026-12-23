@@ -3,7 +3,7 @@ chosen bind address. It does what a --host argument in main() would do, without 
 src/: build the context, create the server, run it with host and port.
 
 Run in a one-off container (see the Jira task for the exact command):
-  python labs/mcp/server/mcp_http_host_lab.py --host 127.0.0.1 --port 3001
+  python labs/mcp/server/http_bind_address.py --host 127.0.0.1 --port 3001
 Point it at a collection with EAI_MCP_COLLECTION. Single use; nothing here is merged.
 """
 

@@ -82,7 +82,7 @@ def test_node_22_19_is_accepted_and_starts_mcp_dev(tmp_path):
 
     assert result.returncode == 0
     assert "starting the Inspector" in result.stderr
-    assert "fake mcp dev labs/mcp/hello/mcp_hello_server.py" in result.stdout
+    assert "fake mcp dev labs/mcp/hello/server.py" in result.stdout
 
 
 def test_missing_mcp_is_reported(tmp_path):

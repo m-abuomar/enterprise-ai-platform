@@ -191,7 +191,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
-- `labs/mcp` grouped into `hello`, `client` and `server` subfolders (Story 2.6.7)
+- `labs/mcp` grouped into `hello`, `client` and `server` subfolders, with shorter file names (old-to-new table in `notes/remote-access-overview.md`) (Story 2.6.7)
 - `eai.rag.pipeline` split into `eai.rag.ingestion` (indexing; `python -m eai.rag.ingestion`) and `eai.rag.query` (answering) (Story 2.6.7)
 - `eai.evaluation.from_config` renamed to `eai.evaluation.config_runner` (Story 2.6.7)
 - Plugin registries load their own plugins on the first lookup: `eai.registrations` is removed and a new plugin needs no import line (Story 2.6.7)
