@@ -11,9 +11,6 @@ isn't reachable.
 
 import pytest
 
-import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
-import eai.embeddings.providers  # noqa: F401 — registers embedding providers
-import eai.llm.providers  # noqa: F401 — registers LLM providers
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config

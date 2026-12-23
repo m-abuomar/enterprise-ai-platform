@@ -9,7 +9,6 @@ document_loader.py's actual current scope.
 
 import pytest
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.loaders.base import infer_doc_type, load_documents
 from tests.support.paths import FIXTURES_DIR
 

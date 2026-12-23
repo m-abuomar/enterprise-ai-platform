@@ -15,8 +15,6 @@ or CI without the service running).
 
 import pytest
 
-import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
-import eai.embeddings.providers  # noqa: F401 — registers embedding providers
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig

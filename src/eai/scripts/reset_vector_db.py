@@ -20,9 +20,6 @@ from __future__ import annotations
 
 import argparse
 
-import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
-import eai.embeddings.providers  # noqa: F401 — registers embedding providers
-import eai.vector_db.adapters  # noqa: F401 — registers vector DB adapters
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.vector_db.base import get_adapter, get_all_adapters

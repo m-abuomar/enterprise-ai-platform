@@ -57,7 +57,6 @@ without consulting config, to keep that fully-explicit case free
 of any config load.
 """
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.llm.base import LLMProvider

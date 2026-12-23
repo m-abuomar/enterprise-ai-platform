@@ -6,9 +6,7 @@ Background (1.6.2): requirements.txt pinned langchain-community 0.4.2, which sil
 
 import ast
 import importlib
-import json
 import pkgutil
-import subprocess
 import sys
 
 import eai.scripts
@@ -83,38 +81,6 @@ def test_every_third_party_package_src_imports_is_importable():
             failures[name] = f"{type(exc).__name__}: {exc} (imported by {sorted(needed[name])})"
 
     assert not failures, failures
-
-
-# Each swap point's registry: (module, attribute). Private names on purpose: the test pins
-# that importing eai.registrations is enough to populate them.
-SWAP_POINTS = {
-    "chunking strategies": ("eai.chunking.base", "CHUNKING_STRATEGIES"),
-    "embedding providers": ("eai.embeddings.base", "EMBEDDING_PROVIDERS"),
-    "document loaders": ("eai.loaders.base", "DOCUMENT_LOADERS"),
-    "LLM providers": ("eai.llm.base", "LLM_PROVIDERS"),
-    "vector DB adapters": ("eai.vector_db.base", "VECTOR_DB_ADAPTERS"),
-}
-
-
-def test_registrations_populate_all_five_swap_points():
-    """A fresh interpreter importing only eai.registrations must fill every registry."""
-    code = (
-        "import importlib, json\n"
-        "import eai.registrations\n"
-        f"points = {SWAP_POINTS!r}\n"
-        "counts = {label: len(getattr(importlib.import_module(m), a))"
-        " for label, (m, a) in points.items()}\n"
-        "print(json.dumps(counts))\n"
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=False
-    )
-
-    assert result.returncode == 0, result.stderr
-    counts = json.loads(result.stdout.strip().splitlines()[-1])
-    assert set(counts) == set(SWAP_POINTS)
-    empty = [label for label, size in counts.items() if size == 0]
-    assert not empty, counts
 
 
 def test_mcp_sdk_is_importable():

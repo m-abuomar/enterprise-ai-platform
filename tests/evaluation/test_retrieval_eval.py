@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import pytest
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedders, loaders, adapters
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.evaluation.from_config import evaluate, resolve_k

@@ -17,7 +17,6 @@ import sys
 
 from huggingface_hub import constants
 
-import eai.registrations  # noqa: F401 - registers the embedding providers
 from eai.embeddings.base import EMBEDDING_PROVIDERS, get_embedding_provider_from_config
 from eai.retrieval.reranking import load_cross_encoder
 from eai.settings import AppConfig

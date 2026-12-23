@@ -4,7 +4,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import eai.vector_db.adapters  # noqa: F401 - registers all three adapters
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.base import get_adapter, get_all_adapters
 

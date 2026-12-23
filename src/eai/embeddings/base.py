@@ -55,12 +55,10 @@ class EmbeddingProvider(ABC):
         return self.embed([text])[0]
 
 
-# Populated by side effect when provider modules are imported, each one decorated with
-# @EMBEDDING_PROVIDERS.register("<name>") — never edited directly, never hardcoded here.
-# Adding a new provider never requires editing this file — see
-# src/eai/embeddings/providers/__init__.py.
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @EMBEDDING_PROVIDERS.register("<name>"). A duplicate name raises ValueError.
 EMBEDDING_PROVIDERS: Registry[type[EmbeddingProvider]] = Registry(
-    "embedding provider", set_name=True
+    "embedding provider", set_name=True, plugins="eai.embeddings.providers"
 )
 
 

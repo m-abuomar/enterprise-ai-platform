@@ -2,7 +2,6 @@
 
 import pytest
 
-import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
 from eai.chunking.base import (
     Chunk,
     get_chunking_strategy,

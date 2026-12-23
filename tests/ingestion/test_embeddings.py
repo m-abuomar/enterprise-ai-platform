@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import eai.embeddings.providers  # noqa: F401 — registers embedding providers
 from eai.embeddings import base as embeddings_module
 from eai.embeddings.base import (
     EmbeddingProvider,

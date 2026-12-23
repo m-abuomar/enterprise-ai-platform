@@ -103,7 +103,6 @@ class ChromaLookups:
 
 
 def _imports():
-    import eai.registrations  # noqa: F401 - registers plugins
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
     from eai.rag.pipeline import answer_question

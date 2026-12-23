@@ -91,7 +91,6 @@ def assert_no_leftover_server(before):
 
 
 def test_mode_all_without_the_reranker_is_a_readable_tool_error():
-    import eai.registrations  # noqa: F401
     from eai.mcp.server.app import create_server
     from eai.mcp.server.context import ServerContext
     from eai.rag import pipeline as rag_pipeline

@@ -130,11 +130,11 @@ class VectorDBAdapter:
         raise NotImplementedError
 
 
-# Populated by side effect when adapter modules are imported, each one decorated with
-# @VECTOR_DB_ADAPTERS.register("<name>") — never edited directly, never hardcoded here.
-# New adapters never require editing this file; they just need their module imported once
-# (see vector_db/adapters/__init__.py).
-VECTOR_DB_ADAPTERS: Registry[type[VectorDBAdapter]] = Registry("vector DB adapter", set_name=True)
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @VECTOR_DB_ADAPTERS.register("<name>"). A duplicate name raises ValueError.
+VECTOR_DB_ADAPTERS: Registry[type[VectorDBAdapter]] = Registry(
+    "vector DB adapter", set_name=True, plugins="eai.vector_db.adapters"
+)
 
 
 def get_all_adapters(

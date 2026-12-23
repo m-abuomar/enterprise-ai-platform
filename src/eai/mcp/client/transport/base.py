@@ -138,9 +138,11 @@ class Connection:
             raise failure from exc
 
 
-# Populated by side effect when the connection modules are imported, each one decorated with
-# @MCP_CONNECTIONS.register("<name>"). A duplicate name raises ValueError.
-MCP_CONNECTIONS: Registry[type[Connection]] = Registry("connection", set_name=False)
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @MCP_CONNECTIONS.register("<name>"). A duplicate name raises ValueError.
+MCP_CONNECTIONS: Registry[type[Connection]] = Registry(
+    "connection", set_name=False, plugins="eai.mcp.client.transport.connections"
+)
 
 
 def get_connection(name: str, **settings) -> Connection:
