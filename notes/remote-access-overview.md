@@ -405,3 +405,4 @@ Checks, all single runs:
 - Unused registry `overwrite` option removed: merged as PR #190 (CI 959 passed, 6 skipped, 1 xfailed in 459.39 s).
 - Plugins load on the first lookup: merged as PR #191 (CI 966 passed, 6 skipped, 1 xfailed in 520.23 s). All five families load in 8.06 s, was 9.46 s (median of 3).
 - `from_config` renamed to `config_runner`: merged as PR #192 (CI 966 passed, 6 skipped, 1 xfailed in 620.77 s).
+- `rag/pipeline.py` split into `ingestion` and `query`: merged as PR #193 (CI 966 passed, 6 skipped, 1 xfailed in 528.62 s).
