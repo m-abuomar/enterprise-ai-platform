@@ -10,7 +10,6 @@ optional --k/--doc-type/--mode/--reranker overrides for ad-hoc testing
 import argparse
 from collections import Counter
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.rag.pipeline import answer_question

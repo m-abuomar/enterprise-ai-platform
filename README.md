@@ -337,16 +337,14 @@ To add a new one of any kind:
    (`@CHUNKING_STRATEGIES.register("name")`, `@EMBEDDING_PROVIDERS.register("name")`,
    `@VECTOR_DB_ADAPTERS.register("name")`, `@register_loader`, or
    `@LLM_PROVIDERS.register("name")`).
-4. Add one import line for the new module wherever the package's
-   `__init__.py` (or the relevant `noqa: F401` import) registers its
-   siblings, so the decorator actually runs.
+4. There is no step 4: each registry imports every module in its plugin
+   package on the first lookup. Modules whose names start with `_` are skipped.
+   A plugin that lives outside these packages registers when you import it.
 
 Once registered, the new strategy/provider/adapter/loader is selectable
 purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
 `vector_db`, `llm.provider`) or file extension (loaders) — no other code
-needs to change. Every entry point registers all five plugin kinds via a
-single `import eai.registrations` (see `eai/registrations.py`), rather than
-importing each registration package individually. (`rag/pipeline.py`
+needs to change. (`rag/pipeline.py`
 itself, along with the operational CLI tools in `eai/scripts/`, stay in
 the core package rather than being plugins — they're the things that
 *use* the registries above, not implementations registered into them.)
@@ -882,7 +880,6 @@ enterprise-ai-platform/
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
 │       ├── registry.py             # Registry helper behind the six registries (one `register` name)
 │       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
-│       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag/
 │       │   └── pipeline.py     # load -> chunk -> embed -> store -> retrieve -> generate
 │       │                       # (answer_question()); stays in core, not eai.scripts —

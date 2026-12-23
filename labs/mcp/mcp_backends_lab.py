@@ -16,7 +16,6 @@ import time
 
 from mcp import Client, MCPError
 
-import eai.registrations  # noqa: F401 - registers loaders, embedders, adapters, providers
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.server import app as app_module

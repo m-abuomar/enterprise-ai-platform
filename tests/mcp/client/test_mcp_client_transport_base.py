@@ -364,7 +364,6 @@ def test_the_start_limit_does_not_apply_to_a_read_once_the_client_is_up():
 
 
 def test_the_built_in_connections_are_registered_and_a_duplicate_is_rejected():
-    import eai.mcp.client.transport.connections  # noqa: F401 — registers stdio and http
 
     assert {"stdio", "http"} <= set(base.MCP_CONNECTIONS.names())
     with pytest.raises(ValueError) as info:

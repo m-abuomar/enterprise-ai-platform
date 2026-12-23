@@ -1,6 +1,6 @@
 """Every registry raises ValueError for a duplicate name (2.5.7).
 
-The six registries are the real ones: importing the plugin packages fills them. Each case takes
+The six registries are the real ones: their plugins load on the first lookup. Each case takes
 a name that is already registered and adds it again. The add raises before it stores anything,
 so the registry is unchanged. The expected messages are literals on purpose.
 """
@@ -8,9 +8,6 @@ so the registry is unchanged. The expected messages are literals on purpose.
 import importlib
 
 import pytest
-
-import eai.mcp.client.transport.connections  # noqa: F401  (fills MCP_CONNECTIONS)
-import eai.registrations  # noqa: F401  (fills the five plugin registries)
 
 REGISTRIES = [
     ("eai.chunking.base", "CHUNKING_STRATEGIES", "Chunking strategy"),

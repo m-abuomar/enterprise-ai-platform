@@ -21,7 +21,6 @@ import chromadb
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-import eai.registrations  # noqa: F401 - registers embedders and adapters
 from eai.chunking.base import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.client.consumer import exception_leaves

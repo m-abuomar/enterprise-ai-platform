@@ -4,7 +4,6 @@ import re
 
 import pytest
 
-import eai.registrations  # noqa: F401 - registers the embedding providers
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from tests.support.paths import REPO_ROOT
