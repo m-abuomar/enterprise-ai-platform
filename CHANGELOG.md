@@ -191,6 +191,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
+- `eai.evaluation.from_config` renamed to `eai.evaluation.config_runner` (Story 2.6.7)
 - Plugin registries load their own plugins on the first lookup: `eai.registrations` is removed and a new plugin needs no import line (Story 2.6.7)
 - The shared plugin registry no longer has the unused `duplicates="overwrite"` option (Story 2.6.7)
 - MCP server version 1.0.0 (Story 2.6.7), previously 0.2.0. Changes since then include: an empty-string `doc_type` is treated as omitted; `server/discover` is answered before set-up finishes (`--setup-wait`), and a failed set-up no longer stops the server; new `--offline` flag; the Host and Origin check stays on for a 0.0.0.0 bind; `ask` has a time limit (`--ask-time-limit`) and runs one at a time

@@ -10,7 +10,7 @@ import pytest
 
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
-from eai.evaluation.from_config import evaluate
+from eai.evaluation.config_runner import evaluate
 from eai.evaluation.runner import precheck_index
 from eai.llm.base import get_llm_provider_from_config
 from eai.loaders.base import load_documents
