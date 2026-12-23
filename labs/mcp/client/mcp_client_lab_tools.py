@@ -9,7 +9,8 @@ the MCP client and its result is given back to the model once. An ask call is NO
 Prints lines that start with "LAB ". Single run; nothing here is merged.
 
 Run from the host:
-  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/mcp_client_lab_tools.py
+  docker compose exec -T -e PYTHONPATH=/app/src:/app app \\
+      python labs/mcp/client/mcp_client_lab_tools.py
 """
 
 import asyncio
@@ -23,7 +24,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from eai.mcp.client.consumer import exception_leaves
-from labs.mcp.mcp_client_lab import (
+from labs.mcp.client.mcp_client_lab import (
     LAB_COLLECTION,
     SRC,
     build_lab_collection,

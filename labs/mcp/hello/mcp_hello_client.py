@@ -1,6 +1,6 @@
 """Hello MCP client (Story 2.1.4): calls the hello server over stdio or a URL.
 
-Run from the repo root: python -m labs.mcp.mcp_hello_client [--mode stdio|url]
+Run from the repo root: python -m labs.mcp.hello.mcp_hello_client [--mode stdio|url]
 """
 
 import argparse
@@ -18,7 +18,7 @@ def make_client(mode: str, url: str) -> Client:
         return Client(url)
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "labs.mcp.mcp_hello_server"],
+        args=["-m", "labs.mcp.hello.mcp_hello_server"],
     )
     return Client(stdio_client(params))
 

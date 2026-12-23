@@ -8,7 +8,7 @@ The production collection (capstone_docs) is only counted, with get_collection, 
 after. The lab collection is deleted at the end and the list of collections is printed.
 
 Run from the host (see the Jira task for the exact command):
-  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/mcp_client_lab.py
+  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/client/mcp_client_lab.py
 """
 
 import asyncio
@@ -31,7 +31,7 @@ from tests.mcp.server.real_server_helpers import real_server_processes
 
 LAB_COLLECTION = "lab_2_3_2_client"
 PRODUCTION = "capstone_docs"
-SRC = Path(__file__).resolve().parents[2] / "src"
+SRC = Path(__file__).resolve().parents[3] / "src"
 OVERALL_TIMEOUT = 900  # a guess, only so a hang ends; not a measurement
 
 

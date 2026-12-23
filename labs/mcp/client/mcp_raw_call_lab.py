@@ -7,7 +7,7 @@ prints the request size so it can be compared with the 310 bytes seen for the re
 request, then the status, the content type, the time taken and the start of the reply.
 
 Standard library only. Run it inside the server's container with the file fed on stdin:
-    docker exec -i eai-mcp-lab python - search "<question>" < labs/mcp/mcp_raw_call_lab.py
+    docker exec -i eai-mcp-lab python - search "<question>" < labs/mcp/client/mcp_raw_call_lab.py
 Kept as a record of the 2.6.2 measurement; not part of the package or the tests.
 """
 

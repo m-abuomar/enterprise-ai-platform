@@ -713,8 +713,8 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and client to learn the protocol and the Python SDK (`mcp` 2.3.0, spec revision 2026-07-28) before the real server in Story 2.2. They are learning scripts in `labs/`, not part of the production package.
 
-- **Server:** `labs/mcp/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
-- **Client:** `labs/mcp/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
+- **Server:** `labs/mcp/hello/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
+- **Client:** `labs/mcp/hello/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
 - **Make targets** (run in the host venv; host port 3001 is also published by the `app` service for `make mcp-server`, so the hello server and the real server over HTTP cannot run together): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector on the hello server, which needs Node 22.19 or newer; `make mcp-inspect MCP_INSPECT_SERVER=eai` opens the real server, see "MCP server (Story 2.2)").
 - **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP, the Inspector script and a smoke test of the hello client in stdio mode.
 
@@ -893,8 +893,8 @@ enterprise-ai-platform/
 ├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
-│   └── mcp/                    # the MCP labs (Story 2.1 onward), e.g. mcp_hello_server.py and
-│                                # mcp_hello_client.py (see "MCP hello server")
+│   └── mcp/                    # the MCP labs (Story 2.1 onward): hello/, client/ and server/
+│                                # (see "MCP hello server")
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds

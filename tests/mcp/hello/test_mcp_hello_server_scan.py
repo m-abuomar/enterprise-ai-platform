@@ -10,7 +10,7 @@ def test_scan_sees_a_process_whose_command_line_names_the_hello_server():
     known = {pid for pid, _ in hello_server_processes()}
     # A dummy process: the extra argument puts the module name into its command line.
     proc = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(30)", "labs.mcp.mcp_hello_server"]
+        [sys.executable, "-c", "import time; time.sleep(30)", "labs.mcp.hello.mcp_hello_server"]
     )
     try:
         new = [pid for pid, _ in hello_server_processes() if pid not in known]
