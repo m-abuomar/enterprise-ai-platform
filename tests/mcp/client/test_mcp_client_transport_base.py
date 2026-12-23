@@ -95,7 +95,7 @@ class FakeConnection(Connection):
 
 @pytest.fixture
 def empty_registry(monkeypatch):
-    registry = Registry("connection", duplicates="error", set_name=False)
+    registry = Registry("connection", set_name=False)
     monkeypatch.setattr(base, "MCP_CONNECTIONS", registry)
     return registry
 

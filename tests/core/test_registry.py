@@ -9,8 +9,8 @@ class Plain:
         self.kwargs = kwargs
 
 
-def make(kind="widget", duplicates="error", set_name=False):
-    return Registry(kind, duplicates=duplicates, set_name=set_name)
+def make(kind="widget", set_name=False):
+    return Registry(kind, set_name=set_name)
 
 
 def test_register_stores_the_class_and_returns_it_unchanged():
@@ -70,22 +70,6 @@ def test_a_duplicate_name_raises_and_keeps_the_first_class():
     assert registry.get("same") is First
 
 
-def test_overwrite_mode_replaces_a_duplicate_silently():
-    registry = make(duplicates="overwrite")
-
-    class First:
-        pass
-
-    class Second:
-        pass
-
-    registry.register("same")(First)
-    registry.register("same")(Second)
-
-    assert registry.get("same") is Second
-    assert len(registry) == 1
-
-
 def test_set_name_sets_the_name_attribute_on_the_class():
     registry = make(set_name=True)
 
@@ -126,7 +110,7 @@ def test_a_rejected_duplicate_does_not_set_the_name_on_the_second_class():
 
 
 def test_add_and_get_work_for_any_object_and_get_returns_none_when_missing():
-    registry = make(duplicates="overwrite")
+    registry = make()
     instance = Plain()
     registry.add(".pdf", instance)
 
@@ -134,22 +118,18 @@ def test_add_and_get_work_for_any_object_and_get_returns_none_when_missing():
     assert registry.get(".nope") is None
 
 
-def test_add_follows_the_duplicate_policy_of_the_registry():
-    strict = make(duplicates="error")
-    loose = make(duplicates="overwrite")
-    strict.add("k", 1)
-    loose.add("k", 1)
+def test_add_rejects_a_key_that_is_already_taken():
+    registry = make()
+    registry.add("k", 1)
 
     with pytest.raises(ValueError, match="Widget 'k' already registered"):
-        strict.add("k", 2)
-    loose.add("k", 2)
+        registry.add("k", 2)
 
-    assert strict.get("k") == 1
-    assert loose.get("k") == 2
+    assert registry.get("k") == 1
 
 
 def test_names_values_items_len_and_membership_follow_registration_order():
-    registry = make(duplicates="overwrite")
+    registry = make()
     registry.add("b", 2)
     registry.add("a", 1)
 

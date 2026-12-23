@@ -134,9 +134,7 @@ class VectorDBAdapter:
 # @VECTOR_DB_ADAPTERS.register("<name>") — never edited directly, never hardcoded here.
 # New adapters never require editing this file; they just need their module imported once
 # (see vector_db/adapters/__init__.py).
-VECTOR_DB_ADAPTERS: Registry[type[VectorDBAdapter]] = Registry(
-    "vector DB adapter", duplicates="error", set_name=True
-)
+VECTOR_DB_ADAPTERS: Registry[type[VectorDBAdapter]] = Registry("vector DB adapter", set_name=True)
 
 
 def get_all_adapters(

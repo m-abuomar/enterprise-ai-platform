@@ -191,6 +191,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
+- The shared plugin registry no longer has the unused `duplicates="overwrite"` option (Story 2.6.7)
 - MCP server version 1.0.0 (Story 2.6.7), previously 0.2.0. Changes since then include: an empty-string `doc_type` is treated as omitted; `server/discover` is answered before set-up finishes (`--setup-wait`), and a failed set-up no longer stops the server; new `--offline` flag; the Host and Origin check stays on for a 0.0.0.0 bind; `ask` has a time limit (`--ask-time-limit`) and runs one at a time
 - `src/vector_store.py`, `vector_store_qdrant.py`, `vector_store_pgvector.py` consolidated directly into their respective adapters (`ChromaAdapter`/`QdrantAdapter`/`PgvectorAdapter`); raw modules deleted (1.2.4)
 - `tests/test_vector_store.py`/`_qdrant.py`/`_pgvector.py` consolidated into `tests/test_vector_db_adapters.py`, matching the 1.2.4 production-code consolidation; all test intent (SQL content checks, the qdrant-client 1.19.0 regression comment) preserved (1.2.5)

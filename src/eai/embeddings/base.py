@@ -60,7 +60,7 @@ class EmbeddingProvider(ABC):
 # Adding a new provider never requires editing this file — see
 # src/eai/embeddings/providers/__init__.py.
 EMBEDDING_PROVIDERS: Registry[type[EmbeddingProvider]] = Registry(
-    "embedding provider", duplicates="error", set_name=True
+    "embedding provider", set_name=True
 )
 
 
