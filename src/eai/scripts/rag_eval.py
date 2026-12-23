@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from eai.evaluation.from_config import evaluate, resolve_dataset_path
+from eai.evaluation.config_runner import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
 from eai.evaluation.results import (
     ALL_MODES,

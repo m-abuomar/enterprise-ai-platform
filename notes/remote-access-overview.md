@@ -403,3 +403,4 @@ Checks, all single runs:
 - `deploy-status` memory lines: merged as PR #188 (CI 958 passed, 6 skipped, 1 xfailed in 482.07 s).
 - Small cleanups: merged as PR #189 (CI 960 passed, 6 skipped, 1 xfailed in 384.59 s).
 - Unused registry `overwrite` option removed: merged as PR #190 (CI 959 passed, 6 skipped, 1 xfailed in 459.39 s).
+- Plugins load on the first lookup: merged as PR #191 (CI 966 passed, 6 skipped, 1 xfailed in 520.23 s). All five families load in 8.06 s, was 9.46 s (median of 3).
