@@ -248,14 +248,14 @@ vm-env:
 # Port 3001 because 8000 (app) and 8001 (Chroma) are in use.
 mcp-hello-server:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp.mcp_hello_server --transport streamable-http --port 3001
+	python -m labs.mcp.hello.server --transport streamable-http --port 3001
 
 # Hello MCP client. stdio starts its own server; url needs make mcp-hello-server running.
 mcp-hello-client:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
+	python -m labs.mcp.hello.client --mode $(or $(MCP_MODE),stdio)
 
-# MCP Inspector (web UI). hello (default) runs labs/mcp/mcp_hello_server.py in the host venv; eai runs the real server in the app container (needs `make up`).
+# MCP Inspector (web UI). hello (default) runs labs/mcp/hello/server.py in the host venv; eai runs the real server in the app container (needs `make up`).
 # MCP_INSPECT_ARGS go to the Inspector before the server command. It prints a session URL with a token: do not share it.
 mcp-inspect:
 	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)

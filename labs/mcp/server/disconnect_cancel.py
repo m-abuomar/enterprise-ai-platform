@@ -8,7 +8,7 @@ logs, with a timestamp on every line. Two modes:
                 thread, so ticks after the client left mean the work went on.
 
 Run in the app container (nothing under src/ changes):
-  python labs/mcp/mcp_disconnect_lab.py --mode async --port 3011
+  python labs/mcp/server/disconnect_cancel.py --mode async --port 3011
 Then run the real client from a second terminal with --ask-timeout 1.
 Kept as a record of the 2.6.2 measurement; not part of the package or the tests.
 """

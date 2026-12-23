@@ -23,7 +23,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-log = logging.getLogger("mcp_server_prototype")
+log = logging.getLogger("server_prototype")
 
 DOC_TYPES = ("primary", "meta")
 INVALID_PARAMS = -32602

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open the MCP Inspector (web UI) on one of the project's MCP servers.
 # Usage: scripts/mcp-inspect.sh [hello|eai] [inspector options...]
-#   hello (default): labs/mcp/mcp_hello_server.py through `mcp dev` (Story 2.1.4). No options.
+#   hello (default): labs/mcp/hello/server.py through `mcp dev` (Story 2.1.4). No options.
 #   eai: the real server, `python -m eai.mcp.server` in the app container, through npx
 #        (Story 2.2.7). Options go to the Inspector before the server command.
 # Needs Node 22.19 or newer. Loads nvm itself when node is not on PATH.
@@ -44,8 +44,8 @@ if [ "$server" = "hello" ]; then
     echo "Error: the mcp command is not on PATH. Activate the host venv first (make venv)." >&2
     exit 2
   }
-  echo "Node $version: starting the Inspector on labs/mcp/mcp_hello_server.py (Ctrl+C stops it)" >&2
-  exec mcp dev labs/mcp/mcp_hello_server.py
+  echo "Node $version: starting the Inspector on labs/mcp/hello/server.py (Ctrl+C stops it)" >&2
+  exec mcp dev labs/mcp/hello/server.py
 fi
 
 # eai: the real server runs inside the app container, so the container must be up.

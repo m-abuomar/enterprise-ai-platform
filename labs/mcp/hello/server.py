@@ -11,7 +11,7 @@ import sys
 from mcp.server import MCPServer
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-log = logging.getLogger("mcp_hello_server")
+log = logging.getLogger("hello_server")
 
 mcp = MCPServer("hello")
 
