@@ -100,7 +100,7 @@ check-pgvector: up-dbs
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
-	docker compose exec app python -m eai.rag.pipeline
+	docker compose exec app python -m eai.rag.ingestion
 rag-query:
 	@if [ -z "$(QUESTION)" ]; then \
 		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]"; \
@@ -202,7 +202,7 @@ deploy-mcp-down:
 	$(VM_SSH) '$(VM_COMPOSE) stop mcp'
 
 deploy-index:
-	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.ingestion'
 
 # Downloads both models into the hf-cache volume on the VM (needs internet; HF_HUB_OFFLINE must be
 # unset, so run it before `make vm-env VM_ACTION=offline-on`). It runs the same module as

@@ -186,11 +186,11 @@ def main() -> None:
     embedder = get_embedding_provider_from_config(config)
     llm = pipeline = None
     if args.ask:
-        import eai.rag.pipeline as rag_pipeline
+        import eai.rag.query as rag_query
         from eai.llm.base import get_llm_provider_from_config
 
         llm = get_llm_provider_from_config(config)
-        pipeline = rag_pipeline
+        pipeline = rag_query
     chunks = build_chunks()
     limit = config.retrieval.max_results
     backends = (

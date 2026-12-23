@@ -28,7 +28,7 @@ import pytest
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.base import load_documents
-from eai.rag.pipeline import _resolve_candidates
+from eai.rag.query import _resolve_candidates
 from eai.retrieval.reranking import rerank
 from eai.settings import AppConfig, RetrievalMode
 from eai.vector_db.adapters.chroma import ChromaAdapter

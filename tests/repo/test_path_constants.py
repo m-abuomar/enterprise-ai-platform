@@ -34,7 +34,7 @@ PATH_CONSTANTS = [
     ("eai.scripts.check_env_sync", "ENV_EXAMPLE", "file"),
     ("eai.scripts.vector_db_comparison", "RESULTS_PATH", "output_path"),
     ("eai.scripts.vector_db_comparison", "NOTES_DIR", "notes"),
-    ("eai.rag.pipeline", "NOTES_DIR", "notes"),
+    ("eai.rag.ingestion", "NOTES_DIR", "notes"),
     ("eai.repo_paths", "REPO_ROOT", "root"),
     ("eai.repo_paths", "NOTES_DIR", "notes"),
 ]

@@ -259,7 +259,7 @@ different kind of value:
 
 Both are loaded via the `eai/settings/` package: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
-file is missing). Every entry point (`rag/pipeline.py`,
+file is missing). Every entry point (`rag/ingestion.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
 `eai/scripts/rag_query.py`, etc.) reads through these two classes rather
 than calling `os.environ.get()` directly.
@@ -344,8 +344,8 @@ To add a new one of any kind:
 Once registered, the new strategy/provider/adapter/loader is selectable
 purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
 `vector_db`, `llm.provider`) or file extension (loaders) — no other code
-needs to change. (`rag/pipeline.py`
-itself, along with the operational CLI tools in `eai/scripts/`, stay in
+needs to change. (`rag/ingestion.py` and
+`rag/query.py`, along with the operational CLI tools in `eai/scripts/`, stay in
 the core package rather than being plugins — they're the things that
 *use* the registries above, not implementations registered into them.)
 
@@ -399,11 +399,11 @@ make rag-demo
 
 # Equivalent, run manually:
 # From inside the container (make shell), or via make:
-python -m eai.rag.pipeline
+python -m eai.rag.ingestion
 
 # From the host venv path, set PYTHONPATH and override the DB address
 # first (e.g. for Chroma):
-PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag.pipeline
+PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag.ingestion
 ```
 
 By default it indexes `notes/` and runs a sample retrieval-only query. See
@@ -685,7 +685,7 @@ It writes `~/eai/results/<timestamp>-<label>.json`. The 3-run golden set took ab
 **SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead: SSH to the VM and `cd ~/eai` (for a VM other than the first, `ssh -i ~/.ssh/oci_capstone_compute ubuntu@"$(./scripts/vm-ip.sh <name>)"`). This command was derived from the Makefile and the Compose file and then run once on the second VM, where it produced the same output as the foreground run:
 
 ```bash
-nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag.pipeline < /dev/null > index.log 2>&1 &
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag.ingestion < /dev/null > index.log 2>&1 &
 tail -f index.log
 ```
 
@@ -881,9 +881,8 @@ enterprise-ai-platform/
 │       ├── registry.py             # Registry helper behind the six registries (one `register` name)
 │       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
 │       ├── rag/
-│       │   └── pipeline.py     # load -> chunk -> embed -> store -> retrieve -> generate
-│       │                       # (answer_question()); stays in core, not eai.scripts —
-│       │                       # it's the tested, documented pipeline
+│       │   ├── ingestion.py    # run_pipeline(): load -> chunk -> embed -> store -> retrieve
+│       │   └── query.py        # answer_question(): retrieve -> rerank -> generate
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
 │           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
