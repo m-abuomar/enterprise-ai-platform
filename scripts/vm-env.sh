@@ -15,9 +15,6 @@ NAME="${2:-}"
 VM_USER="${VM_USER:-ubuntu}"
 VM_KEY="${VM_KEY:-$HOME/.ssh/oci_capstone_compute}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# Must match config.yml (reranker.model_name) and the embedding model the index uses.
-MODELS="models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encoder--ms-marco-MiniLM-L-6-v2"
-
 case "$ACTION" in
   init|offline-on|offline-off|keys) ;;
   *) echo "Usage: $0 <init|offline-on|offline-off|keys> [vm-name]" >&2; exit 2 ;;
@@ -40,8 +37,9 @@ case "$ACTION" in
     ;;
   offline-on)
     if [ "${FORCE:-0}" != "1" ]; then
-      vm "$HOST" 'D="$(docker volume inspect -f "{{.Mountpoint}}" eai-prod_hf-cache)"; for m in '"$MODELS"'; do sudo test -d "$D/hub/$m" || { echo "missing: $m"; exit 1; }; done' \
-        || { echo "Refusing offline-on: cache both models first (run one query online). FORCE=1 overrides." >&2; exit 1; }
+      # the check reads the model names from config.yml inside the image, so the image must be current
+      vm "$HOST" 'cd eai && docker compose -f docker-compose.prod.yml --profile cli run --rm --no-deps -T app python -m eai.scripts.fill_model_cache --check < /dev/null' \
+        || { echo "Refusing offline-on: run make deploy-cache-fill first (and make deploy-image if the image is old). FORCE=1 overrides." >&2; exit 1; }
     fi
     vm "$HOST" 'if grep -q "^HF_HUB_OFFLINE=" ~/eai/.env; then echo "already on"; else printf "HF_HUB_OFFLINE=1\n" >> ~/eai/.env && echo "offline on"; fi'
     ;;

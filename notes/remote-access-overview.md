@@ -429,3 +429,5 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 | `mcp_http_proxy_lab.py` | `server/http_logging_proxy.py` |
 | `mcp_stdio_spy_lab.py` | `server/stdio_logging_spy.py` |
 | `mcp_backends_lab.py` | `server/vector_backends.py` |
+- MCP labs grouped into subfolders and renamed: merged as PR #194 (CI 966 passed, 6 skipped, 1 xfailed in 549.54 s).
+- Lead for a later story (not 2.6.7): rename, merge or split test files so they are consistent, for example across the plugin families.
