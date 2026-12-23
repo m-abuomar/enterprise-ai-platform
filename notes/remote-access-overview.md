@@ -402,3 +402,4 @@ Checks, all single runs:
 - `make deploy-status` shows the `mcp` cgroup memory (2026-12-23, single reading): current about 161 MiB, peak 501 MiB, swap 439 MiB, no OOM kill. The first recipe failed on the VM (a second `cd eai`), so each Compose call now runs in a subshell.
 - `deploy-status` memory lines: merged as PR #188 (CI 958 passed, 6 skipped, 1 xfailed in 482.07 s).
 - Small cleanups: merged as PR #189 (CI 960 passed, 6 skipped, 1 xfailed in 384.59 s).
+- Unused registry `overwrite` option removed: merged as PR #190 (CI 959 passed, 6 skipped, 1 xfailed in 459.39 s).
