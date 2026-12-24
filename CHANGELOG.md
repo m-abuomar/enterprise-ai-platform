@@ -283,6 +283,8 @@ All notable changes to this project will be documented in this file.
 - The model call is bounded by `llm.timeout`; for the Cloudflare provider the limit on each blocking socket operation goes from 60 s to 120 s (2.6.3)
 
 ### Fixed
+
+- The VM's LLM is now `@cf/ibm-granite/granite-4.0-h-micro`: Cloudflare retired `@cf/meta/llama-3.2-3b-instruct`, so calls returned HTTP 410. An existing `~/eai/.env` must be edited by hand (2.6.7)
 - README clone instructions updated to use SSH — HTTPS clone fails with
   GitHub's password authentication removal
 - `.env.example` was committed empty — added actual template content

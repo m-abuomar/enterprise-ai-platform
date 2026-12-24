@@ -361,3 +361,20 @@ Answered from the Story 1.8 results, or marked as carried forward.
 1.8.1 to 1.8.6 are done and merged (study, lab, build, build, test, review).
 
 1.8.7 (rest/buffer) is closed (decided in 2.1.7). Done: the Always Free check, launch, terminate and IP-lookup scripts with `make` targets, a clean deployment on a second VM (stack, index, smoke check, eval matching the first VM), `make vm-env`, a smoke check that loads both models, README, CHANGELOG and notes updates, retiring `scripts/wait-for-a1-capacity.sh`. Not done, deferred to 2.2.7: the A1.Flex retry, the OCIR check, readable errors and partial-index recovery (see the carried-forward table). 2.2.7 (Rest) closed the items deferred from Story 1.8 that could be done without paid resources, and recorded the rest with a reason (see the 2.2.7 section and Added in 2.2.7).
+
+## 2.6.7: the VM model was replaced
+
+On 2026-12-24 `make deploy-smoke` failed its LLM check: Workers AI returned HTTP 410, `@cf/meta/llama-3.2-3b-instruct` was deprecated on 2026-11-20. The other checks passed.
+
+Golden set on the first VM, 3 repeats each, through the `EAI_LLM_MODEL_NAME` override. Hit, recall (1.00) and MRR (0.81) were the same in all three.
+
+| Model | pass | fail | xfail | xpass | keyphrase | flaky |
+|---|---|---|---|---|---|---|
+| `@cf/ibm-granite/granite-4.0-h-micro` | 5 | 2 | 1 | 1 | 0.71 | 0 |
+| `@cf/meta/llama-3.1-8b-instruct-fp8-fast` | 5 | 2 | 1 | 1 | 0.71 | 0 |
+| `@cf/google/gemma-4-26b-a4b-it` | 4 | 3 | 1 | 1 | 0.62 | 1 |
+
+- Chosen: Granite micro. It ties the 8B and has the lower listed price.
+- Granite's two failures, answers read for the first run: `self-attention` is right but does not say `far apart`; `git-files-owned-by-root` gives a way to prevent the problem but not the `chown` fix.
+- Gemma's failed answers in the first run included one cut off and one empty. The cause was not checked.
+- An Ollama model on this VM was not reconsidered: see "A local model on the VM, and more swap".
