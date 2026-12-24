@@ -46,6 +46,8 @@ def test_the_mcp_service_runs_the_streamable_http_server_offline():
         "--host",
         "0.0.0.0",
         "--offline",
+        "--ready-file",
+        "/tmp/eai-mcp-ready",
     ]
 
 
@@ -65,6 +67,13 @@ def test_the_mcp_service_waits_for_a_healthy_chroma():
 
 def test_the_mcp_service_has_a_healthcheck():
     assert "test" in load_services()["mcp"]["healthcheck"]
+
+
+def test_the_healthcheck_requires_the_ready_file_the_server_writes():
+    mcp = load_services()["mcp"]
+    ready_file = mcp["command"][mcp["command"].index("--ready-file") + 1]
+
+    assert mcp["healthcheck"]["test"].startswith(f"[ -f {ready_file} ] || exit 1;")
 
 
 def test_chroma_stays_unpublished():

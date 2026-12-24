@@ -225,7 +225,7 @@ def test_main_creates_the_server_and_runs_it_before_the_setup_has_finished(monke
 def test_main_passes_setup_wait_to_the_pending_context(monkeypatch, recording, argv, expected):
     waits = []
 
-    def fake_pending(builder, wait_seconds):
+    def fake_pending(builder, wait_seconds, on_ready=None):
         waits.append(wait_seconds)
         return make_context(FakeAdapter())
 
@@ -254,7 +254,7 @@ def test_main_with_offline_sets_the_variable_before_the_pending_context(monkeypa
     monkeypatch.setenv("HF_HUB_OFFLINE", "0")
     seen = []
 
-    def fake_pending(builder, wait_seconds):
+    def fake_pending(builder, wait_seconds, on_ready=None):
         seen.append(os.environ.get("HF_HUB_OFFLINE"))
         return make_context(FakeAdapter())
 

@@ -432,3 +432,5 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - MCP labs grouped into subfolders and renamed: merged as PR #194 (CI 966 passed, 6 skipped, 1 xfailed in 549.54 s).
 - Lead for a later story (not 2.6.7): rename, merge or split test files so they are consistent, for example across the plugin families.
 - Model cache check reads the names from `config.yml`: merged as PR #195 (CI 972 passed, 6 skipped, 1 xfailed in 375.25 s).
+- VM model changed to Granite micro: merged as PR #196 (CI 972 passed, 6 skipped, 1 xfailed in 375.45 s).
+- Readiness check: `--ready-file` is written after a successful set-up and the `mcp` healthcheck requires it and the listening port; `start_period` is 180 s. Deploy the image before the compose file, because an older image rejects the flag.

@@ -71,6 +71,8 @@ services:
       - --host
       - 0.0.0.0
       - --offline
+      - --ready-file
+      - /tmp/eai-mcp-ready
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
@@ -81,11 +83,11 @@ services:
       - "host.docker.internal:host-gateway"
     volumes: *app-volumes
     healthcheck:
-      test: 'for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:0BB9:0A) exit 0;; esac; done < $$f; done; exit 1'
+      test: '[ -f /tmp/eai-mcp-ready ] || exit 1; for f in /proc/net/tcp /proc/net/tcp6; do while read -r _ l _ s _; do case "$$l:$$s" in *:0BB9:0A) exit 0;; esac; done < $$f; done; exit 1'
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 5s
+      start_period: 180s
 
 volumes:
   chroma-data:

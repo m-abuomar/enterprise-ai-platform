@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+
+- MCP server `--ready-file PATH`; the VM's `mcp` healthcheck is healthy only after set-up has succeeded, not when the port opens (2.6.7)
 - Ruff, pytest, and pre-commit tooling for code quality
 - Placeholder `src/main.py` and initial test structure
 - `.env.example` template for environment configuration
