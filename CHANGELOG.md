@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- A second `ask` now waits for the running one inside its time limit instead of being refused; a third is refused (2.6.7)
 - MCP server `--ready-file PATH`; the VM's `mcp` healthcheck is healthy only after set-up has succeeded, not when the port opens (2.6.7)
 - Ruff, pytest, and pre-commit tooling for code quality
 - Placeholder `src/main.py` and initial test structure
@@ -286,6 +287,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- An `ask` given up while waiting for a worker thread no longer leaves every later `ask` refused (2.6.7)
 - The VM's LLM is now `@cf/ibm-granite/granite-4.0-h-micro`: Cloudflare retired `@cf/meta/llama-3.2-3b-instruct`, so calls returned HTTP 410. An existing `~/eai/.env` must be edited by hand (2.6.7)
 - README clone instructions updated to use SSH — HTTPS clone fails with
   GitHub's password authentication removal

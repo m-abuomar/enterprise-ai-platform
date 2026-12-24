@@ -434,3 +434,6 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - Model cache check reads the names from `config.yml`: merged as PR #195 (CI 972 passed, 6 skipped, 1 xfailed in 375.25 s).
 - VM model changed to Granite micro: merged as PR #196 (CI 972 passed, 6 skipped, 1 xfailed in 375.45 s).
 - Readiness check: `--ready-file` is written after a successful set-up and the `mcp` healthcheck requires it and the listening port; `start_period` is 180 s. Deploy the image before the compose file, because an older image rejects the flag.
+- Readiness check: merged as PR #197 (CI 977 passed, 6 skipped, 1 xfailed in 501.09 s).
+- A second `ask` now waits inside the same time limit and a third is refused, which replaces the 2026-12-21 choice to refuse the second.
+- The `AskLimiter` thread-pool edge is fixed: reproduced with the pool set to 1 thread, the guard stayed busy before the change.
