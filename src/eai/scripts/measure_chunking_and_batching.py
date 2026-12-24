@@ -19,7 +19,6 @@ Run from inside the Dev Container: python -m eai.scripts.measure_chunking_and_ba
 
 import time
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.base import load_documents

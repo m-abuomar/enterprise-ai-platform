@@ -259,7 +259,7 @@ different kind of value:
 
 Both are loaded via the `eai/settings/` package: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
-file is missing). Every entry point (`rag/pipeline.py`,
+file is missing). Every entry point (`rag/ingestion.py`,
 `eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
 `eai/scripts/rag_query.py`, etc.) reads through these two classes rather
 than calling `os.environ.get()` directly.
@@ -337,17 +337,15 @@ To add a new one of any kind:
    (`@CHUNKING_STRATEGIES.register("name")`, `@EMBEDDING_PROVIDERS.register("name")`,
    `@VECTOR_DB_ADAPTERS.register("name")`, `@register_loader`, or
    `@LLM_PROVIDERS.register("name")`).
-4. Add one import line for the new module wherever the package's
-   `__init__.py` (or the relevant `noqa: F401` import) registers its
-   siblings, so the decorator actually runs.
+4. There is no step 4: each registry imports every module in its plugin
+   package on the first lookup. Modules whose names start with `_` are skipped.
+   A plugin that lives outside these packages registers when you import it.
 
 Once registered, the new strategy/provider/adapter/loader is selectable
 purely via `config.yml` (`chunking.strategy`, `embedding.provider`,
 `vector_db`, `llm.provider`) or file extension (loaders) — no other code
-needs to change. Every entry point registers all five plugin kinds via a
-single `import eai.registrations` (see `eai/registrations.py`), rather than
-importing each registration package individually. (`rag/pipeline.py`
-itself, along with the operational CLI tools in `eai/scripts/`, stay in
+needs to change. (`rag/ingestion.py` and
+`rag/query.py`, along with the operational CLI tools in `eai/scripts/`, stay in
 the core package rather than being plugins — they're the things that
 *use* the registries above, not implementations registered into them.)
 
@@ -401,11 +399,11 @@ make rag-demo
 
 # Equivalent, run manually:
 # From inside the container (make shell), or via make:
-python -m eai.rag.pipeline
+python -m eai.rag.ingestion
 
 # From the host venv path, set PYTHONPATH and override the DB address
 # first (e.g. for Chroma):
-PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag.pipeline
+PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.rag.ingestion
 ```
 
 By default it indexes `notes/` and runs a sample retrieval-only query. See
@@ -422,7 +420,7 @@ limitations.
 Full retrieve → generate loop, built on the ingestion pipeline above.
 Generation runs through a fifth self-registering plugin kind — LLM
 providers (`eai/llm/base.py` + `eai/llm/providers/`) — with
-Ollama as the only provider implemented for v1.
+Ollama (the default) and Cloudflare Workers AI as providers.
 
 **Usage:**
 ```bash
@@ -541,7 +539,7 @@ In addition to Chroma (the pipeline's current default backing store, via
 Docker Compose services for a hands-on comparison of the three approaches —
 embedded/library-style (Chroma), dedicated server-based (Qdrant), and
 Postgres-extension-based (pgvector). `doc_type` filtering (see "RAG
-Generation" above) is Chroma-only for v1 — Qdrant and pgvector raise
+Generation" above) is Chroma-only — Qdrant and pgvector raise
 `NotImplementedError` if a filtered query is attempted against them,
 since both are comparison-only, not production backing stores.
 
@@ -687,7 +685,7 @@ It writes `~/eai/results/<timestamp>-<label>.json`. The 3-run golden set took ab
 **SSH drops during `make deploy-index`.** The target runs in the foreground, so a dropped connection ends the run. Run it detached on the VM instead: SSH to the VM and `cd ~/eai` (for a VM other than the first, `ssh -i ~/.ssh/oci_capstone_compute ubuntu@"$(./scripts/vm-ip.sh <name>)"`). This command was derived from the Makefile and the Compose file and then run once on the second VM, where it produced the same output as the foreground run:
 
 ```bash
-nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag.pipeline < /dev/null > index.log 2>&1 &
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.rag.ingestion < /dev/null > index.log 2>&1 &
 tail -f index.log
 ```
 
@@ -715,8 +713,8 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and client to learn the protocol and the Python SDK (`mcp` 2.3.0, spec revision 2026-07-28) before the real server in Story 2.2. They are learning scripts in `labs/`, not part of the production package.
 
-- **Server:** `labs/mcp/mcp_hello_server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
-- **Client:** `labs/mcp/mcp_hello_client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
+- **Server:** `labs/mcp/hello/server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
+- **Client:** `labs/mcp/hello/client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
 - **Make targets** (run in the host venv; host port 3001 is also published by the `app` service for `make mcp-server`, so the hello server and the real server over HTTP cannot run together): `make mcp-hello-server` (HTTP on 127.0.0.1:3001, Ctrl+C stops it), `make mcp-hello-client [MCP_MODE=stdio|url]` (`url` needs the server running) and `make mcp-inspect` (the MCP Inspector on the hello server, which needs Node 22.19 or newer; `make mcp-inspect MCP_INSPECT_SERVER=eai` opens the real server, see "MCP server (Story 2.2)").
 - **Tests:** they run with `make test-fast` and cover the server in memory, over stdio and over HTTP, plus raw JSON-RPC over stdio and HTTP, the Inspector script and a smoke test of the hello client in stdio mode.
 
@@ -736,7 +734,7 @@ make mcp-server MCP_TRANSPORT=streamable-http MCP_HOST=0.0.0.0   # streamable HT
 ```
 Set-up (imports and the embedder) ended 16 to 43 s after the start in the single starts recorded outside the full test run. It runs in a background thread: the server answers `server/discover` before it has finished (seen with Goose over stdio), a tool or resource call that arrives earlier waits for it, up to `--setup-wait SECONDS` (default 600), and a failed set-up is logged as `cannot start: <Type>: <reason>` and returned by every call. HTTP mode needs a terminal (no `-T`); to reach the server from the host terminal use `MCP_HOST=0.0.0.0`. Details, limits and the HTTP bind behaviour: `notes/mcp-integration-overview.md`. The server keeps its Host and Origin check on for any bind (loopback names only: another Host gets 421, another Origin 403). One `ask` runs at a time and is cut off after `--ask-time-limit SECONDS` (default 240); the model call itself is bounded by `llm.timeout` in `config.yml` (default 120). See `notes/remote-access-overview.md`. The MCP Inspector is covered under "Inspect it" below.
 
-Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`) and its own fill step, `make deploy-cache-fill` (see the VM section). Figures and caveats: `notes/mcp-integration-overview.md`.
+Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedder and the reranker from the `hf-cache` volume and never downloads them; it checks first that both model folders exist (`python -m eai.scripts.fill_model_cache --check`, names from `config.yml`; `FORCE=1` skips the check). With a model missing from the cache the set-up fails. On a new machine run `make hf-cache-fill` once while online. The VM showed a reranker load failing in offline mode with the model uncached (see the VM section); the VM has its own switch (`make vm-env VM_ACTION=offline-on`) and its own fill step, `make deploy-cache-fill` (see the VM section). Figures and caveats: `notes/mcp-integration-overview.md`.
 
 | Tool | Inputs | Returns |
 |---|---|---|
@@ -882,11 +880,9 @@ enterprise-ai-platform/
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
 │       ├── registry.py             # Registry helper behind the six registries (one `register` name)
 │       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
-│       ├── registrations.py        # single import for all 5 plugin registrations
 │       ├── rag/
-│       │   └── pipeline.py     # load -> chunk -> embed -> store -> retrieve -> generate
-│       │                       # (answer_question()); stays in core, not eai.scripts —
-│       │                       # it's the tested, documented pipeline
+│       │   ├── ingestion.py    # run_pipeline(): load -> chunk -> embed -> store -> retrieve
+│       │   └── query.py        # answer_question(): retrieve -> rerank -> generate
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
 │           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
@@ -897,8 +893,8 @@ enterprise-ai-platform/
 ├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
-│   └── mcp/                    # the MCP labs (Story 2.1 onward), e.g. mcp_hello_server.py and
-│                                # mcp_hello_client.py (see "MCP hello server")
+│   └── mcp/                    # the MCP labs (Story 2.1 onward): hello/, client/ and server/
+│                                # (see "MCP hello server")
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
 │   │                             # (e.g. 05_advanced_chunking_hybrid_search.ipynb), committed to git
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds

@@ -1,4 +1,4 @@
-"""The make targets that start and stop the MCP server on the VM.
+"""The make targets that start, stop and report on the MCP server on the VM.
 
 The Makefile is read as text: the app container has no `make`.
 """
@@ -65,3 +65,13 @@ def test_the_target_is_listed_in_help(target):
     _, recipe = rule("help")
 
     assert re.search(rf"(?<![\w-]){re.escape(target)}(?![\w-])", recipe)
+
+
+def test_deploy_status_reads_the_mcp_memory_and_carries_on_if_it_cannot():
+    _, recipe = rule("deploy-status")
+
+    assert re.search(r"\bexec -T mcp\b", recipe)
+    for name in ["memory.current", "memory.peak", "memory.swap.current", "memory.events"]:
+        assert name in recipe
+    assert recipe.index("|| echo") < recipe.index("free -m")
+    assert recipe.count("($(VM_COMPOSE)") == 2  # each cd stays in its own subshell

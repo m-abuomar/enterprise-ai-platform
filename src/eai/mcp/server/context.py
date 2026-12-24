@@ -65,10 +65,9 @@ def _check_collection(config, collection_name: str) -> None:
 
 def build_context(config=None) -> ServerContext:
     start = time.perf_counter()
-    import eai.registrations  # noqa: F401 - registers loaders, embedders, adapters, providers
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
-    from eai.rag import pipeline as rag_pipeline
+    from eai.rag import query as rag_query
     from eai.settings import AppConfig
     from eai.vector_db.adapters.chroma import DEFAULT_COLLECTION
     from eai.vector_db.base import get_adapter
@@ -88,7 +87,7 @@ def build_context(config=None) -> ServerContext:
         adapter.collection_name = override  # read by connect()
     _timed("adapter_connect", adapter.connect)
     llm = _timed("llm_provider", lambda: get_llm_provider_from_config(config))
-    return ServerContext(config=config, adapter=adapter, llm=llm, pipeline=rag_pipeline)
+    return ServerContext(config=config, adapter=adapter, llm=llm, pipeline=rag_query)
 
 
 class ServerStarting(RuntimeError):

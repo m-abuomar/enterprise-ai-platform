@@ -39,7 +39,7 @@ def test_stdio_stdout_carries_only_protocol_messages(tmp_path):
     stderr_path = tmp_path / "server_stderr.txt"
     with stderr_path.open("w") as stderr_file:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "labs.mcp.mcp_hello_server"],
+            [sys.executable, "-m", "labs.mcp.hello.server"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=stderr_file,

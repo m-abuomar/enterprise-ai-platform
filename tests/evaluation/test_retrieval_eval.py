@@ -17,15 +17,14 @@ from __future__ import annotations
 
 import pytest
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedders, loaders, adapters
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
-from eai.evaluation.from_config import evaluate, resolve_k
+from eai.evaluation.config_runner import evaluate, resolve_k
 from eai.evaluation.golden_set import load_golden_set
 from eai.evaluation.metrics import normalize_text
 from eai.llm.base import LLMProvider
 from eai.loaders.base import load_documents
-from eai.rag.pipeline import answer_question
+from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 from tests.support.paths import FIXTURES_DIR

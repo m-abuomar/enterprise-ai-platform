@@ -118,12 +118,10 @@ class ChunkingStrategy(ABC):
         ]
 
 
-# Populated by side effect when strategy modules are imported, each one decorated with
-# @CHUNKING_STRATEGIES.register("<name>") — never edited directly, never hardcoded here.
-# A new strategy never requires editing this file; it just needs its module imported once
-# (see chunking/strategies/__init__.py).
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @CHUNKING_STRATEGIES.register("<name>"). A duplicate name raises ValueError.
 CHUNKING_STRATEGIES: Registry[type[ChunkingStrategy]] = Registry(
-    "chunking strategy", duplicates="error", set_name=True
+    "chunking strategy", set_name=True, plugins="eai.chunking.strategies"
 )
 
 
@@ -134,11 +132,6 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
     Raises ValueError on an unknown name rather than silently falling
     back to a default — a config typo should fail loudly at startup,
     not produce quietly-wrong chunking.
-
-    Requires eai.chunking.strategies to have been imported first (so
-    registration has happened) — callers should import that package,
-    not just this module, when they need the factory to actually find
-    anything.
     """
     return CHUNKING_STRATEGIES.create(name, **kwargs)
 

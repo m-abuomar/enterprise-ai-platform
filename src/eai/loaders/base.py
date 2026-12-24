@@ -31,7 +31,7 @@ class DocumentLoader(ABC):
 # shared by every extension that class declares. A duplicate extension raises ValueError
 # (since 2.5.7; before that it replaced the earlier loader silently).
 DOCUMENT_LOADERS: Registry[DocumentLoader] = Registry(
-    "document loader", duplicates="error", set_name=False
+    "document loader", set_name=False, plugins="eai.loaders.formats"
 )
 
 

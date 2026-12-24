@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from eai.evaluation.from_config import (
+from eai.evaluation.config_runner import (
     evaluate,
     resolve_dataset_path,
     resolve_k,

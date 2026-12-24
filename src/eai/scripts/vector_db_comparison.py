@@ -9,7 +9,7 @@ model are read from AppConfig (config.yml) — tunable product behavior,
 not deployment secrets. NOTE: this tool deliberately does NOT use
 config.yml's vector_db field — it exists specifically to compare ALL
 three DBs regardless of which one is configured as the active choice
-elsewhere (rag/pipeline.py). Unlike the pipeline, this file keeps
+elsewhere (rag/ingestion.py). Unlike the pipeline, this file keeps
 using get_all_adapters(), not get_adapter().
 """
 
@@ -17,7 +17,6 @@ import json
 import time
 from pathlib import Path
 
-import eai.registrations  # noqa: F401 — registers chunking strategies, embedding providers, loaders, vector DB adapters
 from eai.chunking.base import Chunk, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.base import load_documents
@@ -45,7 +44,7 @@ def run_comparison(
     `config` defaults to AppConfig.load() (config.yml) for chunking
     strategy/size/overlap. `embedder` independently defaults to
     config.embedding's resolution if not passed explicitly — same
-    pattern as rag/pipeline.py, kept consistent across entry points.
+    pattern as rag/ingestion.py, kept consistent across entry points.
     """
     if config is None:
         config = AppConfig.load()

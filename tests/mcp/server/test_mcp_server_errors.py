@@ -2,7 +2,7 @@
 
 Invalid mode: retrieval mode 'all' with the reranker off raises ValueError inside
 answer_question. No transport can set that config, so the case runs in memory with the real
-rag_pipeline and a fake adapter. LLM unreachable: the real server is started over stdio with
+rag.query and a fake adapter. LLM unreachable: the real server is started over stdio with
 OLLAMA_HOST pointing at a closed port, so the Ollama call fails with ConnectionError. Neither
 case needs Ollama, so both run in CI. The ask success path (2.3.4) runs through the
 consumer: over stdio once with a stub on OLLAMA_HOST (runs in CI) and once with the real
@@ -91,10 +91,9 @@ def assert_no_leftover_server(before):
 
 
 def test_mode_all_without_the_reranker_is_a_readable_tool_error():
-    import eai.registrations  # noqa: F401
     from eai.mcp.server.app import create_server
     from eai.mcp.server.context import ServerContext
-    from eai.rag import pipeline as rag_pipeline
+    from eai.rag import query as rag_query
     from eai.settings import AppConfig, RetrievalMode
 
     config = AppConfig.load()
@@ -108,7 +107,7 @@ def test_mode_all_without_the_reranker_is_a_readable_tool_error():
         config=bad,
         adapter=SimpleNamespace(count=lambda: 5),
         llm=SimpleNamespace(),
-        pipeline=rag_pipeline,
+        pipeline=rag_query,
     )
     server = create_server(context)
 

@@ -23,7 +23,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-log = logging.getLogger("mcp_server_prototype")
+log = logging.getLogger("server_prototype")
 
 DOC_TYPES = ("primary", "meta")
 INVALID_PARAMS = -32602
@@ -103,10 +103,9 @@ class ChromaLookups:
 
 
 def _imports():
-    import eai.registrations  # noqa: F401 - registers plugins
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
-    from eai.rag.pipeline import answer_question
+    from eai.rag.query import answer_question
     from eai.settings import AppConfig, DeploymentSettings
     from eai.settings.overrides import apply_config_overrides
     from eai.vector_db.base import get_adapter

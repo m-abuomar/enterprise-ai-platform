@@ -14,7 +14,7 @@ embedding:
   model_name: null  # null -> per-provider default (see src/eai/embeddings/base.py)
 
 llm:
-  provider: ollama  # ollama (only option for v1)
+  provider: ollama  # ollama | cloudflare
   model_name: llama3.2
   temperature: 0.0
   keep_alive: 0  # 0 = unload the model after each call; "10m" keeps it loaded (about 2GB of RAM)

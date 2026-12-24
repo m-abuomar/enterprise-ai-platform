@@ -26,11 +26,10 @@ class LLMProvider(ABC):
         return self.generate(_build_grounded_prompt(question, documents, metadatas, prompt))
 
 
-# Populated by side effect when provider modules are imported, each one decorated with
-# @LLM_PROVIDERS.register("<name>"). A duplicate name raises ValueError (since 2.5.7;
-# before that it replaced the earlier class silently).
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @LLM_PROVIDERS.register("<name>"). A duplicate name raises ValueError.
 LLM_PROVIDERS: Registry[type[LLMProvider]] = Registry(
-    "LLM provider", duplicates="error", set_name=False
+    "LLM provider", set_name=False, plugins="eai.llm.providers"
 )
 
 

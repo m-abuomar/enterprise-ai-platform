@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from eai.evaluation.from_config import evaluate, resolve_dataset_path
+from eai.evaluation.config_runner import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
 from eai.evaluation.results import (
     ALL_MODES,
@@ -130,10 +130,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def connect(config: AppConfig):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
-    import eai.registrations  # noqa: F401 — registers loaders, embedders, adapters
     from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
-    from eai.rag.pipeline import answer_question
+    from eai.rag.query import answer_question
     from eai.vector_db.base import get_adapter
 
     adapter = get_adapter(

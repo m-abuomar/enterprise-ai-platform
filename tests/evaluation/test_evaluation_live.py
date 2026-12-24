@@ -8,16 +8,13 @@ conftest.py separately fails the run if capstone_docs changes.
 
 import pytest
 
-import eai.chunking.strategies  # noqa: F401 — registers chunking strategies
-import eai.embeddings.providers  # noqa: F401 — registers embedding providers
-import eai.llm.providers  # noqa: F401 — registers LLM providers
 from eai.chunking.base import Chunk, get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
-from eai.evaluation.from_config import evaluate
+from eai.evaluation.config_runner import evaluate
 from eai.evaluation.runner import precheck_index
 from eai.llm.base import get_llm_provider_from_config
 from eai.loaders.base import load_documents
-from eai.rag.pipeline import answer_question
+from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 

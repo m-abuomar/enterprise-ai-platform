@@ -42,7 +42,6 @@ import sys
 
 import chromadb
 
-import eai.llm.providers  # noqa: F401  registers the LLM providers
 from eai.llm.base import get_llm_provider_from_config
 from eai.settings import AppConfig, DeploymentSettings
 

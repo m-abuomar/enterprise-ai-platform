@@ -36,7 +36,7 @@ class FakeAdapter:
 
 
 class FakePipeline:
-    """Stands in for the eai.rag.pipeline module: it only needs answer_question."""
+    """Stands in for the eai.rag.query module: it only needs answer_question."""
 
     def __init__(self, result=RESULT, error=None):
         self._result = result

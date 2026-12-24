@@ -55,12 +55,10 @@ class EmbeddingProvider(ABC):
         return self.embed([text])[0]
 
 
-# Populated by side effect when provider modules are imported, each one decorated with
-# @EMBEDDING_PROVIDERS.register("<name>") — never edited directly, never hardcoded here.
-# Adding a new provider never requires editing this file — see
-# src/eai/embeddings/providers/__init__.py.
+# Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
+# is decorated with @EMBEDDING_PROVIDERS.register("<name>"). A duplicate name raises ValueError.
 EMBEDDING_PROVIDERS: Registry[type[EmbeddingProvider]] = Registry(
-    "embedding provider", duplicates="error", set_name=True
+    "embedding provider", set_name=True, plugins="eai.embeddings.providers"
 )
 
 
@@ -82,7 +80,7 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
 # silently wrong for any other provider. 1.2.4 found this exact bug
 # with the equivalent env-var-based design; kept as a per-provider
 # table here for the same reason, now serving config.yml instead.
-_DEFAULT_MODEL_NAMES = {
+DEFAULT_MODEL_NAMES = {
     "sentence_transformers": "all-MiniLM-L6-v2",
     "ollama": "nomic-embed-text",
 }
@@ -107,5 +105,5 @@ def get_embedding_provider_from_config(config: AppConfig) -> EmbeddingProvider:
     without a config.yml on disk.
     """
     provider_name = config.embedding.provider
-    model_name = config.embedding.model_name or _DEFAULT_MODEL_NAMES.get(provider_name, "")
+    model_name = config.embedding.model_name or DEFAULT_MODEL_NAMES.get(provider_name, "")
     return get_embedding_provider(provider_name, model_name=model_name)

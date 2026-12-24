@@ -8,7 +8,8 @@ Two runs, each with its own server start over stdio, on the lab collection:
 Prints lines that start with "LAB ". Single run; nothing here is merged.
 
 Run from the host:
-  docker compose exec -T -e PYTHONPATH=/app/src:/app app python labs/mcp/mcp_client_lab_modes.py
+  docker compose exec -T -e PYTHONPATH=/app/src:/app app \\
+      python labs/mcp/client/connect_modes.py
 """
 
 import asyncio
@@ -20,7 +21,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from eai.mcp.client.consumer import exception_leaves
-from labs.mcp.mcp_client_lab import (
+from labs.mcp.client.use_server_tools import (
     LAB_COLLECTION,
     SRC,
     build_lab_collection,

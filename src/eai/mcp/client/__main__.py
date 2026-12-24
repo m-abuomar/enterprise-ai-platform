@@ -20,8 +20,6 @@ import argparse
 import asyncio
 import sys
 
-# Importing the connections package registers every connection (stdio, http).
-import eai.mcp.client.transport.connections  # noqa: F401
 from eai.mcp.client.consumer import (
     DEFAULT_ASK_TIMEOUT,
     DEFAULT_RESOURCE_TIMEOUT,

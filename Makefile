@@ -100,7 +100,7 @@ check-pgvector: up-dbs
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
-	docker compose exec app python -m eai.rag.pipeline
+	docker compose exec app python -m eai.rag.ingestion
 rag-query:
 	@if [ -z "$(QUESTION)" ]; then \
 		echo "Error: QUESTION not set. Usage: make rag-query QUESTION=\"your question\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false]"; \
@@ -202,7 +202,7 @@ deploy-mcp-down:
 	$(VM_SSH) '$(VM_COMPOSE) stop mcp'
 
 deploy-index:
-	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.pipeline'
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.rag.ingestion'
 
 # Downloads both models into the hf-cache volume on the VM (needs internet; HF_HUB_OFFLINE must be
 # unset, so run it before `make vm-env VM_ACTION=offline-on`). It runs the same module as
@@ -216,7 +216,7 @@ deploy-query:
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag_query --question "$(QUESTION)"'
 
 deploy-status:
-	$(VM_SSH) '$(VM_COMPOSE) ps; docker stats --no-stream; free -m; swapon --show; df -h /'
+	$(VM_SSH) '($(VM_COMPOSE) ps); docker stats --no-stream; ($(VM_COMPOSE) exec -T mcp sh -c "cd /sys/fs/cgroup && grep . memory.current memory.peak memory.swap.current memory.events") || echo "mcp cgroup memory not read"; free -m; swapon --show; df -h /'
 
 deploy-smoke:
 	$(VM_SSH) 'bash -s' < scripts/vm-smoke.sh
@@ -248,21 +248,17 @@ vm-env:
 # Port 3001 because 8000 (app) and 8001 (Chroma) are in use.
 mcp-hello-server:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp.mcp_hello_server --transport streamable-http --port 3001
+	python -m labs.mcp.hello.server --transport streamable-http --port 3001
 
 # Hello MCP client. stdio starts its own server; url needs make mcp-hello-server running.
 mcp-hello-client:
 	@python -c 'import mcp' 2>/dev/null || { echo "Error: the mcp package is not importable. Activate the host venv first (make venv)." >&2; exit 2; }
-	python -m labs.mcp.mcp_hello_client --mode $(or $(MCP_MODE),stdio)
+	python -m labs.mcp.hello.client --mode $(or $(MCP_MODE),stdio)
 
-# MCP Inspector (web UI). hello (default) runs labs/mcp/mcp_hello_server.py in the host venv; eai runs the real server in the app container (needs `make up`).
+# MCP Inspector (web UI). hello (default) runs labs/mcp/hello/server.py in the host venv; eai runs the real server in the app container (needs `make up`).
 # MCP_INSPECT_ARGS go to the Inspector before the server command. It prints a session URL with a token: do not share it.
 mcp-inspect:
 	./scripts/mcp-inspect.sh $(or $(MCP_INSPECT_SERVER),hello) $(MCP_INSPECT_ARGS)
-
-# Cache folder names of the two models. They must match config.yml (reranker.model_name),
-# the embedding model the index uses, and MODELS in scripts/vm-env.sh.
-HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encoder--ms-marco-MiniLM-L-6-v2
 
 # EAI MCP server in the app container (needs `make up`). The recipe is silent (@) because
 # over stdio any extra line on stdout would corrupt the protocol; logs go to stderr.
@@ -277,12 +273,12 @@ HF_MODELS := models--sentence-transformers--all-MiniLM-L6-v2 models--cross-encod
 # Ctrl+C in two runs (2.3.4, cause not observed). stdio keeps -T so stdout carries only the
 # protocol. Without -T the command needs a terminal.
 mcp-server:
-	@$(if $(filter true,$(MCP_OFFLINE)),$(if $(filter 1,$(FORCE)),,for m in $(HF_MODELS); do docker compose exec -T app test -d /hf-cache/hub/$$m </dev/null || { echo "Missing model cache: $$m. Run make hf-cache-fill first (needs internet) or set FORCE=1 to skip this check." >&2; exit 1; }; done))
+	@$(if $(filter true,$(MCP_OFFLINE)),$(if $(filter 1,$(FORCE)),,docker compose exec -T app python -m eai.scripts.fill_model_cache --check </dev/null || { echo "Run make hf-cache-fill first (needs internet) or set FORCE=1 to skip this check." >&2; exit 1; }))
 	@docker compose exec $(if $(filter streamable-http,$(MCP_TRANSPORT)),,-T) app python -m eai.mcp.server --transport $(or $(MCP_TRANSPORT),stdio) --port $(or $(MCP_PORT),3001) $(if $(MCP_HOST),--host $(MCP_HOST)) $(if $(filter true,$(MCP_OFFLINE)),--offline)
 
 # Downloads both models into the hf-cache volume (needs internet). The volume is shared by
 # every Python process in the app container, not only the MCP server. The names come from
-# config.yml (eai.scripts.fill_model_cache); HF_MODELS above must still match them. It loads
+# config.yml (eai.scripts.fill_model_cache). It loads
 # each model, so a model that cannot be loaded stops it with an error.
 hf-cache-fill:
 	@docker compose exec -T app python -m eai.scripts.fill_model_cache </dev/null

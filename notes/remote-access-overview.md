@@ -395,3 +395,39 @@ Checks, all single runs:
 - `deploy-status`: add the cgroup memory lines for the `mcp` service (`labs/mcp/vm_memory_reading.sh` reads only the lab container `eai-mcp-lab`).
 - Older: duplicated cache folder names; the private `_load_cross_encoder` import; split `src/eai/rag/pipeline.py`; the unused "overwrite" option; the "for v1" wording; a `--compare` re-run; the analysis tools line; the settings package; VM index refresh.
 - From the user: subfolders for `labs/mcp`; dynamic registrations; clean the renamed cache paths on the VM; bump the patch version in `src/eai/mcp/server/__init__.py`.
+
+## 2.6.7 results
+
+- MCP server version 1.0.0: merged as PR #187 (CI 957 passed, 6 skipped, 1 xfailed in 809.40 s).
+- `make deploy-status` shows the `mcp` cgroup memory (2026-12-23, single reading): current about 161 MiB, peak 501 MiB, swap 439 MiB, no OOM kill. The first recipe failed on the VM (a second `cd eai`), so each Compose call now runs in a subshell.
+- `deploy-status` memory lines: merged as PR #188 (CI 958 passed, 6 skipped, 1 xfailed in 482.07 s).
+- Small cleanups: merged as PR #189 (CI 960 passed, 6 skipped, 1 xfailed in 384.59 s).
+- Unused registry `overwrite` option removed: merged as PR #190 (CI 959 passed, 6 skipped, 1 xfailed in 459.39 s).
+- Plugins load on the first lookup: merged as PR #191 (CI 966 passed, 6 skipped, 1 xfailed in 520.23 s). All five families load in 8.06 s, was 9.46 s (median of 3).
+- `from_config` renamed to `config_runner`: merged as PR #192 (CI 966 passed, 6 skipped, 1 xfailed in 620.77 s).
+- `rag/pipeline.py` split into `ingestion` and `query`: merged as PR #193 (CI 966 passed, 6 skipped, 1 xfailed in 528.62 s).
+
+### MCP lab files: old and new names (2.6.7)
+
+The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes use the old names.
+
+| Old file (was in `labs/mcp/`) | New path under `labs/mcp/` |
+|---|---|
+| `mcp_hello_server.py` | `hello/server.py` |
+| `mcp_hello_client.py` | `hello/client.py` |
+| `mcp_client_lab.py` | `client/use_server_tools.py` |
+| `mcp_client_lab_modes.py` | `client/connect_modes.py` |
+| `mcp_client_lab_stub.py` | `client/ask_with_stub.py` |
+| `mcp_client_lab_tools.py` | `client/llm_tool_choice.py` |
+| `mcp_http_client_lab.py` | `client/http_from_host.py` |
+| `mcp_raw_call_lab.py` | `client/raw_tool_call.py` |
+| `mcp_server_prototype.py` | `server/prototype.py` |
+| `mcp_prototype_errors.py` | `server/prototype_errors.py` |
+| `mcp_prototype_probe.py` | `server/prototype_probe.py` |
+| `mcp_disconnect_lab.py` | `server/disconnect_cancel.py` |
+| `mcp_http_host_lab.py` | `server/http_bind_address.py` |
+| `mcp_http_proxy_lab.py` | `server/http_logging_proxy.py` |
+| `mcp_stdio_spy_lab.py` | `server/stdio_logging_spy.py` |
+| `mcp_backends_lab.py` | `server/vector_backends.py` |
+- MCP labs grouped into subfolders and renamed: merged as PR #194 (CI 966 passed, 6 skipped, 1 xfailed in 549.54 s).
+- Lead for a later story (not 2.6.7): rename, merge or split test files so they are consistent, for example across the plugin families.
