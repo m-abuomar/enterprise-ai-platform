@@ -3,8 +3,9 @@
 No server, no Chroma, no model: a fake pipeline blocks on a threading.Event, so "the work is
 still running" is something the test controls. 2.6.2 measured that an abandoned ask runs on to
 the model call, and that a worker thread is not stopped by a disconnect. AskLimiter answers the
-client at the time limit or at a disconnect, lets one more ask wait for the running one's thread
-to end, and refuses a further one. Messages are literals on purpose, so a change fails loudly.
+client at the time limit or at a disconnect, queues further asks in arrival order behind the
+running one's thread, and refuses one when the queue is full. Messages are literals on purpose, so
+a change fails loudly.
 """
 
 import asyncio
@@ -156,20 +157,20 @@ def test_a_second_ask_waits_and_runs_after_the_first_has_ended():
     assert first_result == second_result == RESULT
     assert second_pipeline.calls == 1
     assert limiter.busy is False
-    assert limiter.waiting is False
+    assert limiter.queue_length == 0
 
 
-def test_a_third_ask_is_refused_while_one_runs_and_one_waits():
+def test_an_ask_is_refused_when_the_queue_is_full():
     first_pipeline = BlockingPipeline()
     third_pipeline = BlockingPipeline(released=True)
-    limiter = AskLimiter(time_limit=30)
+    limiter = AskLimiter(time_limit=30, max_waiting=1)
 
     async def scenario():
         first = start(limiter, first_pipeline, "one")
         await asyncio.to_thread(first_pipeline.started.wait, 5)
         second = start(limiter, BlockingPipeline(released=True), "two")
         await asyncio.sleep(0.2)
-        with pytest.raises(ToolError, match="another is waiting"):
+        with pytest.raises(ToolError, match="the queue is full"):
             await limiter.run(make_context(third_pipeline), "three", None, None)
         first_pipeline.release.set()
         await first
@@ -192,12 +193,12 @@ def test_a_waiting_ask_gives_up_at_the_time_limit_without_starting():
             await limiter.run(make_context(second_pipeline), "two", None, None)
         with pytest.raises(ToolError, match="may still be running"):
             await first
-        state = (limiter.busy, limiter.waiting)
+        state = (limiter.busy, limiter.queue_length)
         first_pipeline.release.set()
         await asyncio.to_thread(wait_until, lambda: not limiter.busy)
         return state
 
-    assert asyncio.run(scenario()) == (True, False)
+    assert asyncio.run(scenario()) == (True, 0)
     assert second_pipeline.calls == 0
 
 
@@ -213,12 +214,12 @@ def test_a_cancelled_waiting_ask_leaves_the_waiting_place_free():
         second.cancel()
         with pytest.raises(asyncio.CancelledError):
             await second
-        state = (limiter.busy, limiter.waiting)
+        state = (limiter.busy, limiter.queue_length)
         first_pipeline.release.set()
         await first
         return state
 
-    assert asyncio.run(scenario()) == (True, False)
+    assert asyncio.run(scenario()) == (True, 0)
 
 
 def test_an_ask_given_up_before_its_thread_started_does_not_leave_the_guard_busy():
@@ -239,3 +240,104 @@ def test_an_ask_given_up_before_its_thread_started_does_not_leave_the_guard_busy
 
     assert asyncio.run(scenario()) is False
     assert pipeline.calls == 0
+
+
+class NamedPipeline(BlockingPipeline):
+    """Records the order in which questions reach the pipeline."""
+
+    def __init__(self, order):
+        super().__init__(released=True)
+        self.order = order
+
+    def answer_question(self, adapter, llm, question, k=None, doc_type=None, config=None):
+        self.order.append(question)
+        return RESULT
+
+
+def test_three_asks_wait_by_default_and_run_in_arrival_order():
+    first_pipeline = BlockingPipeline()
+    order = []
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        waiting = []
+        for question in ["two", "three", "four"]:
+            waiting.append(start(limiter, NamedPipeline(order), question))
+            await asyncio.sleep(0.05)
+        queued = limiter.queue_length
+        with pytest.raises(ToolError, match="the queue is full"):
+            await limiter.run(make_context(NamedPipeline(order)), "five", None, None)
+        first_pipeline.release.set()
+        await asyncio.gather(first, *waiting)
+        return queued
+
+    assert asyncio.run(scenario()) == 3
+    assert order == ["two", "three", "four"]
+    assert limiter.busy is False
+
+
+def test_an_ask_cancelled_as_its_turn_arrives_hands_the_turn_on():
+    order = []
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        limiter._busy = True  # stands for a running ask
+        second = start(limiter, NamedPipeline(order), "two")
+        await asyncio.sleep(0.05)
+        third = start(limiter, NamedPipeline(order), "three")
+        await asyncio.sleep(0.05)
+        limiter._release()  # the turn is now "two"'s
+        second.cancel()  # before it has resumed
+        with pytest.raises(asyncio.CancelledError):
+            await second
+        await third
+
+    asyncio.run(scenario())
+
+    assert order == ["three"]
+    assert limiter.busy is False
+
+
+def test_queue_length_wait_and_run_time_are_logged_without_the_question(caplog):
+    first_pipeline = BlockingPipeline()
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "secret one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        second = start(limiter, BlockingPipeline(released=True), "secret two")
+        await asyncio.sleep(0.05)
+        first_pipeline.release.set()
+        await first
+        await second
+
+    with caplog.at_level("INFO", logger="eai.mcp.server"):
+        asyncio.run(scenario())
+
+    assert "ask queued: position 1" in caplog.text
+    assert "ask started: waited" in caplog.text
+    assert "ask finished: ran" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_a_waiting_ask_runs_after_the_running_one_was_abandoned_by_its_client():
+    first_pipeline = BlockingPipeline()
+    second_pipeline = BlockingPipeline(released=True)
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        second = start(limiter, second_pipeline, "two")
+        await asyncio.sleep(0.05)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        calls_while_waiting = second_pipeline.calls
+        first_pipeline.release.set()
+        return calls_while_waiting, await asyncio.wait_for(second, 5)
+
+    assert asyncio.run(scenario()) == (0, RESULT)
+    assert limiter.busy is False

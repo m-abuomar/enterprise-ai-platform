@@ -35,3 +35,16 @@ def test_the_ask_time_limit_must_be_a_positive_finite_number(raw, message, capsy
 
     assert exc.value.code == 2
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("argv", "expected"), [([], 3), (["--max-waiting", "0"], 0)])
+def test_max_waiting_defaults_to_3_and_accepts_0(argv, expected):
+    assert app_module.build_parser().parse_args(argv).max_waiting == expected
+
+
+@pytest.mark.parametrize("value", ["-1", "1.5", "many"])
+def test_max_waiting_rejects_other_values(value):
+    with pytest.raises(SystemExit) as exit_info:
+        app_module.build_parser().parse_args(["--max-waiting", value])
+
+    assert exit_info.value.code == 2

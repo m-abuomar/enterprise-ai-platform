@@ -437,3 +437,5 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - Readiness check: merged as PR #197 (CI 977 passed, 6 skipped, 1 xfailed in 501.09 s).
 - A second `ask` now waits inside the same time limit and a third is refused, which replaces the 2026-12-21 choice to refuse the second.
 - The `AskLimiter` thread-pool edge is fixed: reproduced with the pool set to 1 thread, the guard stayed busy before the change.
+- Queued ask: merged as PR #198 (CI 981 passed, 6 skipped, 1 xfailed in 446.44 s).
+- The wait is now a queue in arrival order (`--max-waiting`, default 3), woken by an event instead of polled; queue length, wait and run time are logged. Waiting counts against the 240 s limit, so a late place in the queue can give up before it starts. A restart drops the queue.

@@ -124,7 +124,7 @@ class RecordingServer:
 def recording(monkeypatch):
     fake = RecordingServer()
     monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))
-    monkeypatch.setattr(app_module, "create_server", lambda context, ask_time_limit: fake)
+    monkeypatch.setattr(app_module, "create_server", lambda context, **kwargs: fake)
     return fake
 
 
@@ -179,7 +179,7 @@ def test_main_keeps_the_server_running_and_logs_the_reason_when_setup_fails(monk
     fake = RecordingServer()
     contexts = []
 
-    def create(context, ask_time_limit):
+    def create(context, ask_time_limit, **kwargs):
         contexts.append(context)
         return fake
 
@@ -204,7 +204,7 @@ def test_main_creates_the_server_and_runs_it_before_the_setup_has_finished(monke
         release.wait(5)
         return make_context(FakeAdapter())
 
-    def create(context, ask_time_limit):
+    def create(context, ask_time_limit, **kwargs):
         seen.append(context._done.is_set())
         return fake
 
@@ -332,7 +332,7 @@ def test_main_passes_the_ask_time_limit_to_create_server(monkeypatch, argv, expe
     fake = RecordingServer()
     seen = []
 
-    def create(context, ask_time_limit):
+    def create(context, ask_time_limit, **kwargs):
         seen.append(ask_time_limit)
         return fake
 

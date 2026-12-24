@@ -62,7 +62,7 @@ def test_main_removes_a_stale_file_and_writes_it_after_the_setup(tmp_path, monke
             wait_for_setup(seen["context"])
             seen["after_setup"] = ready_file.exists()
 
-    def create_server(context, ask_time_limit):
+    def create_server(context, **kwargs):
         seen["context"] = context
         return Server()
 

@@ -17,7 +17,7 @@ from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
-from eai.mcp.server.ask_limit import AskLimiter
+from eai.mcp.server.ask_limit import DEFAULT_MAX_WAITING, AskLimiter
 from eai.mcp.server.context import PendingContext, build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
@@ -47,10 +47,14 @@ def transport_security() -> TransportSecuritySettings:
     )
 
 
-def create_server(context, ask_time_limit: float = DEFAULT_ASK_TIME_LIMIT) -> MCPServer:
+def create_server(
+    context,
+    ask_time_limit: float = DEFAULT_ASK_TIME_LIMIT,
+    max_waiting: int = DEFAULT_MAX_WAITING,
+) -> MCPServer:
     """Register the tools and the resources over an already-built context."""
     server = MCPServer(SERVER_NAME, version=__version__)
-    ask_limiter = AskLimiter(ask_time_limit)
+    ask_limiter = AskLimiter(ask_time_limit, max_waiting)
 
     @server.tool()
     def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
@@ -143,6 +147,17 @@ def ask_time_limit_seconds(value: str) -> float:
     return seconds
 
 
+def max_waiting_count(value: str) -> int:
+    """--max-waiting: 0 or a positive whole number of asks."""
+    try:
+        count = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if count < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {value!r}")
+    return count
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m eai.mcp.server", description="EAI MCP server")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
@@ -168,7 +183,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "how long one ask may take before the client gets an error "
             f"(default {DEFAULT_ASK_TIME_LIMIT:g}); the work may still run on in the "
-            "server; one ask runs at a time and one more may wait"
+            "server; one ask runs at a time, see --max-waiting"
+        ),
+    )
+    parser.add_argument(
+        "--max-waiting",
+        type=max_waiting_count,
+        default=DEFAULT_MAX_WAITING,
+        metavar="N",
+        help=(
+            "how many asks may wait for the running one "
+            f"(default {DEFAULT_MAX_WAITING}); 0 refuses at once while an ask is running"
         ),
     )
     parser.add_argument(
@@ -204,7 +229,9 @@ def main(argv: list[str] | None = None) -> int:
         args.ready_file.unlink(missing_ok=True)  # left over from the run before a restart
         on_ready = args.ready_file.touch
     context = PendingContext(build_context, args.setup_wait, on_ready=on_ready)
-    server = create_server(context, ask_time_limit=args.ask_time_limit)
+    server = create_server(
+        context, ask_time_limit=args.ask_time_limit, max_waiting=args.max_waiting
+    )
     try:
         if args.transport == "stdio":
             server.run()
