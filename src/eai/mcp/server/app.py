@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import sys
+from pathlib import Path
 
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
@@ -171,6 +172,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--ready-file",
+        type=Path,
+        metavar="PATH",
+        help=(
+            "a file that exists only once the set-up has succeeded, for a healthcheck; "
+            "removed at start"
+        ),
+    )
+    parser.add_argument(
         "--offline",
         action="store_true",
         help=(
@@ -189,7 +199,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
         log.info("offline mode on: HF_HUB_OFFLINE=1, models load from the cache only")
-    context = PendingContext(build_context, args.setup_wait)
+    on_ready = None
+    if args.ready_file:
+        args.ready_file.unlink(missing_ok=True)  # left over from the run before a restart
+        on_ready = args.ready_file.touch
+    context = PendingContext(build_context, args.setup_wait, on_ready=on_ready)
     server = create_server(context, ask_time_limit=args.ask_time_limit)
     try:
         if args.transport == "stdio":

@@ -105,9 +105,10 @@ class PendingContext:
     ServerStarting; with wait_seconds 0 it does not wait and raises it at once.
     """
 
-    def __init__(self, builder, wait_seconds: float):
+    def __init__(self, builder, wait_seconds: float, on_ready=None):
         self._wait_seconds = wait_seconds
         self._builder = builder
+        self._on_ready = on_ready
         self._done = threading.Event()
         self._context = None
         self._error = None
@@ -120,8 +121,18 @@ class PendingContext:
         except Exception as exc:
             self._error = exc
             log.error("cannot start: %s: %s", type(exc).__name__, exc)
+        else:
+            self._notify_ready()
         finally:
             self._done.set()
+
+    def _notify_ready(self):
+        if self._on_ready is None:
+            return
+        try:
+            self._on_ready()
+        except OSError as exc:  # the server still works; only the readiness signal is lost
+            log.error("cannot report ready: %s: %s", type(exc).__name__, exc)
 
     def _ready(self):
         if not self._done.is_set():
