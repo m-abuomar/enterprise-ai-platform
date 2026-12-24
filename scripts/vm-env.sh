@@ -27,7 +27,7 @@ vm() { ssh -i "$VM_KEY" -o IdentitiesOnly=yes -o LogLevel=ERROR "$@"; }
 
 case "$ACTION" in
   init)
-    vm -t "$HOST" 'set -e; test ! -e ~/eai/.env || { echo ".env already exists; refusing"; exit 1; }; read -r -s -p "Cloudflare account ID (hidden): " A; echo; read -r -s -p "Cloudflare API token (hidden): " T; echo; umask 077; printf "CLOUDFLARE_ACCOUNT_ID=%s\nCLOUDFLARE_API_TOKEN=%s\nEAI_LLM_PROVIDER=cloudflare\nEAI_LLM_MODEL_NAME=@cf/meta/llama-3.2-3b-instruct\n" "$A" "$T" > ~/eai/.env; ls -l ~/eai/.env; wc -l ~/eai/.env'
+    vm -t "$HOST" 'set -e; test ! -e ~/eai/.env || { echo ".env already exists; refusing"; exit 1; }; read -r -s -p "Cloudflare account ID (hidden): " A; echo; read -r -s -p "Cloudflare API token (hidden): " T; echo; umask 077; printf "CLOUDFLARE_ACCOUNT_ID=%s\nCLOUDFLARE_API_TOKEN=%s\nEAI_LLM_PROVIDER=cloudflare\nEAI_LLM_MODEL_NAME=@cf/ibm-granite/granite-4.0-h-micro\n" "$A" "$T" > ~/eai/.env; ls -l ~/eai/.env; wc -l ~/eai/.env'
     ;;
   keys)
     vm "$HOST" 'cut -d= -f1 ~/eai/.env'
