@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "how long one ask may take before the client gets an error "
             f"(default {DEFAULT_ASK_TIME_LIMIT:g}); the work may still run on in the "
-            "server, and only one ask runs at a time"
+            "server; one ask runs at a time and one more may wait"
         ),
     )
     parser.add_argument(

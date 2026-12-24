@@ -3,8 +3,8 @@
 No server, no Chroma, no model: a fake pipeline blocks on a threading.Event, so "the work is
 still running" is something the test controls. 2.6.2 measured that an abandoned ask runs on to
 the model call, and that a worker thread is not stopped by a disconnect. AskLimiter answers the
-client at the time limit or at a disconnect, and refuses a second ask until the first one's
-thread has really ended. Messages are literals on purpose, so a change fails loudly.
+client at the time limit or at a disconnect, lets one more ask wait for the running one's thread
+to end, and refuses a further one. Messages are literals on purpose, so a change fails loudly.
 """
 
 import asyncio
@@ -13,6 +13,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from anyio import to_thread
 from mcp.server.mcpserver.exceptions import ToolError
 
 from eai.mcp.server.ask_limit import AskLimiter
@@ -131,27 +132,110 @@ def test_a_cancelled_call_returns_at_once_and_the_guard_stays_busy():
     assert freed is True
 
 
-def test_a_second_ask_is_refused_while_one_is_running_and_works_after_it_ends():
+def start(limiter, pipeline, question):
+    return asyncio.create_task(limiter.run(make_context(pipeline), question, None, None))
+
+
+def test_a_second_ask_waits_and_runs_after_the_first_has_ended():
     first_pipeline = BlockingPipeline()
     second_pipeline = BlockingPipeline(released=True)
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        second = start(limiter, second_pipeline, "two")
+        await asyncio.sleep(0.2)
+        calls_while_waiting = second_pipeline.calls
+        first_pipeline.release.set()
+        return calls_while_waiting, await first, await second
+
+    calls_while_waiting, first_result, second_result = asyncio.run(scenario())
+
+    assert calls_while_waiting == 0
+    assert first_result == second_result == RESULT
+    assert second_pipeline.calls == 1
+    assert limiter.busy is False
+    assert limiter.waiting is False
+
+
+def test_a_third_ask_is_refused_while_one_runs_and_one_waits():
+    first_pipeline = BlockingPipeline()
     third_pipeline = BlockingPipeline(released=True)
     limiter = AskLimiter(time_limit=30)
 
     async def scenario():
-        first = asyncio.create_task(limiter.run(make_context(first_pipeline), "one", None, None))
+        first = start(limiter, first_pipeline, "one")
         await asyncio.to_thread(first_pipeline.started.wait, 5)
-        with pytest.raises(ToolError, match="an ask is still running"):
-            await limiter.run(make_context(second_pipeline), "two", None, None)
+        second = start(limiter, BlockingPipeline(released=True), "two")
+        await asyncio.sleep(0.2)
+        with pytest.raises(ToolError, match="another is waiting"):
+            await limiter.run(make_context(third_pipeline), "three", None, None)
         first_pipeline.release.set()
-        first_result = await first
-        freed = await asyncio.to_thread(wait_until, lambda: not limiter.busy)
-        third_result = await limiter.run(make_context(third_pipeline), "three", None, None)
-        return first_result, freed, third_result
+        await first
+        await second
 
-    first_result, freed, third_result = asyncio.run(scenario())
+    asyncio.run(scenario())
 
-    assert first_result == RESULT
-    assert freed is True
-    assert third_result == RESULT
-    assert second_pipeline.calls == 0  # the refused ask never reached the pipeline
-    assert third_pipeline.calls == 1
+    assert third_pipeline.calls == 0
+
+
+def test_a_waiting_ask_gives_up_at_the_time_limit_without_starting():
+    first_pipeline = BlockingPipeline()
+    second_pipeline = BlockingPipeline(released=True)
+    limiter = AskLimiter(time_limit=0.3)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        with pytest.raises(ToolError, match="it did not start"):
+            await limiter.run(make_context(second_pipeline), "two", None, None)
+        with pytest.raises(ToolError, match="may still be running"):
+            await first
+        state = (limiter.busy, limiter.waiting)
+        first_pipeline.release.set()
+        await asyncio.to_thread(wait_until, lambda: not limiter.busy)
+        return state
+
+    assert asyncio.run(scenario()) == (True, False)
+    assert second_pipeline.calls == 0
+
+
+def test_a_cancelled_waiting_ask_leaves_the_waiting_place_free():
+    first_pipeline = BlockingPipeline()
+    limiter = AskLimiter(time_limit=30)
+
+    async def scenario():
+        first = start(limiter, first_pipeline, "one")
+        await asyncio.to_thread(first_pipeline.started.wait, 5)
+        second = start(limiter, BlockingPipeline(released=True), "two")
+        await asyncio.sleep(0.2)
+        second.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await second
+        state = (limiter.busy, limiter.waiting)
+        first_pipeline.release.set()
+        await first
+        return state
+
+    assert asyncio.run(scenario()) == (True, False)
+
+
+def test_an_ask_given_up_before_its_thread_started_does_not_leave_the_guard_busy():
+    pipeline = BlockingPipeline(released=True)
+    limiter = AskLimiter(time_limit=0.2)
+    hold = threading.Event()
+
+    async def scenario():
+        to_thread.current_default_thread_limiter().total_tokens = 1
+        blocker = asyncio.create_task(to_thread.run_sync(hold.wait, 5))
+        await asyncio.sleep(0.05)
+        with pytest.raises(ToolError, match="took longer than"):
+            await limiter.run(make_context(pipeline), "why?", None, None)
+        busy = limiter.busy
+        hold.set()
+        await blocker
+        return busy
+
+    assert asyncio.run(scenario()) is False
+    assert pipeline.calls == 0

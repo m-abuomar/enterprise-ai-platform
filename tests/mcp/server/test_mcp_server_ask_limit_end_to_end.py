@@ -2,7 +2,7 @@
 
 The server runs with --ask-time-limit 1 and the model stub holds every answer for 8 s. The
 client must get the error at about 1 s, the model call must still reach the stub afterwards
-(the thread is not stopped), and a second ask must be refused while that thread is running.
+(the thread is not stopped), and a second ask must wait for that thread and give up unstarted.
 The server set-up is awaited first with a search call, so the 1 s is not spent on it. The
 requests are posted with the standard library; only status codes and the error texts the
 server itself writes are asserted.
@@ -102,6 +102,6 @@ def test_the_client_gets_the_time_limit_error_while_the_model_call_goes_on(tmp_p
     assert reached_model  # the model call went on after the client had its error
     assert second_status == 200
     assert second["result"]["isError"] is True
-    assert "an ask is still running" in error_text(second)
-    assert len(requests) == 1  # the refused ask never reached the model
+    assert "it did not start" in error_text(second)
+    assert len(requests) == 1  # the waiting ask never reached the model
     assert real_server_processes() == before
