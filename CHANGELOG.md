@@ -193,6 +193,7 @@ All notable changes to this project will be documented in this file.
 - `notes/remote-access-overview.md` and lab scripts for disconnect, raw call and VM memory measurements (2.6.1, 2.6.2)
 
 ### Changed
+- `eai.scripts` modules are grouped into `rag/` and `vector_db/`; `persistence_check` is now `check_persistence` and `vector_db_comparison` is `compare_vector_dbs`. Make targets are unchanged (2.6.7)
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
 - `fill_model_cache --check` replaces the model folder names copied into the `Makefile` and `vm-env.sh`; `vm-env offline-on` now needs a current image on the VM (Story 2.6.7)
 - `labs/mcp` grouped into `hello`, `client` and `server` subfolders, with shorter file names (old-to-new table in `notes/remote-access-overview.md`) (Story 2.6.7)

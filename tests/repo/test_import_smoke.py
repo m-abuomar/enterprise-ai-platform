@@ -57,7 +57,7 @@ def test_scanner_finds_third_party_imports_only(tmp_path):
 
 def test_every_script_module_imports():
     failures = {}
-    for module in pkgutil.iter_modules(eai.scripts.__path__, "eai.scripts."):
+    for module in pkgutil.walk_packages(eai.scripts.__path__, "eai.scripts."):
         try:
             importlib.import_module(module.name)
         except Exception as exc:

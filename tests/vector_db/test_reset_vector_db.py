@@ -1,6 +1,6 @@
 import pytest
 
-from eai.scripts import reset_vector_db
+from eai.scripts.vector_db import reset_vector_db
 
 
 class FakeAdapter:
