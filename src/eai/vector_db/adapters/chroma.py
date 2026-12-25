@@ -3,7 +3,7 @@ Chroma adapter — implements VectorDBAdapter directly against the Chroma
 client, rather than wrapping a separate vector_store.py module.
 
 As of 1.2.4: merged src/vector_store.py's implementation in here.
-Every real caller (rag/ingestion.py, vector_db_comparison.py,
+Every real caller (rag/ingestion.py, compare_vector_dbs.py,
 reset_vector_db.py) already went through this adapter, not the raw
 module directly — the only thing lost is vector_store.py's own
 standalone __main__ smoke test, which rag/ingestion.py already
@@ -22,7 +22,7 @@ half of that: cleaning up chunks orphaned by an edited document.
 MIGRATION NOTE (1.2.3): collections indexed under the old
 {filename_hash}_{chunk_index} scheme are not overwritten by the new
 content-hash IDs — they're structurally different strings. Use
-`python -m eai.scripts.reset_vector_db --db chroma` once before re-indexing
+`python -m eai.scripts.vector_db.reset_vector_db --db chroma` once before re-indexing
 under the new scheme.
 """
 

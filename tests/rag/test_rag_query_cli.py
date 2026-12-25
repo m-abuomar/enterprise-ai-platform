@@ -1,6 +1,6 @@
 import pytest
 
-from eai.scripts import rag_query
+from eai.scripts.rag import rag_query
 from eai.settings import AppConfig
 
 

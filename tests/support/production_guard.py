@@ -29,7 +29,7 @@ class CollectionCounts:
 
 
 def chroma_endpoint(env: Mapping[str, str] | None = None) -> tuple[str, int]:
-    """Host and port the same way eai.scripts.check_chroma reads them."""
+    """Host and port the same way eai.scripts.vector_db.check_chroma reads them."""
     env = os.environ if env is None else env
     return env.get("CHROMA_HOST", "chroma"), int(env.get("CHROMA_PORT", "8000"))
 

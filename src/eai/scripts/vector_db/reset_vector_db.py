@@ -1,7 +1,7 @@
 """
 Generic vector DB reset CLI — one entry point for clearing any (or all)
 registered vector DB adapters, reusing VectorDBAdapter.reset() (already
-implemented per adapter for src/vector_db_comparison.py) rather than
+implemented per adapter for eai/scripts/vector_db/compare_vector_dbs.py) rather than
 duplicating reset logic into each vector_store_*.py's own __main__ block.
 
 Needed whenever the chunk-ID scheme or embedding provider changes —
@@ -10,10 +10,10 @@ alongside them (Chroma/Qdrant) or fail outright (pgvector's vector(N)
 column is fixed-size at creation time; reset() drops and recreates it).
 
 Usage:
-    python -m eai.scripts.reset_vector_db --db chroma
-    python -m eai.scripts.reset_vector_db --db qdrant
-    python -m eai.scripts.reset_vector_db --db pgvector
-    python -m eai.scripts.reset_vector_db --db all
+    python -m eai.scripts.vector_db.reset_vector_db --db chroma
+    python -m eai.scripts.vector_db.reset_vector_db --db qdrant
+    python -m eai.scripts.vector_db.reset_vector_db --db pgvector
+    python -m eai.scripts.vector_db.reset_vector_db --db all
 """
 
 from __future__ import annotations

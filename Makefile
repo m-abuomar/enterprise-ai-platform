@@ -92,11 +92,11 @@ test-fast: up-dbs
 check-ollama:
 	docker compose exec app python -m eai.scripts.check_ollama
 check-chroma:
-	docker compose exec app python -m eai.scripts.check_chroma
+	docker compose exec app python -m eai.scripts.vector_db.check_chroma
 check-qdrant: up-dbs
-	docker compose exec app python -m eai.scripts.check_qdrant
+	docker compose exec app python -m eai.scripts.vector_db.check_qdrant
 check-pgvector: up-dbs
-	docker compose exec app python -m eai.scripts.check_pgvector
+	docker compose exec app python -m eai.scripts.vector_db.check_pgvector
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
@@ -107,25 +107,25 @@ rag-query:
 		exit 1; \
 	fi
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
-		app python -m eai.scripts.rag_query --question "$(QUESTION)" \
+		app python -m eai.scripts.rag.rag_query --question "$(QUESTION)" \
 		$(if $(K),--k $(K)) $(if $(DOC_TYPE),--doc-type $(DOC_TYPE)) \
 		$(if $(MODE),--mode $(MODE)) \
 		$(if $(RERANK),$(if $(filter true,$(RERANK)),--reranker,--no-reranker))
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
-		app python -m eai.scripts.rag_eval $(ARGS)
+		app python -m eai.scripts.rag.rag_eval $(ARGS)
 persistence-check: up
-	docker compose exec app python -m eai.scripts.persistence_check seed
+	docker compose exec app python -m eai.scripts.vector_db.check_persistence seed
 	docker compose up -d --force-recreate --no-deps --wait chroma
-	docker compose exec app python -m eai.scripts.persistence_check verify
+	docker compose exec app python -m eai.scripts.vector_db.check_persistence verify
 compare-dbs: up-dbs
-	docker compose exec app python -m eai.scripts.vector_db_comparison
+	docker compose exec app python -m eai.scripts.vector_db.compare_vector_dbs
 reset-db:
 	@if [ -z "$(DB)" ]; then \
 		echo "Error: DB not set. Usage: make reset-db DB=chroma (chroma|qdrant|pgvector)"; \
 		exit 1; \
 	fi
-	docker compose exec app python -m eai.scripts.reset_vector_db --db $(DB)
+	docker compose exec app python -m eai.scripts.vector_db.reset_vector_db --db $(DB)
 oci-plan:
 	@if [ ! -f ~/.oci/config ]; then \
 		echo "Error: ~/.oci/config not found. Run 'oci setup config' first."; \
@@ -213,7 +213,7 @@ deploy-cache-fill:
 
 deploy-query:
 	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
-	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag_query --question "$(QUESTION)"'
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag.rag_query --question "$(QUESTION)"'
 
 deploy-status:
 	$(VM_SSH) '($(VM_COMPOSE) ps); docker stats --no-stream; ($(VM_COMPOSE) exec -T mcp sh -c "cd /sys/fs/cgroup && grep . memory.current memory.peak memory.swap.current memory.events") || echo "mcp cgroup memory not read"; free -m; swapon --show; df -h /'

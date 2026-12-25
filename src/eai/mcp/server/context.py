@@ -1,7 +1,7 @@
 """Server setup for the MCP server (Story 2.2.3).
 
 build_context() builds config, embedder, adapter and LLM provider once, in the order
-eai.scripts.rag_query uses. The heavy imports live inside it, so importing this module
+eai.scripts.rag.rag_query uses. The heavy imports live inside it, so importing this module
 (and pytest collection) loads nothing heavy and builds nothing. Start-up took 36 to 37 s
 in the 2.2.2 Lab, mostly imports and the embedder, so it must not run per call.
 

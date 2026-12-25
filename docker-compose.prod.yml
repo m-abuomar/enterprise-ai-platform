@@ -4,7 +4,7 @@
 #
 # Two services run permanently: Chroma, and the MCP server (mcp). The rest of the app is a CLI
 # image, so those commands run as one-off containers:
-#   docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.scripts.rag_query --question "..."
+#   docker compose -f docker-compose.prod.yml --profile cli run --rm -T app python -m eai.scripts.rag.rag_query --question "..."
 # Only the MCP server publishes a port, and only on the VM's loopback (127.0.0.1:3001); it is
 # reached through an SSH tunnel. The app and the server reach Chroma by service name on the
 # compose network.

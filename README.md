@@ -80,11 +80,11 @@ Two supported paths — pick one:
 ```bash
    PYTHONPATH=src python -m eai.scripts.check_ollama
    # Chroma: override for host-side ports first
-   PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.scripts.check_chroma
+   PYTHONPATH=src CHROMA_HOST=localhost CHROMA_PORT=8001 python -m eai.scripts.vector_db.check_chroma
    # Qdrant: override for host-side port
-   PYTHONPATH=src QDRANT_HOST=localhost python -m eai.scripts.check_qdrant
+   PYTHONPATH=src QDRANT_HOST=localhost python -m eai.scripts.vector_db.check_qdrant
    # pgvector: override for host-side connection
-   PYTHONPATH=src PGVECTOR_HOST=localhost python -m eai.scripts.check_pgvector
+   PYTHONPATH=src PGVECTOR_HOST=localhost python -m eai.scripts.vector_db.check_pgvector
 ```
 
 ### Both paths
@@ -260,8 +260,8 @@ different kind of value:
 Both are loaded via the `eai/settings/` package: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
 file is missing). Every entry point (`rag/ingestion.py`,
-`eai/scripts/vector_db_comparison.py`, `eai/scripts/reset_vector_db.py`,
-`eai/scripts/rag_query.py`, etc.) reads through these two classes rather
+`eai/scripts/vector_db/compare_vector_dbs.py`, `eai/scripts/vector_db/reset_vector_db.py`,
+`eai/scripts/rag/rag_query.py`, etc.) reads through these two classes rather
 than calling `os.environ.get()` directly.
 
 The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
@@ -675,7 +675,7 @@ mkdir -p ~/eai/results && sudo chown 1000:1000 ~/eai/results
 Then run the eval detached from `~/eai`, mounting that folder over the image's `eval/results`:
 
 ```bash
-nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T -v "$HOME/eai/results:/app/eval/results" app python -m eai.scripts.rag_eval --repeats 3 --tag <label> < /dev/null > eval.log 2>&1 &
+nohup docker compose -f docker-compose.prod.yml --profile cli run --rm -T -v "$HOME/eai/results:/app/eval/results" app python -m eai.scripts.rag.rag_eval --repeats 3 --tag <label> < /dev/null > eval.log 2>&1 &
 ```
 
 It writes `~/eai/results/<timestamp>-<label>.json`. The 3-run golden set took about 9 minutes on the second VM (Cloudflare Llama 3.2 3B) and matched the first VM's baseline: 6 pass, 1 fail (`git-files-owned-by-root`), 1 xfail, 1 xpass, keyphrase 0.86, hit 1.00, recall 1.00, MRR 0.81, 0 flaky. `eval/golden_set.yaml` is baked into the image; `--dataset` also accepts a path under the mounted folder. Cloudflare retired that model, and the default is now `@cf/ibm-granite/granite-4.0-h-micro`: 5 pass, 2 fail, 1 xfail, 1 xpass, keyphrase 0.71, hit 1.00, recall 1.00, MRR 0.81, 0 flaky (`eval/baselines/vm-cloudflare-granite40-h-micro.json`, 3 runs on the first VM). To keep a result as a baseline, copy it to `eval/baselines/` with `scp`, and check the file for IPs, OCIDs and account IDs before committing.
@@ -884,11 +884,13 @@ enterprise-ai-platform/
 │       │   ├── ingestion.py    # run_pipeline(): load -> chunk -> embed -> store -> retrieve
 │       │   └── query.py        # answer_question(): retrieve -> rerank -> generate
 │       └── scripts/            # operational CLI tools, run via `python -m eai.scripts.<name>`
-│           ├── check_ollama.py, check_chroma.py, check_qdrant.py, check_pgvector.py
+│           ├── check_ollama.py
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
+│           ├── fill_model_cache.py # download the models; --check reports missing folders
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
-│           ├── reset_vector_db.py, vector_db_comparison.py, rag_query.py, rag_eval.py
-│           ├── persistence_check.py  # make persistence-check
+│           ├── rag/                # rag_query.py, rag_eval.py
+│           └── vector_db/          # check_chroma.py, check_qdrant.py, check_pgvector.py,
+│                                   # check_persistence.py, reset_vector_db.py, compare_vector_dbs.py
 ├── eval/                       # golden_set.yaml, baselines/ (committed), results/ (git-ignored)
 ├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package

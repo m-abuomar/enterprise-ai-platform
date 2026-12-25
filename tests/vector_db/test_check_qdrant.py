@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from eai.scripts import check_qdrant
+from eai.scripts.vector_db import check_qdrant
 
 
 class FakeQdrant:

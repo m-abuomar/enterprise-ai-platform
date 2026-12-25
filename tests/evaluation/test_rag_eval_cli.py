@@ -3,7 +3,7 @@ import json
 import pytest
 
 from eai.evaluation.results import RESULTS_DIR
-from eai.scripts.rag_eval import DEFAULT_KEEP_ALIVE, build_parser, main
+from eai.scripts.rag.rag_eval import DEFAULT_KEEP_ALIVE, build_parser, main
 from eai.settings import AppConfig
 
 GOLDEN_YAML = """
