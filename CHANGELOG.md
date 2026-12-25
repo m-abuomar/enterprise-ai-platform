@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Up to 3 `ask` calls (`--max-waiting`) now wait in arrival order for the running one, each inside its time limit, instead of being refused; queue length, wait and run time are logged (2.6.7)
+- `ask` and `search` each have a limit on running and waiting calls and a time limit (`--ask-*`, `--search-*` flags); waiting calls run in arrival order, and queue length, wait and run time are logged. `search` now runs one at a time with up to 10 waiting (2.6.7)
 - MCP server `--ready-file PATH`; the VM's `mcp` healthcheck is healthy only after set-up has succeeded, not when the port opens (2.6.7)
 - Ruff, pytest, and pre-commit tooling for code quality
 - Placeholder `src/main.py` and initial test structure

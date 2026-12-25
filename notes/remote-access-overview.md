@@ -438,4 +438,5 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - A second `ask` now waits inside the same time limit and a third is refused, which replaces the 2026-12-21 choice to refuse the second.
 - The `AskLimiter` thread-pool edge is fixed: reproduced with the pool set to 1 thread, the guard stayed busy before the change.
 - Queued ask: merged as PR #198 (CI 981 passed, 6 skipped, 1 xfailed in 446.44 s).
-- The wait is now a queue in arrival order (`--max-waiting`, default 3), woken by an event instead of polled; queue length, wait and run time are logged. Waiting counts against the 240 s limit, so a late place in the queue can give up before it starts. A restart drops the queue.
+- The wait is now a queue in arrival order (`--ask-max-waiting`, default 3), woken by an event instead of polled; queue length, wait and run time are logged. Waiting counts against the 240 s limit, so a late place in the queue can give up before it starts. A restart drops the queue.
+- `AskLimiter` became `CallLimiter` in `call_limit.py`: it runs any function, allows `max_running` places and guards `search` too (1 running, 10 waiting, 240 s). The numbers are chosen, not measured. Behaviour change: up to 40 searches could run at once before.

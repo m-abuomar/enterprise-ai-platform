@@ -17,15 +17,17 @@ from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
-from eai.mcp.server.ask_limit import DEFAULT_MAX_WAITING, AskLimiter
+from eai.mcp.server.call_limit import CallLimiter, Limits
 from eai.mcp.server.context import PendingContext, build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 DEFAULT_SETUP_WAIT = 600.0  # seconds a call waits for the set-up
-# Seconds one ask may take before the client gets an error. Chosen, not measured; it has
-# to stay under the client's own ask timeout (300 s) so the client sees this error.
-DEFAULT_ASK_TIME_LIMIT = 240.0
+# Limits per tool. All are chosen, not measured. A time limit includes the wait in the queue
+# and, for an early call, the set-up; it has to stay under the client's own ask timeout
+# (300 s) so the client sees the server's error. One running call each, for a small VM.
+ASK_LIMITS = Limits(time_limit=240.0, max_running=1, max_waiting=3)
+SEARCH_LIMITS = Limits(time_limit=240.0, max_running=1, max_waiting=10)
 
 # Host and Origin names the server accepts over streamable-http, whatever --host says.
 # The SDK turns this check on by itself only for a loopback bind, so a 0.0.0.0 bind
@@ -49,22 +51,25 @@ def transport_security() -> TransportSecuritySettings:
 
 def create_server(
     context,
-    ask_time_limit: float = DEFAULT_ASK_TIME_LIMIT,
-    max_waiting: int = DEFAULT_MAX_WAITING,
+    ask_limits: Limits = ASK_LIMITS,
+    search_limits: Limits = SEARCH_LIMITS,
 ) -> MCPServer:
     """Register the tools and the resources over an already-built context."""
     server = MCPServer(SERVER_NAME, version=__version__)
-    ask_limiter = AskLimiter(ask_time_limit, max_waiting)
+    ask_limiter = CallLimiter("ask", ask_limits)
+    search_limiter = CallLimiter("search", search_limits)
 
     @server.tool()
-    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
+    async def search(
+        query: str, k: int | None = None, doc_type: str | None = None
+    ) -> list[tools.Hit]:
         """Nearest chunks for a query, in raw vector-distance order.
 
         No reranking and no generation. k defaults to the configured top_k and may not
         exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return tools.run_search(context, query, k, doc_type)
+        return await search_limiter.run(tools.run_search, context, query, k, doc_type)
 
     @server.tool()
     async def ask(
@@ -78,7 +83,7 @@ def create_server(
         not exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return await ask_limiter.run(context, question, k, doc_type)
+        return await ask_limiter.run(tools.run_ask, context, question, k, doc_type)
 
     @server.resource("eai://sources", mime_type=resources.MIME_TYPE)
     def sources_all() -> str:
@@ -136,8 +141,8 @@ def setup_wait_seconds(value: str) -> float:
     return seconds
 
 
-def ask_time_limit_seconds(value: str) -> float:
-    """--ask-time-limit: a positive, finite number of seconds."""
+def time_limit_seconds(value: str) -> float:
+    """--ask-time-limit and --search-time-limit: a positive, finite number of seconds."""
     try:
         seconds = float(value)
     except ValueError:
@@ -147,15 +152,19 @@ def ask_time_limit_seconds(value: str) -> float:
     return seconds
 
 
-def max_waiting_count(value: str) -> int:
-    """--max-waiting: 0 or a positive whole number of asks."""
-    try:
-        count = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
-    if count < 0:
-        raise argparse.ArgumentTypeError(f"must be 0 or more, got {value!r}")
-    return count
+def whole_number(minimum: int):
+    """An argparse type for a whole number of at least `minimum`."""
+
+    def parse(value: str) -> int:
+        try:
+            count = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+        if count < minimum:
+            raise argparse.ArgumentTypeError(f"must be {minimum} or more, got {value!r}")
+        return count
+
+    return parse
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -175,27 +184,34 @@ def build_parser() -> argparse.ArgumentParser:
             f"(default {DEFAULT_SETUP_WAIT:g}); 0 fails at once while the set-up is running"
         ),
     )
-    parser.add_argument(
-        "--ask-time-limit",
-        type=ask_time_limit_seconds,
-        default=DEFAULT_ASK_TIME_LIMIT,
-        metavar="SECONDS",
-        help=(
-            "how long one ask may take before the client gets an error "
-            f"(default {DEFAULT_ASK_TIME_LIMIT:g}); the work may still run on in the "
-            "server; one ask runs at a time, see --max-waiting"
-        ),
-    )
-    parser.add_argument(
-        "--max-waiting",
-        type=max_waiting_count,
-        default=DEFAULT_MAX_WAITING,
-        metavar="N",
-        help=(
-            "how many asks may wait for the running one "
-            f"(default {DEFAULT_MAX_WAITING}); 0 refuses at once while an ask is running"
-        ),
-    )
+    for tool, limits in (("ask", ASK_LIMITS), ("search", SEARCH_LIMITS)):
+        parser.add_argument(
+            f"--{tool}-time-limit",
+            type=time_limit_seconds,
+            default=limits.time_limit,
+            metavar="SECONDS",
+            help=(
+                f"how long one {tool} may take, waiting included, before the client gets an "
+                f"error (default {limits.time_limit:g}); the work may still run on in the server"
+            ),
+        )
+        parser.add_argument(
+            f"--{tool}-max-running",
+            type=whole_number(1),
+            default=limits.max_running,
+            metavar="N",
+            help=f"how many {tool} calls run at once (default {limits.max_running})",
+        )
+        parser.add_argument(
+            f"--{tool}-max-waiting",
+            type=whole_number(0),
+            default=limits.max_waiting,
+            metavar="N",
+            help=(
+                f"how many {tool} calls may wait for a place (default {limits.max_waiting}); "
+                "0 refuses at once when all places are taken"
+            ),
+        )
     parser.add_argument(
         "--ready-file",
         type=Path,
@@ -230,7 +246,11 @@ def main(argv: list[str] | None = None) -> int:
         on_ready = args.ready_file.touch
     context = PendingContext(build_context, args.setup_wait, on_ready=on_ready)
     server = create_server(
-        context, ask_time_limit=args.ask_time_limit, max_waiting=args.max_waiting
+        context,
+        ask_limits=Limits(args.ask_time_limit, args.ask_max_running, args.ask_max_waiting),
+        search_limits=Limits(
+            args.search_time_limit, args.search_max_running, args.search_max_waiting
+        ),
     )
     try:
         if args.transport == "stdio":

@@ -1,6 +1,6 @@
 """The --ask-time-limit flag of the MCP server (Story 2.6.3).
 
-Only the command line is tested here; AskLimiter has its own tests. Messages are literals on
+Only the command line is tested here; CallLimiter has its own tests. Messages are literals on
 purpose, so a change fails loudly.
 """
 
@@ -37,14 +37,38 @@ def test_the_ask_time_limit_must_be_a_positive_finite_number(raw, message, capsy
     assert message in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(("argv", "expected"), [([], 3), (["--max-waiting", "0"], 0)])
-def test_max_waiting_defaults_to_3_and_accepts_0(argv, expected):
-    assert app_module.build_parser().parse_args(argv).max_waiting == expected
+@pytest.mark.parametrize(
+    ("name", "default"),
+    [
+        ("ask_max_running", 1),
+        ("ask_max_waiting", 3),
+        ("search_time_limit", 240.0),
+        ("search_max_running", 1),
+        ("search_max_waiting", 10),
+    ],
+)
+def test_the_limit_flags_have_their_defaults(name, default):
+    assert getattr(app_module.build_parser().parse_args([]), name) == default
 
 
-@pytest.mark.parametrize("value", ["-1", "1.5", "many"])
-def test_max_waiting_rejects_other_values(value):
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--ask-max-running", "0"],
+        ["--search-max-running", "0"],
+        ["--ask-max-waiting", "-1"],
+        ["--search-max-waiting", "1.5"],
+        ["--search-time-limit", "0"],
+    ],
+)
+def test_the_limit_flags_reject_other_values(argv):
     with pytest.raises(SystemExit) as exit_info:
-        app_module.build_parser().parse_args(["--max-waiting", value])
+        app_module.build_parser().parse_args(argv)
 
     assert exit_info.value.code == 2
+
+
+def test_waiting_may_be_turned_off():
+    args = app_module.build_parser().parse_args(["--ask-max-waiting", "0"])
+
+    assert args.ask_max_waiting == 0
