@@ -1,4 +1,4 @@
-"""Tests for src/eai/embeddings/base.py and src/eai/embeddings/providers/.
+"""Tests for src/eai/embeddings/base.py.
 
 Providers are mocked at the underlying library boundary
 (SentenceTransformer, ollama.Client) — these are meant to stay fast
@@ -16,8 +16,6 @@ from eai.embeddings.base import (
     EmbeddingProvider,
     get_embedding_provider,
 )
-from eai.embeddings.providers import ollama as ollama_module
-from eai.embeddings.providers import sentence_transformers as st_module
 from eai.settings import AppConfig, EmbeddingConfig
 
 # --- EmbeddingProvider base class ---
@@ -41,84 +39,6 @@ def test_embed_one_delegates_to_embed():
     embedder = FakeEmbedder()
     result = embedder.embed_one("some text")
     assert result == [0.1, 0.2, 0.3]
-
-
-# --- SentenceTransformerEmbeddings (mocked model) ---
-
-
-def test_sentence_transformer_embeddings_shape(monkeypatch):
-    fake_model = MagicMock()
-    fake_model.encode.return_value.tolist.return_value = [[0.0] * 384, [0.0] * 384]
-    fake_model.get_embedding_dimension.return_value = 384
-    monkeypatch.setattr(st_module, "SentenceTransformer", MagicMock(return_value=fake_model))
-
-    provider = st_module.SentenceTransformerEmbeddings()
-    result = provider.embed(["a", "b"])
-
-    assert len(result) == 2
-    assert len(result[0]) == 384
-    assert provider.dimension == 384
-
-
-def test_sentence_transformer_embeddings_wraps_failure(monkeypatch):
-    fake_model = MagicMock()
-    fake_model.encode.side_effect = RuntimeError("model crashed")
-    fake_model.get_embedding_dimension.return_value = 384
-    monkeypatch.setattr(st_module, "SentenceTransformer", MagicMock(return_value=fake_model))
-
-    provider = st_module.SentenceTransformerEmbeddings()
-
-    with pytest.raises(RuntimeError, match="sentence_transformers embedding call failed"):
-        provider.embed(["a"])
-
-
-# --- OllamaEmbeddings (mocked client) ---
-
-
-def test_ollama_embeddings_uses_batch_endpoint(monkeypatch):
-    fake_client = MagicMock()
-    fake_client.embed.return_value = {"embeddings": [[0.0] * 768, [0.0] * 768]}
-    monkeypatch.setattr(ollama_module.ollama, "Client", MagicMock(return_value=fake_client))
-
-    provider = ollama_module.OllamaEmbeddings(host="http://fake-host:11434")
-    result = provider.embed(["a", "b"])
-
-    assert len(result) == 2
-    assert len(result[0]) == 768
-    # Confirms a SINGLE batched call, not one call per text (the
-    # loop-based workaround this replaced in 1.2.4)
-    fake_client.embed.assert_called_once_with(model="nomic-embed-text", input=["a", "b"])
-
-
-def test_ollama_embeddings_dimension_for_known_model():
-    """nomic-embed-text's dimension is a known constant — shouldn't
-    need to probe the server for it."""
-    provider = ollama_module.OllamaEmbeddings(host="http://fake-host:11434")
-    assert provider.dimension == 768
-
-
-def test_ollama_embeddings_probes_dimension_for_unknown_model(monkeypatch):
-    fake_client = MagicMock()
-    fake_client.embed.return_value = {"embeddings": [[0.0] * 512]}
-    monkeypatch.setattr(ollama_module.ollama, "Client", MagicMock(return_value=fake_client))
-
-    provider = ollama_module.OllamaEmbeddings(
-        model_name="some-other-model", host="http://fake-host:11434"
-    )
-
-    assert provider.dimension == 512
-    fake_client.embed.assert_called_once_with(model="some-other-model", input="probe")
-
-
-def test_ollama_embeddings_wraps_failure(monkeypatch):
-    fake_client = MagicMock()
-    fake_client.embed.side_effect = ConnectionError("Ollama unreachable")
-    monkeypatch.setattr(ollama_module.ollama, "Client", MagicMock(return_value=fake_client))
-
-    provider = ollama_module.OllamaEmbeddings(host="http://fake-host:11434")
-
-    with pytest.raises(RuntimeError, match="Ollama embedding call failed"):
-        provider.embed(["a"])
 
 
 # --- Registry ---

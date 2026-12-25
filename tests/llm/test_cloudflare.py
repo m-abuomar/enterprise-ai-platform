@@ -215,3 +215,15 @@ def test_built_from_config_with_the_standard_keyword_arguments(calls, monkeypatc
     provider = get_llm_provider_from_config(config)
 
     assert provider.generate("p") == "an answer"
+
+
+def test_llm_config_timeout_reaches_the_cloudflare_provider(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    config = AppConfig.load()
+    config.llm.provider = "cloudflare"
+    config.llm.timeout = 33
+
+    provider = get_llm_provider_from_config(config)
+
+    assert provider.timeout == 33

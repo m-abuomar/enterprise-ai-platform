@@ -1,16 +1,48 @@
-"""Tests for eai/loaders/base.py.
+"""Tests for src/eai/loaders/base.py: dispatch by extension and load_documents() on real files."""
 
-As of 1.2.3, this module only loads raw documents from disk — chunking
-and embedding moved to src/eai/chunking/base.py and src/eai/embeddings/base.py
-respectively. Tests for those live in test_chunking.py and
-test_embeddings.py, not here; this file's scope shrank to match
-document_loader.py's actual current scope.
-"""
+from pathlib import Path
 
 import pytest
 
-from eai.loaders.base import infer_doc_type, load_documents
+from eai.loaders.base import (
+    get_loader_for_path,
+    get_supported_extensions,
+    infer_doc_type,
+    load_documents,
+)
+from eai.loaders.formats.docx import DocxLoader
+from eai.loaders.formats.markdown import MarkdownLoader
+from eai.loaders.formats.pdf import PdfLoader
+from eai.loaders.formats.text import TextFileLoader
 from tests.support.paths import FIXTURES_DIR
+
+
+def test_get_supported_extensions_includes_all_four():
+    extensions = get_supported_extensions()
+    assert {".pdf", ".docx", ".md", ".txt"}.issubset(set(extensions))
+
+
+@pytest.mark.parametrize(
+    "filename,expected_cls",
+    [
+        ("report.pdf", PdfLoader),
+        ("notes.docx", DocxLoader),
+        ("readme.md", MarkdownLoader),
+        ("data.txt", TextFileLoader),
+    ],
+)
+def test_get_loader_for_path_dispatches_correctly(filename, expected_cls):
+    loader = get_loader_for_path(Path(filename))
+    assert isinstance(loader, expected_cls)
+
+
+def test_get_loader_for_path_unsupported_returns_none():
+    assert get_loader_for_path(Path("archive.zip")) is None
+
+
+def test_get_loader_for_path_case_insensitive():
+    loader = get_loader_for_path(Path("REPORT.PDF"))
+    assert isinstance(loader, PdfLoader)
 
 
 @pytest.fixture
