@@ -440,3 +440,4 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - Queued ask: merged as PR #198 (CI 981 passed, 6 skipped, 1 xfailed in 446.44 s).
 - The wait is now a queue in arrival order (`--ask-max-waiting`, default 3), woken by an event instead of polled; queue length, wait and run time are logged. Waiting counts against the 240 s limit, so a late place in the queue can give up before it starts. A restart drops the queue.
 - `AskLimiter` became `CallLimiter` in `call_limit.py`: it runs any function, allows `max_running` places and guards `search` too (1 running, 10 waiting, 240 s). The numbers are chosen, not measured. Behaviour change: up to 40 searches could run at once before.
+- Tools are plain functions under `@limited` (`limited_by` in `call_limit.py`): the function name picks its limits from `TOOL_LIMITS` in `app.py`, or `DEFAULT_LIMITS`; the `--<tool>-*` flags come from the same table.

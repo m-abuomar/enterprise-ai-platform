@@ -18,6 +18,7 @@ is passed on by the thread itself, when it ends. A call cancelled before its thr
 (all of anyio's pool slots in use) passes it on itself.
 """
 
+import functools
 import logging
 import threading
 import time
@@ -65,6 +66,12 @@ class Limits:
     time_limit: float
     max_running: int
     max_waiting: int
+
+
+# For a tool with no entry of its own. Chosen, not measured. The time limit includes the wait
+# in the queue and, for an early call, the set-up; it has to stay under the client's own ask
+# timeout (300 s) so the client sees the server's error. One running call, for a small VM.
+DEFAULT_LIMITS = Limits(time_limit=240.0, max_running=1, max_waiting=3)
 
 
 class CallLimiter:
@@ -162,3 +169,22 @@ class CallLimiter:
                 f"the {self.name} took longer than {self.limits.time_limit:g} s "
                 f"and was given up; {outcome}"
             ) from None
+
+
+def limited_by(limits: dict[str, Limits]):
+    """A decorator that runs a plain tool function under its own CallLimiter.
+
+    The function's name picks its Limits from `limits`, or DEFAULT_LIMITS. The returned
+    coroutine keeps the name, docstring and arguments, which the MCP SDK reads.
+    """
+
+    def limited(func):
+        limiter = CallLimiter(func.__name__, limits.get(func.__name__, DEFAULT_LIMITS))
+
+        @functools.wraps(func)
+        async def wrapper(*args, **kwargs):
+            return await limiter.run(func, *args, **kwargs)
+
+        return wrapper
+
+    return limited

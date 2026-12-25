@@ -332,8 +332,8 @@ def test_main_passes_the_ask_time_limit_to_create_server(monkeypatch, argv, expe
     fake = RecordingServer()
     seen = []
 
-    def create(context, ask_limits, **kwargs):
-        seen.append(ask_limits.time_limit)
+    def create(context, limits):
+        seen.append(limits["ask"].time_limit)
         return fake
 
     monkeypatch.setattr(app_module, "build_context", lambda: make_context(FakeAdapter()))

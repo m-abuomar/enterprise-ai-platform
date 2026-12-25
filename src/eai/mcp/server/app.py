@@ -11,23 +11,24 @@ import logging
 import math
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from eai.mcp.server import SERVER_NAME, __version__, resources, tools
-from eai.mcp.server.call_limit import CallLimiter, Limits
+from eai.mcp.server.call_limit import DEFAULT_LIMITS, Limits, limited_by
 from eai.mcp.server.context import PendingContext, build_context
 
 DEFAULT_PORT = 3001  # not 8000 (app) or 8001 (Chroma) in this setup
 DEFAULT_HOST = "127.0.0.1"  # loopback; inside a container a published port needs 0.0.0.0
 DEFAULT_SETUP_WAIT = 600.0  # seconds a call waits for the set-up
-# Limits per tool. All are chosen, not measured. A time limit includes the wait in the queue
-# and, for an early call, the set-up; it has to stay under the client's own ask timeout
-# (300 s) so the client sees the server's error. One running call each, for a small VM.
-ASK_LIMITS = Limits(time_limit=240.0, max_running=1, max_waiting=3)
-SEARCH_LIMITS = Limits(time_limit=240.0, max_running=1, max_waiting=10)
+# Each @limited tool of create_server, and the --<tool>-* flags, take their defaults here.
+TOOL_LIMITS = {
+    "ask": DEFAULT_LIMITS,
+    "search": replace(DEFAULT_LIMITS, max_waiting=10),
+}
 
 # Host and Origin names the server accepts over streamable-http, whatever --host says.
 # The SDK turns this check on by itself only for a loopback bind, so a 0.0.0.0 bind
@@ -49,32 +50,25 @@ def transport_security() -> TransportSecuritySettings:
     )
 
 
-def create_server(
-    context,
-    ask_limits: Limits = ASK_LIMITS,
-    search_limits: Limits = SEARCH_LIMITS,
-) -> MCPServer:
+def create_server(context, limits: dict[str, Limits] = TOOL_LIMITS) -> MCPServer:
     """Register the tools and the resources over an already-built context."""
     server = MCPServer(SERVER_NAME, version=__version__)
-    ask_limiter = CallLimiter("ask", ask_limits)
-    search_limiter = CallLimiter("search", search_limits)
+    limited = limited_by(limits)
 
     @server.tool()
-    async def search(
-        query: str, k: int | None = None, doc_type: str | None = None
-    ) -> list[tools.Hit]:
+    @limited
+    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
         """Nearest chunks for a query, in raw vector-distance order.
 
         No reranking and no generation. k defaults to the configured top_k and may not
         exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return await search_limiter.run(tools.run_search, context, query, k, doc_type)
+        return tools.run_search(context, query, k, doc_type)
 
     @server.tool()
-    async def ask(
-        question: str, k: int | None = None, doc_type: str | None = None
-    ) -> tools.AskResult:
+    @limited
+    def ask(question: str, k: int | None = None, doc_type: str | None = None) -> tools.AskResult:
         """Answer a question through the RAG pipeline: retrieval, rerank, generation.
 
         Unlike search, the sources follow the pipeline's own order (reranked when the reranker
@@ -83,7 +77,7 @@ def create_server(
         not exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
         (whole corpus).
         """
-        return await ask_limiter.run(tools.run_ask, context, question, k, doc_type)
+        return tools.run_ask(context, question, k, doc_type)
 
     @server.resource("eai://sources", mime_type=resources.MIME_TYPE)
     def sources_all() -> str:
@@ -184,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
             f"(default {DEFAULT_SETUP_WAIT:g}); 0 fails at once while the set-up is running"
         ),
     )
-    for tool, limits in (("ask", ASK_LIMITS), ("search", SEARCH_LIMITS)):
+    for tool, limits in TOOL_LIMITS.items():
         parser.add_argument(
             f"--{tool}-time-limit",
             type=time_limit_seconds,
@@ -245,13 +239,15 @@ def main(argv: list[str] | None = None) -> int:
         args.ready_file.unlink(missing_ok=True)  # left over from the run before a restart
         on_ready = args.ready_file.touch
     context = PendingContext(build_context, args.setup_wait, on_ready=on_ready)
-    server = create_server(
-        context,
-        ask_limits=Limits(args.ask_time_limit, args.ask_max_running, args.ask_max_waiting),
-        search_limits=Limits(
-            args.search_time_limit, args.search_max_running, args.search_max_waiting
-        ),
-    )
+    limits = {
+        tool: Limits(
+            time_limit=getattr(args, f"{tool}_time_limit"),
+            max_running=getattr(args, f"{tool}_max_running"),
+            max_waiting=getattr(args, f"{tool}_max_waiting"),
+        )
+        for tool in TOOL_LIMITS
+    }
+    server = create_server(context, limits=limits)
     try:
         if args.transport == "stdio":
             server.run()

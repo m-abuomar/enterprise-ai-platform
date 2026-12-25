@@ -8,6 +8,7 @@ one when the queue is full. Messages are literals on purpose, so a change fails 
 """
 
 import asyncio
+import inspect
 import threading
 import time
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from anyio import to_thread
 from mcp.server.mcpserver.exceptions import ToolError
 
 from eai.mcp.server import tools
-from eai.mcp.server.call_limit import CallLimiter, Limits
+from eai.mcp.server.call_limit import CallLimiter, Limits, limited_by
 from eai.settings import AppConfig
 
 RESULT = {"answer": "42", "sources": ["a.md"], "contexts": ["first"]}
@@ -391,3 +392,45 @@ def test_any_function_runs_with_its_arguments_and_the_name_is_in_the_messages():
         return total
 
     assert asyncio.run(scenario()) == 5
+
+
+def test_the_decorator_limits_a_plain_function_by_its_name():
+    release = threading.Event()
+    limited = limited_by({"wait_for_release": Limits(30, max_running=1, max_waiting=0)})
+
+    @limited
+    def wait_for_release(seconds: float) -> bool:
+        """Docstring the MCP SDK shows."""
+        return release.wait(seconds)
+
+    async def scenario():
+        first = asyncio.create_task(wait_for_release(seconds=5))
+        await asyncio.sleep(0.05)
+        with pytest.raises(ToolError, match="the wait_for_release queue is full"):
+            await wait_for_release(5)
+        release.set()
+        return await first
+
+    assert asyncio.run(scenario()) is True
+    assert wait_for_release.__name__ == "wait_for_release"
+    assert wait_for_release.__doc__ == "Docstring the MCP SDK shows."
+    assert list(inspect.signature(wait_for_release).parameters) == ["seconds"]
+
+
+def test_a_function_without_an_entry_gets_the_default_limits():
+    release = threading.Event()
+    limited = limited_by({})
+
+    @limited
+    def other() -> None:
+        release.wait(5)
+
+    async def scenario():
+        calls = [asyncio.create_task(other()) for _ in range(4)]  # 1 running, 3 waiting
+        await asyncio.sleep(0.05)
+        with pytest.raises(ToolError, match="the other queue is full"):
+            await other()
+        release.set()
+        await asyncio.gather(*calls)
+
+    asyncio.run(scenario())
