@@ -1,69 +1,15 @@
-# tests/llm/test_llm.py
-from unittest.mock import MagicMock
+"""Tests for src/eai/llm/base.py: the registry, the prompt and the LLM settings."""
 
 import pytest
 from pydantic import ValidationError
 
-from eai.llm.base import LLMProvider, get_llm_provider, get_llm_provider_from_config
+from eai.llm.base import LLMProvider, get_llm_provider
 from eai.settings import DEFAULT_CONFIG_PATH, AppConfig, LLMConfig, PromptConfig
 
 
 def test_get_llm_provider_unknown_raises():
     with pytest.raises(ValueError, match="Unknown LLM provider"):
         get_llm_provider("nonexistent")
-
-
-def test_ollama_provider_generate(monkeypatch):
-    import eai.llm.providers.ollama as ollama_provider_module
-
-    fake_chat_response = {"message": {"content": "mocked answer"}}
-    fake_client = MagicMock()
-    fake_client.chat.return_value = fake_chat_response
-
-    monkeypatch.setattr(
-        ollama_provider_module.ollama, "Client", MagicMock(return_value=fake_client)
-    )
-
-    provider = get_llm_provider("ollama", model="llama3.2")
-    assert provider.generate("test prompt") == "mocked answer"
-
-
-def _patch_ollama_client(monkeypatch):
-    import eai.llm.providers.ollama as ollama_provider_module
-
-    fake_client = MagicMock()
-    fake_client.chat.return_value = {"message": {"content": "ok"}}
-    monkeypatch.setattr(
-        ollama_provider_module.ollama, "Client", MagicMock(return_value=fake_client)
-    )
-    return fake_client
-
-
-def test_ollama_provider_keep_alive_defaults_to_unload(monkeypatch):
-    fake_client = _patch_ollama_client(monkeypatch)
-
-    get_llm_provider("ollama", model="llama3.2").generate("prompt")
-
-    assert fake_client.chat.call_args.kwargs["keep_alive"] == 0
-    assert LLMConfig().keep_alive == 0
-
-
-def test_ollama_provider_passes_keep_alive_to_client(monkeypatch):
-    fake_client = _patch_ollama_client(monkeypatch)
-
-    get_llm_provider("ollama", model="llama3.2", keep_alive="10m").generate("prompt")
-
-    assert fake_client.chat.call_args.kwargs["keep_alive"] == "10m"
-
-
-def test_llm_config_keep_alive_reaches_provider(monkeypatch):
-    _patch_ollama_client(monkeypatch)
-    config = AppConfig.load()
-    config.llm.keep_alive = "10m"
-
-    provider = get_llm_provider_from_config(config)
-
-    assert provider.keep_alive == "10m"
 
 
 class CapturingLLM(LLMProvider):
@@ -108,6 +54,7 @@ EXPECTED_TWO_CHUNKS = (
     "Question: What is alpha?\n"
     "Answer:"
 )
+
 
 EXPECTED_NO_CHUNKS = (
     "You are answering questions using only the provided context.\n"
@@ -175,17 +122,6 @@ def test_braces_in_the_template_that_are_not_placeholders_survive():
     assert result == 'Reply as JSON like {"a": 1}.\n[Source: a.md]\ntext\nq?'
 
 
-def test_ollama_provider_passes_timeout_to_client(monkeypatch):
-    import eai.llm.providers.ollama as ollama_provider_module
-
-    client_class = MagicMock(return_value=MagicMock())
-    monkeypatch.setattr(ollama_provider_module.ollama, "Client", client_class)
-
-    get_llm_provider("ollama", model="llama3.2", timeout=7)
-
-    assert client_class.call_args.kwargs["timeout"] == 7
-
-
 def test_llm_config_timeout_defaults_to_120_seconds():
     assert LLMConfig().timeout == 120
 
@@ -193,29 +129,3 @@ def test_llm_config_timeout_defaults_to_120_seconds():
 def test_llm_config_timeout_must_be_positive():
     with pytest.raises(ValidationError):
         LLMConfig(timeout=0)
-
-
-def test_llm_config_timeout_reaches_the_ollama_client(monkeypatch):
-    import eai.llm.providers.ollama as ollama_provider_module
-
-    client_class = MagicMock(return_value=MagicMock())
-    monkeypatch.setattr(ollama_provider_module.ollama, "Client", client_class)
-    config = AppConfig.load()
-    config.llm.provider = "ollama"
-    config.llm.timeout = 33
-
-    get_llm_provider_from_config(config)
-
-    assert client_class.call_args.kwargs["timeout"] == 33
-
-
-def test_llm_config_timeout_reaches_the_cloudflare_provider(monkeypatch):
-    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
-    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
-    config = AppConfig.load()
-    config.llm.provider = "cloudflare"
-    config.llm.timeout = 33
-
-    provider = get_llm_provider_from_config(config)
-
-    assert provider.timeout == 33

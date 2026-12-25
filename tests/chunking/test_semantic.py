@@ -1,7 +1,8 @@
-"""Tests for eai/chunking/strategies/semantic.py — not covered by
-tests/ingestion/test_chunking.py, which predates this strategy (1.5.1/1.5.2)."""
+"""Tests for src/eai/chunking/strategies/semantic.py."""
 
-from eai.chunking.base import get_chunking_strategy
+from eai.chunking.base import (
+    get_chunking_strategy,
+)
 from eai.embeddings.base import EmbeddingProvider
 
 

@@ -207,9 +207,11 @@ make test-fast   # skips the live tests; no Ollama needed
 Both start all four services first. To run one file, use
 `docker compose exec app pytest tests/<area>/<file>.py`.
 
-Tests live under `tests/`, one folder per area: `core`, `deploy`, `evaluation`, `ingestion`, `llm`,
-`mcp` (with `client`, `hello`, `server` and `support`), `rag`, `repo`, `retrieval`, `settings`
-and `vector_db`, plus `support` (`paths.py` with the repo root and the fixtures folder,
+Tests live under `tests/`, one folder per area: `chunking`, `core`, `deploy`, `embeddings`,
+`evaluation`, `llm`, `loaders`, `mcp` (with `client`, `hello`, `server` and `support`), `rag`,
+`repo`, `retrieval`, `scripts` (with `rag` and `vector_db`), `settings` and `vector_db`. There is
+one test file for each source module or plugin, and `test_base.py` covers what a domain's plugins
+share. There is also `support` (`paths.py` with the repo root and the fixtures folder,
 `production_guard.py` and `test_production_guard.py`). `conftest.py` and `fixtures/` stay at the
 `tests/` root. Three test
 files require live services and skip cleanly when unreachable:
@@ -267,7 +269,7 @@ than calling `os.environ.get()` directly.
 The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
 holds the `template`, the `source_format` of each retrieved chunk and the
 `context_separator`. The defaults reproduce the original prompt exactly (pinned by
-`tests/llm/test_llm.py`). The template must contain `{context}` and `{question}`, and
+`tests/llm/test_base.py`). The template must contain `{context}` and `{question}`, and
 `source_format` must contain `{source}` and `{text}`, or the config fails to load. The
 "Cite the source filename" instruction relies on `source_format` showing the filename.
 The prompt is part of what `make rag-eval` measures, so re-run the evaluation after
