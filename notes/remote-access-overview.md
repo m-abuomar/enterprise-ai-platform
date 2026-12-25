@@ -445,3 +445,39 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - Scripts: `eai.scripts` now has `rag/` (`rag_eval`, `rag_query`) and `vector_db/` (`check_chroma`, `check_qdrant`, `check_pgvector`, `check_persistence` was `persistence_check`, `reset_vector_db`, `compare_vector_dbs` was `vector_db_comparison`). `check_ollama`, `check_env_sync`, `fill_model_cache` and `measure_chunking_and_batching` stay at the top. The VM needs the new image for `deploy-query`.
 - Scripts layout: merged as PR #200 (CI 1001 passed, 6 skipped, 1 xfailed in 412.24 s).
 - Tests: one file for each source module or plugin, `test_base.py` for shared behaviour, fakes shared by a folder in `<folder>_helpers.py`. Earlier entries here name the old files.
+- Tests layout: merged as PR #201 (CI 1001 passed, 6 skipped, 1 xfailed in 495.72 s).
+
+### VM 1 checks (2.6.7, single runs)
+
+- Index refresh after the registry and pipeline changes: 13m41s, 21 files, 0 errored, 1848 chunks upserted, 42 orphaned.
+- One `ask` through the tunnel answered in 56 s, from a testing note rather than the source document (L5 below).
+- Golden set, 3 repeats, Cloudflare models (pass/fail/xfail/xpass, keyphrase): Llama 3.2 3B (retired) 6/1/1/1, 0.86; Granite micro 5/2/1/1, 0.71; Llama 3.1 8B fp8-fast 5/2/1/1, 0.71; Gemma 4 4/3/1/1, 0.62, 1 flaky. Hit@5 and Recall@5 1.00 and MRR 0.81 for all four.
+- Final redeploy (image of PR #201 main, then the compose file): `mcp` healthy within 4 minutes; `deploy-smoke` passed with 1848 chunks; `deploy-query` ran under its new module path. `memory.peak` 492 MiB of 700 MiB, swap 217 MiB, no OOM kill.
+
+## 2.6.7 open items and outcomes
+
+| ID | Item | Outcome | Reason or record |
+|---|---|---|---|
+| C1 | An old line about extra code-analysis tools | dropped | no tool was named; ruff runs |
+| C2 | Redeploy the second VM | not done | it only runs Chroma |
+| A1 | A restart of `mcp` cuts off a running `ask` | accepted | documented |
+| A2 | `llm.timeout` not tested on a real stall | accepted | the limit is in place |
+| A3 | `AskLimiter` could stay busy after a cancel while queued for a thread | fixed | reproduced first; PR #198 |
+| A4 | A `known_failing` test sometimes passes | accepted | depends on the model's wording |
+| A5 | The hello scan test failed once | accepted | single occurrence |
+| A6 | The proxy topology was not measured | accepted | the server runs on the VM |
+| A7 | Notebooks and MCP labs not re-run after the renames | closed | their `eai` imports resolve and `client/use_server_tools.py` ran to the end; notebooks not executed |
+| S1 | OCI security list and VM firewall not reviewed | deferred | security stage |
+| S2 | No authentication on `mcp` | deferred | security stage; SSH tunnel until then |
+| P1 | Memory peak with a one-off container beside `mcp` | deferred | performance stage |
+| P2 | A second client, or many calls at once | deferred | performance stage; calls are now limited and queued |
+| P3 | Slow set-up on the VM | deferred | performance stage |
+| P4 | Left-over processes in the app container | deferred | performance stage |
+| P5 | Local Chroma was OOM-killed once at 512 MB during a full test run | deferred | performance stage |
+| L1 | A second `ask` waits instead of being refused | done | PRs #198 and #199 |
+| L2 | Readiness check that proves set-up finished | done | PR #197 |
+| L3 | Consistent test files | done | PR #201 |
+| L4 | Consistent script names and subfolders | done | PR #200 |
+| L5 | `ask` answered from a note about testing | deferred | later story on retrieval quality |
+
+The older leads are closed by PRs #187 to #196, and the `--compare` re-run is recorded in `notes/rag-evaluation-overview.md`.

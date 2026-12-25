@@ -524,10 +524,9 @@ retrieval aborts the run rather than reporting a zero.
 
 **Baseline** (`eval/baselines/baseline.json`, committed; production config,
 3 runs, k=5; re-recorded on 2026-12-16 in Story 2.5.6): 7 pass, 2 xfail, keyphrase 1.00,
-Hit@5 1.00, Recall@5 1.00, MRR 0.81, no flaky cases. In a one-run `--compare` (Story 1.6
-figures, not re-run in 2.5.6), reranking is what matters:
-with it every mode passes 8 of 8; without it `vector` passes 2 of 8,
-`keyword` and `hybrid` 6 of 8. Details, the cutoff sensitivity and the open
+Hit@5 1.00, Recall@5 1.00, MRR 0.81, no flaky cases. In a one-run `--compare` (2026-12-24),
+reranking matters most: with it `vector`, `hybrid` and `all` pass 7 of 7 scored cases and
+`keyword` 6; without it `vector` passes 3, `keyword` 5 and `hybrid` 6. Details, the cutoff sensitivity and the open
 questions are in
 [`notes/rag-evaluation-overview.md`](notes/rag-evaluation-overview.md).
 
@@ -724,7 +723,7 @@ Protocol notes, observations and open questions are in `notes/mcp-overview.md`.
 
 ## MCP server (Story 2.2)
 
-`eai.mcp.server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 0.2.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
+`eai.mcp.server` exposes the RAG index to any MCP host (spec revision 2026-07-28, Python SDK `mcp` 2.3.0, server version 1.0.0). It uses the same Chroma collection and config as `make rag-query`. Details, measurements and limits are in `notes/mcp-overview.md`.
 
 **Full reference.** One document covers the setup, the two tools, the eight resources, both transports, the client and its exit codes, the host result and the known limits: [notes/mcp-integration-overview.md](notes/mcp-integration-overview.md).
 

@@ -328,29 +328,30 @@ keyphrase 1.00, Hit@5 1.00, Recall@5 1.00, MRR 0.81; no flaky cases. The file wr
 The golden set itself did not change during Story 2.5, and the 2.5.6 run matches the
 figures recorded from Story 2.2 on (7 pass, 0 fail, 2 xfail, MRR 0.81).
 
-**Mode and reranker comparison** (`make rag-eval ARGS="--compare"`, 1 run, k=5, Story 1.6 figures, not re-run in 2.5.6;
-`all/no-rerank` is skipped because `all` needs the reranker):
+**Mode and reranker comparison** (`make rag-eval ARGS="--compare"`, 1 run, k=5, re-run on
+2026-12-24 in Story 2.6.7 on the laptop, 16m28s; `all/no-rerank` is skipped because `all`
+needs the reranker). Seven of the nine cases are scored; the other two are `known_failing`
+and counted as xfail or xpass.
 
-| Combination | pass | fail | keyphrase | Hit@5 | Recall@5 | MRR |
-|---|---|---|---|---|---|---|
-| vector / no rerank | 2 | 6 | 0.25 | 0.88 | 0.88 | 0.78 |
-| vector / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
-| keyword / no rerank | 6 | 2 | 0.75 | 1.00 | 1.00 | 0.82 |
-| keyword / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
-| hybrid / no rerank | 6 | 2 | 0.75 | 1.00 | 1.00 | 0.88 |
-| hybrid / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
-| all / rerank | 8 | 0 | 1.00 | 1.00 | 1.00 | 0.83 |
+| Combination | pass | fail | xfail | xpass | keyphrase | Hit@5 | Recall@5 | MRR |
+|---|---|---|---|---|---|---|---|---|
+| vector / no rerank | 3 | 4 | 1 | 1 | 0.43 | 0.86 | 0.86 | 0.75 |
+| vector / rerank | 7 | 0 | 2 | 0 | 1.00 | 1.00 | 1.00 | 0.81 |
+| keyword / no rerank | 5 | 2 | 1 | 1 | 0.71 | 1.00 | 1.00 | 0.80 |
+| keyword / rerank | 6 | 1 | 2 | 0 | 0.86 | 1.00 | 1.00 | 0.81 |
+| hybrid / no rerank | 6 | 1 | 1 | 1 | 0.86 | 1.00 | 1.00 | 0.86 |
+| hybrid / rerank | 7 | 0 | 2 | 0 | 1.00 | 1.00 | 1.00 | 0.81 |
+| all / rerank | 7 | 0 | 2 | 0 | 1.00 | 1.00 | 1.00 | 0.81 |
 
-Reading it: the reranker is what decides the outcome. With it every mode passes 8 of 8
-and the modes are indistinguishable on these metrics. Without it plain vector search
-passes 2 of 8 even though Hit@5 is 0.88 (a relevant chunk is in the top 5 for 7 of 8
-cases): the problem is the order and the surrounding chunks, which feed the model's
-primacy bias, not recall. Keyword and hybrid pass 6 of 8.
+Reading it: the reranker still matters most. With it, vector, hybrid and all pass 7 of 7 and
+keyword passes 6 of 7. Without it, vector passes 3, keyword 5 and hybrid 6. Single runs, so a
+difference of one case can be noise. The Story 1.6 run had 8 scored cases: with the reranker
+every mode passed all 8, and without it vector passed 2 and keyword and hybrid 6.
 Caveat: the pipeline fetches `candidate_depth` candidates for keyword, hybrid and
 reranked runs but only `k` for plain vector without the reranker, so the no-rerank rows
 differ in candidate depth as well as in method. A depth sweep is a 1.6.7 candidate.
 
-**Cutoff sensitivity** (vector / rerank, 1 run; generation always uses `top_k=5`, `--k`
+**Cutoff sensitivity** (Story 1.6 figures; vector / rerank, 1 run; generation always uses `top_k=5`, `--k`
 changes only the scoring cutoff):
 
 | k | Hit@k | Recall@k | MRR |
@@ -382,7 +383,7 @@ session failed at teardown with `483 total / 98 primary -> 484 total / 99 primar
 - Adopting ragas hits the repo-level `langchain-community` conflict described under
   Setup (Finding 2) and Decisions. Resolved in 1.6.7 by removing `ragas` from `requirements.txt`
   (`chore/remove-ragas`); `requirements-lab.txt` records how to recreate the lab environment.
-- The harness golden set is 9 cases (8 scored) and Hit@k/Recall@k saturate at 1.00 for
+- The harness golden set is 9 cases (7 scored since 2026-10-21) and Hit@k/Recall@k saturate at 1.00 for
   k=3 and k=5, so it separates "reranker on" from "off" but not finer retrieval changes.
   Growing the set by hand is the next step if finer comparisons are needed.
 - The keyphrase check is surface-level: it is sensitive to wording and cannot tell a
