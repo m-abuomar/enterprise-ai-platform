@@ -28,6 +28,7 @@ def run(
     model,
     recursion_limit: int = 25,
     handle_tool_errors: bool = False,
+    callbacks: list | None = None,
 ) -> list:
     """Returns every message of the run; the last one is the answer.
 
@@ -51,7 +52,7 @@ def run(
     graph.add_conditional_edges("model", tools_condition)
     graph.add_edge("tools", "model")
     start = [SystemMessage(INSTRUCTIONS), HumanMessage(question)]
-    config = {"recursion_limit": recursion_limit}
+    config = {"recursion_limit": recursion_limit, "callbacks": callbacks}
     return graph.compile().invoke({"messages": start}, config)["messages"]
 
 

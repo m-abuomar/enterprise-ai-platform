@@ -177,3 +177,77 @@ caller has to check for a failed search or a reached limit, as neither raises.
 |---|---|---|
 | LangGraph | Subclass of `BaseChatModel` | Pass |
 | Agent Framework | Subclass of `BaseChatClient` with `FunctionInvocationLayer` | Pass |
+
+### X6: installed size, import time and peak memory
+
+Run on 2026-12-26 on the laptop (WSL2) with `labs/agents/measure.py`: median of 5 runs, fake
+model. Size counts only packages that `requirements.txt` does not already include.
+
+| Measure | LangGraph | Agent Framework |
+|---|---|---|
+| Extra packages | 9, 6.6 MiB | 7, 29.6 MiB (`openai` 18.9 MiB) |
+| Alone: import time, peak memory | 7.71 s, 490 MiB | 0.55 s, 57 MiB |
+| On top of the project: import time | 1.02 s | 0.56 s |
+| On top of the project: memory added | 76 MiB (peak 507 MiB) | 21 MiB (peak 456 MiB) |
+
+`langchain-core` imports `transformers` when it is installed, hence the LangGraph figures
+alone. The peaks do not include the embedding and reranker models, and nothing was measured
+on the VM.
+
+### X7: trace and outgoing telemetry
+
+Run on 2026-12-26 with a fake model (`labs/agents/*_trace.py`), default settings and no
+tracing variables set.
+
+| Measure | LangGraph | Agent Framework |
+|---|---|---|
+| Trace | Callback handler: nodes, model calls, tool call | Built-in OpenTelemetry spans: agent, model calls, tool call |
+| Outgoing connection attempts | 0 | 0 |
+
+The watch sees Python sockets and name lookups in the process, not native code or child
+processes. No real model call was made.
+
+### X8: the MCP server's `search` tool
+
+Run on 2026-12-26 with llama3.2 over stdio, one run each.
+
+| Framework | How | Tool call | Answer |
+|---|---|---|---|
+| LangGraph | Hand-written wrapper on the MCP SDK client | Pass | Correct (E2.1.Micro) |
+| Agent Framework | Built-in `MCPStdioTool` | Pass | Wrong (A1) |
+
+`langchain-mcp-adapters` 0.3.2 needs `mcp<2` (dry run), hence the wrapper. `MCPStdioTool`
+needs `tenacity` (8.5.0, already pinned, works). llama3.2 filled optional arguments itself
+through `MCPStdioTool` (an empty `doc_type`, and a `max_results` that `search` does not
+have). MCP `search` does not rerank.
+
+### X8 repeated: five runs each
+
+| Model | LangGraph (`query` only) | Agent Framework, whole tool schema | Agent Framework, `query` only | Agent Framework, wrapper with `k` and `doc_type` |
+|---|---|---|---|---|
+| llama3.2 | 5 of 5 | 0 of 5 | 5 of 5 | 5 of 5 |
+| Granite micro | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+
+A run counts as correct when the answer names E2.1.Micro. Some Granite answers, in both
+frameworks, added "2 OCPU / 12 GB", which is wrong for that shape.
+
+With the whole schema, llama3.2 sent empty strings for optional arguments. The server rejects
+`k: ''` (reproduced with a stand-in server). No error reached the caller, and in four runs the
+model then made up compute shapes and a link.
+
+The kept version is the wrapper that offers `query`, `k` and `doc_type` and drops empty values.
+llama3.2 sent only `query` to it, so the dropping was tested with the stand-in server only.
+
+## Decision (2026-12-26)
+
+**Microsoft Agent Framework.** It connects to the MCP server with the pinned `mcp` 2.3.0, its
+Cloudflare workarounds use public hooks, and it adds less memory (21 MiB against 76 MiB).
+
+Conditions for Story 3.2:
+
+- Give a model only the tool arguments it needs, and drop empty values.
+- Check for failed tool calls and reached step limits, as neither raises.
+- Pin exact versions. The Ollama connector is still beta.
+
+Not tested: planner, retriever and executor roles (D1, from reading only), concurrency,
+checkpoints and memory on the VM.
