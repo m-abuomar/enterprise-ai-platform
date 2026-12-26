@@ -69,6 +69,26 @@ def _resolve_candidates(
     return [id_to_chunk[cid] for cid in ids if cid in id_to_chunk]
 
 
+def retrieve_chunks(
+    adapter: VectorDBAdapter,
+    question: str,
+    mode: RetrievalMode,
+    doc_type: str | None,
+    k: int,
+    reranker_model: str | None,
+    candidate_depth: int,
+    rrf_k: int,
+) -> list[Chunk]:
+    """Returns the top k chunks, best-first. reranker_model=None skips reranking."""
+    use_reranker = reranker_model is not None
+    candidates = _resolve_candidates(
+        adapter, question, mode, doc_type, k, use_reranker, candidate_depth, rrf_k
+    )
+    if use_reranker:
+        return rerank(question, candidates, reranker_model, top_n=k)
+    return candidates[:k]
+
+
 def answer_question(
     adapter: VectorDBAdapter,
     llm_provider: LLMProvider,
@@ -120,15 +140,14 @@ def answer_question(
     candidate_depth = config.hybrid_search.candidate_depth if config is not None else k
     rrf_k = config.hybrid_search.rrf_k if config is not None else 60
 
-    candidates = _resolve_candidates(
-        adapter, question, mode, doc_type, k, use_reranker, candidate_depth, rrf_k
-    )
-
+    reranker_model = None
     if use_reranker:
         reranker_cfg = config.reranker if config is not None else RerankerConfig()
-        candidates = rerank(question, candidates, reranker_cfg.model_name, top_n=k)
-    else:
-        candidates = candidates[:k]
+        reranker_model = reranker_cfg.model_name
+
+    candidates = retrieve_chunks(
+        adapter, question, mode, doc_type, k, reranker_model, candidate_depth, rrf_k
+    )
 
     documents = [c.text for c in candidates]
     metadatas = [

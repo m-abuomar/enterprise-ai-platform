@@ -253,3 +253,10 @@ Not tested: planner, retriever and executor roles (D1, from reading only), concu
 checkpoints and memory on the VM.
 
 PR #208 (the decision), CI 1001 passed, 6 skipped, 1 xfailed in 548.52 s.
+
+## The minimal agent (3.1.3)
+
+`src/eai/agents/search_agent.py` is one agent with one tool, `search_docs(query)`, which runs
+the project's retrieval with the settings in `config.yml`. Run it with
+`make agent-ask QUESTION="..."`. A failed tool call, a reached step limit, an answer without a
+search and an empty answer each end in an error.
