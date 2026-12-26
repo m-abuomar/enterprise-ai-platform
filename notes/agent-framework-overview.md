@@ -156,7 +156,7 @@ Run on 2026-12-26 with the X2 question (one run each, after the workarounds).
 
 Granite micro on Workers AI returns tool arguments JSON-encoded twice (seen in the Agent
 Framework request), and rejects an assistant message with tool calls and no `content`.
-The workarounds are in `labs/agents/cloudflare_fixes.py`.
+The workarounds are in `src/eai/agents/cloudflare_fixes.py` (moved from `labs/agents/` in 3.1.3).
 
 ### X4: step limit and failing search
 
@@ -251,3 +251,5 @@ Conditions for Story 3.2:
 
 Not tested: planner, retriever and executor roles (D1, from reading only), concurrency,
 checkpoints and memory on the VM.
+
+PR #208 (the decision), CI 1001 passed, 6 skipped, 1 xfailed in 548.52 s.
