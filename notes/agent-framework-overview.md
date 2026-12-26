@@ -116,3 +116,18 @@ Each framework runs in its own virtual environment; `requirements.txt` is not ch
 | X6 | Record installed size, import time and peak memory | C2 |
 | X7 | List the steps in a trace and check for outgoing telemetry | E2, H3 |
 | X8 | Call the MCP server's `search` tool | I3 |
+
+## Results (3.1.2)
+
+### X1: install with the current pins
+
+Each framework was installed with `requirements.txt` and `torch==2.13.0+cpu` in its own
+virtual environment (2026-12-26). `pip check` found no broken requirements in either.
+
+| Framework | Packages | Result |
+|---|---|---|
+| LangGraph | `langgraph` 1.3.6, `langgraph-prebuilt` 1.2.0, `langchain-ollama` 1.1.0, `langchain-cloudflare` 0.4.5 | Pass |
+| Agent Framework | `agent-framework-core` 1.29.0, `-ollama` 1.0.0b261112, `-openai` 1.19.1, `-orchestrations` 1.4.2 | Pass |
+
+`langchain-ollama` 1.2.0 needs `ollama>=0.6.3` (pinned 0.6.2) and does not resolve (dry run),
+so 1.1.0 is used.
