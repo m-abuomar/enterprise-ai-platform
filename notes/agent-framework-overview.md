@@ -91,3 +91,26 @@ Versions and requirements are from PyPI; the rest is from reading, not tested.
 Security: malicious `agent-framework` 1.26.1 and 1.26.2 were published to PyPI on
 2026-11-17 and quarantined. Pin exact versions.
 Source: https://www.stepsecurity.io/blog/microsoft-agent-framework-pypi-package-compromised
+
+## AutoGen (ruled out)
+
+AutoGen is in maintenance mode, and Microsoft points new users to Microsoft Agent Framework.
+Source: https://github.com/microsoft/autogen
+
+## Experiments for 3.1.2
+
+Prototype LangGraph and Microsoft Agent Framework. CrewAI is not prototyped: it fails C1.
+
+Same flow in each: a question, a search using the existing RAG retrieval, then an answer.
+Each framework runs in its own virtual environment; `requirements.txt` is not changed.
+
+| ID | Experiment | Criteria |
+|---|---|---|
+| X1 | Install with the current pins and run `pip check` | C1 |
+| X2 | Run the flow with Ollama (llama3.2), including a tool call | D1, I1 |
+| X3 | Run the flow with Cloudflare (Granite micro), including a tool call | I2 |
+| X4 | Set a step limit and make the search fail | D2 |
+| X5 | Test the flow with a fake model, without network access | E1 |
+| X6 | Record installed size, import time and peak memory | C2 |
+| X7 | List the steps in a trace and check for outgoing telemetry | E2, H3 |
+| X8 | Call the MCP server's `search` tool | I3 |
