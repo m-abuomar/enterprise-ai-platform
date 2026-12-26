@@ -260,3 +260,5 @@ PR #208 (the decision), CI 1001 passed, 6 skipped, 1 xfailed in 548.52 s.
 the project's retrieval with the settings in `config.yml`. Run it with
 `make agent-ask QUESTION="..."`. A failed tool call, a reached step limit, an answer without a
 search and an empty answer each end in an error.
+
+PR #209, CI 1008 passed, 6 skipped, 1 xfailed in 395.68 s.
