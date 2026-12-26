@@ -206,3 +206,17 @@ tracing variables set.
 
 The watch sees Python sockets and name lookups in the process, not native code or child
 processes. No real model call was made.
+
+### X8: the MCP server's `search` tool
+
+Run on 2026-12-26 with llama3.2 over stdio, one run each.
+
+| Framework | How | Tool call | Answer |
+|---|---|---|---|
+| LangGraph | Hand-written wrapper on the MCP SDK client | Pass | Correct (E2.1.Micro) |
+| Agent Framework | Built-in `MCPStdioTool` | Pass | Wrong (A1) |
+
+`langchain-mcp-adapters` 0.3.2 needs `mcp<2` (dry run), hence the wrapper. `MCPStdioTool`
+needs `tenacity` (8.5.0, already pinned, works). llama3.2 filled optional arguments itself
+through `MCPStdioTool` (an empty `doc_type`, and a `max_results` that `search` does not
+have). MCP `search` does not rerank.
