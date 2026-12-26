@@ -1,0 +1,116 @@
+# Agent framework overview
+
+Story 3.1: choose the agent framework for Story 3.2 (planner, retriever, executor).
+
+## What the project needs
+
+- Planner, retriever and executor roles (designed in Story 3.2).
+- Reuse of the existing RAG search, directly or through the MCP server (`search`, `ask`).
+- Models: Ollama (llama3.2) locally, Cloudflare Workers AI (Granite micro) on the VM.
+- The current `LLMProvider` only has `generate(prompt) -> str`: no chat messages or tool calls.
+- Python 3.12, with no conflicts with the current pins.
+- Memory: the VM has little to spare; the `mcp` service limit is 700 MiB.
+
+## Selection criteria
+
+| ID | Area | Criterion | Level |
+|---|---|---|---|
+| D1 | Design | Supports planner, retriever and executor | must |
+| D2 | Design | State, step limits and error handling | must |
+| I1 | Integration | Works with Ollama | must |
+| I2 | Integration | Works with Cloudflare Workers AI | must |
+| I3 | Integration | Uses MCP tools | nice |
+| E1 | Engineering | Testable with a fake model | must |
+| E2 | Engineering | Tracing of each step | nice |
+| C1 | Cost to run | No conflicts with current pins | must |
+| C2 | Cost to run | Dependency size and memory fit the VM | must |
+| H1 | Project health | Licence allows use in a public repo | must |
+| H2 | Project health | Latest release and rate of breaking changes | nice |
+| H3 | Project health | Telemetry is off or can be turned off | must |
+
+## LangGraph
+
+Checked 2026-12-26: langgraph 1.3.6, langgraph-prebuilt 1.2.0, langchain-core 1.9.6, MIT.
+Versions, licence and requirements are from PyPI; the rest is from reading, not tested.
+
+| ID | Finding |
+|---|---|
+| D1 | Graph nodes and conditional edges; prebuilt agent patterns |
+| D2 | Typed state, checkpointers, `recursion_limit`, node `RetryPolicy` |
+| I1 | `langchain-ollama` 1.2.0 (`ChatOllama`); needs `ollama>=0.6.3`, pinned 0.6.2 |
+| I2 | `langchain-cloudflare` 0.4.5 (`ChatCloudflareWorkersAI`); also pulls in SQLAlchemy |
+| I3 | `langchain-mcp-adapters` 0.3.2 needs `mcp<2.0.0`; pinned 2.3.0, so it conflicts |
+| E1 | Fake chat models in `langchain-core`; tool calls to test in 3.1.2 |
+| E2 | LangSmith (hosted service) or callback handlers |
+| C1 | Needs `langchain-core>=1.4.7`, pinned 1.5.3 is enough; full resolve to test in 3.1.2 |
+| C2 | To test in 3.1.2 |
+| H1 | MIT |
+| H2 | Frequent releases (latest 2026-12-22); breaking-change rate not confirmed |
+| H3 | Tracing is off unless enabled; other telemetry to test in 3.1.2 |
+
+## CrewAI
+
+Checked 2026-12-26: crewai 1.15.54, MIT.
+Versions and requirements are from PyPI; the rest is from reading, not tested.
+
+| ID | Finding |
+|---|---|
+| D1 | Agents, tasks and Flows; `Crew(planning=True)` for planning |
+| D2 | Flow state, `max_iter`, `max_execution_time`, `max_retry_limit`, guardrails |
+| I1 | `LLM` class with an `ollama/` model; may need the `litellm` extra, to test |
+| I2 | `litellm` extra or the OpenAI-compatible endpoint; to test |
+| I3 | `Agent(mcps=[...])`, on `mcp` 1.x |
+| E1 | No built-in fake model; subclass `BaseLLM` or mock the call |
+| E2 | CrewAI AMP (hosted service) or OpenTelemetry |
+| C1 | **Fails:** needs `mcp<2` (pinned 2.3.0) and `qdrant-client~=1.14.3` (pinned 1.19.0); also needs newer OpenTelemetry (pinned 1.44.0); Python below 3.14 |
+| C2 | Core requirements include `lancedb`, `qdrant-client` and `openai`; size and memory not measured |
+| H1 | MIT |
+| H2 | Frequent patch releases (latest 2026-12-19); breaking-change rate not confirmed |
+| H3 | Telemetry on by default; `CREWAI_DISABLE_TELEMETRY=true` turns it off |
+
+## Microsoft Agent Framework
+
+Checked 2026-12-26: agent-framework-core 1.29.0, MIT.
+Versions and requirements are from PyPI; the rest is from reading, not tested.
+
+| ID | Finding |
+|---|---|
+| D1 | `WorkflowBuilder` with executors; orchestrations in `agent-framework-orchestrations` 1.4.2 |
+| D2 | Session state, checkpoints, iteration limits, approval gates, middleware |
+| I1 | `agent-framework-ollama` 1.0.0b261112, still **beta** |
+| I2 | `OpenAIChatClient` (`agent-framework-openai` 1.19.1) on Cloudflare's OpenAI-compatible endpoint; to test |
+| I3 | `MCPStdioTool`, `MCPStreamableHTTPTool`; `mcp>=2.2.0,<3`, so pinned 2.3.0 fits |
+| E1 | No prebuilt fake model; subclass the chat client |
+| E2 | OpenTelemetry built in |
+| C1 | No conflict found in core and Ollama requirements (PyPI); full resolve to test in 3.1.2 |
+| C2 | To test in 3.1.2; use `core` and single connectors, not the `agent-framework` meta-package |
+| H1 | MIT |
+| H2 | Frequent releases (latest 2026-12-18); breaking-change rate not confirmed |
+| H3 | Exports only when configured (from reading); to test in 3.1.2 |
+
+Security: malicious `agent-framework` 1.26.1 and 1.26.2 were published to PyPI on
+2026-11-17 and quarantined. Pin exact versions.
+Source: https://www.stepsecurity.io/blog/microsoft-agent-framework-pypi-package-compromised
+
+## AutoGen (ruled out)
+
+AutoGen is in maintenance mode, and Microsoft points new users to Microsoft Agent Framework.
+Source: https://github.com/microsoft/autogen
+
+## Experiments for 3.1.2
+
+Prototype LangGraph and Microsoft Agent Framework. CrewAI is not prototyped: it fails C1.
+
+Same flow in each: a question, a search using the existing RAG retrieval, then an answer.
+Each framework runs in its own virtual environment; `requirements.txt` is not changed.
+
+| ID | Experiment | Criteria |
+|---|---|---|
+| X1 | Install with the current pins and run `pip check` | C1 |
+| X2 | Run the flow with Ollama (llama3.2), including a tool call | D1, I1 |
+| X3 | Run the flow with Cloudflare (Granite micro), including a tool call | I2 |
+| X4 | Set a step limit and make the search fail | D2 |
+| X5 | Test the flow with a fake model, without network access | E1 |
+| X6 | Record installed size, import time and peak memory | C2 |
+| X7 | List the steps in a trace and check for outgoing telemetry | E2, H3 |
+| X8 | Call the MCP server's `search` tool | I3 |

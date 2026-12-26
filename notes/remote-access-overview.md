@@ -446,6 +446,7 @@ The labs moved from `labs/mcp/` into subfolders and were renamed. Earlier notes 
 - Scripts layout: merged as PR #200 (CI 1001 passed, 6 skipped, 1 xfailed in 412.24 s).
 - Tests: one file for each source module or plugin, `test_base.py` for shared behaviour, fakes shared by a folder in `<folder>_helpers.py`. Earlier entries here name the old files.
 - Tests layout: merged as PR #201 (CI 1001 passed, 6 skipped, 1 xfailed in 495.72 s).
+- Close-out docs: merged as PR #202 (CI 1001 passed, 6 skipped, 1 xfailed in 443.97 s).
 
 ### VM 1 checks (2.6.7, single runs)
 
