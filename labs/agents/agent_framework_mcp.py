@@ -1,6 +1,8 @@
 """Agent Framework: the flow with the MCP server's search tool, over stdio (X8).
 
-Uses the framework's own MCPStdioTool. Needs Ollama and Chroma.
+The framework's own MCPStdioTool makes the connection. A wrapper drops empty optional
+arguments: llama3.2 sends k="", which the server rejects.
+Needs Ollama and Chroma.
 
 PYTHONPATH=src:. ~/venvs/eai-agent-framework/bin/python -m labs.agents.agent_framework_mcp
 """
@@ -9,10 +11,15 @@ import asyncio
 import os
 import sys
 
-from agent_framework import Agent, MCPStdioTool
+from agent_framework import Agent, MCPStdioTool, tool
 
 from labs.agents.agent_framework_flow import build_client
-from labs.agents.shared import INSTRUCTIONS, QUESTION, parse_provider
+from labs.agents.shared import (
+    INSTRUCTIONS,
+    QUESTION,
+    TOOL_DESCRIPTION,
+    parse_provider,
+)
 
 
 async def ask(question: str, client):
@@ -28,10 +35,17 @@ async def ask(question: str, client):
         request_timeout=600,  # the first call waits for the server's set-up
     )
     async with server:
+
+        @tool(description=TOOL_DESCRIPTION, approval_mode="never_require")
+        async def search(query: str, k: int | str | None = None, doc_type: str | None = None):
+            optional = {"k": k, "doc_type": doc_type}
+            given = {name: value for name, value in optional.items() if value not in (None, "")}
+            return await server.call_tool("search", query=query, **given)
+
         agent = Agent(
             client,
             INSTRUCTIONS.replace("search_docs", "search"),
-            tools=server,
+            tools=[search],
             default_options={"temperature": 0.0},
         )
         return await agent.run(question)

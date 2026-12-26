@@ -220,3 +220,34 @@ Run on 2026-12-26 with llama3.2 over stdio, one run each.
 needs `tenacity` (8.5.0, already pinned, works). llama3.2 filled optional arguments itself
 through `MCPStdioTool` (an empty `doc_type`, and a `max_results` that `search` does not
 have). MCP `search` does not rerank.
+
+### X8 repeated: five runs each
+
+| Model | LangGraph (`query` only) | Agent Framework, whole tool schema | Agent Framework, `query` only | Agent Framework, wrapper with `k` and `doc_type` |
+|---|---|---|---|---|
+| llama3.2 | 5 of 5 | 0 of 5 | 5 of 5 | 5 of 5 |
+| Granite micro | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+
+A run counts as correct when the answer names E2.1.Micro. Some Granite answers, in both
+frameworks, added "2 OCPU / 12 GB", which is wrong for that shape.
+
+With the whole schema, llama3.2 sent empty strings for optional arguments. The server rejects
+`k: ''` (reproduced with a stand-in server). No error reached the caller, and in four runs the
+model then made up compute shapes and a link.
+
+The kept version is the wrapper that offers `query`, `k` and `doc_type` and drops empty values.
+llama3.2 sent only `query` to it, so the dropping was tested with the stand-in server only.
+
+## Decision (2026-12-26)
+
+**Microsoft Agent Framework.** It connects to the MCP server with the pinned `mcp` 2.3.0, its
+Cloudflare workarounds use public hooks, and it adds less memory (21 MiB against 76 MiB).
+
+Conditions for Story 3.2:
+
+- Give a model only the tool arguments it needs, and drop empty values.
+- Check for failed tool calls and reached step limits, as neither raises.
+- Pin exact versions. The Ollama connector is still beta.
+
+Not tested: planner, retriever and executor roles (D1, from reading only), concurrency,
+checkpoints and memory on the VM.
