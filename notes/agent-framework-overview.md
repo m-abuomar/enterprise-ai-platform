@@ -157,3 +157,23 @@ Run on 2026-12-26 with the X2 question (one run each, after the workarounds).
 Granite micro on Workers AI returns tool arguments JSON-encoded twice (seen in the Agent
 Framework request), and rejects an assistant message with tool calls and no `content`.
 The workarounds are in `labs/agents/cloudflare_fixes.py`.
+
+### X4: step limit and failing search
+
+Run on 2026-12-26 with a fake model (`labs/agents/*_checks.py`).
+
+| Case | LangGraph | Agent Framework |
+|---|---|---|
+| Step limit | `recursion_limit` (node steps): raises `GraphRecursionError` | `max_iterations` (tool rounds): one last call without tools, returns an answer, no error |
+| Search fails, default | The exception reaches the caller | The model gets `Error: Function failed.` and the run continues |
+| Search fails, other | `handle_tool_errors=True` sends the error to the model | Tool calls stop after 3 consecutive errors |
+
+Both can do what D2 needs. LangGraph fails loudly by default. With Agent Framework the
+caller has to check for a failed search or a reached limit, as neither raises.
+
+### X5: fake model, without network access
+
+| Framework | Fake | Result |
+|---|---|---|
+| LangGraph | Subclass of `BaseChatModel` | Pass |
+| Agent Framework | Subclass of `BaseChatClient` with `FunctionInvocationLayer` | Pass |
