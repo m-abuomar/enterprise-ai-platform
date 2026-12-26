@@ -660,7 +660,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 ## Story 3.1 (Agent framework selection) - IN PROGRESS
 
 - **3.1.1 (Study)**: LangGraph, CrewAI and Microsoft Agent Framework were surveyed, AutoGen was ruled out and the 3.1.2 experiments were set. PR #203, CI 1001 passed, 6 skipped, 1 xfailed in 464.39 s.
-- **3.1.2 (Lab)**: Microsoft Agent Framework chosen. PR #204 (the #203 record), CI 1001 passed, 6 skipped, 1 xfailed in 413.85 s. PR #205 (prototypes), CI 1001 passed, 6 skipped, 1 xfailed in 540.57 s. PR #206 (X2 and X3), CI 1001 passed, 6 skipped, 1 xfailed in 417.14 s. PR #207 (X4 and X5), CI 1001 passed, 6 skipped, 1 xfailed in 445.20 s.
+- **3.1.2 (Lab)**: Microsoft Agent Framework chosen. PR #204 (the #203 record), CI 1001 passed, 6 skipped, 1 xfailed in 413.85 s. PR #205 (prototypes), CI 1001 passed, 6 skipped, 1 xfailed in 540.57 s. PR #206 (X2 and X3), CI 1001 passed, 6 skipped, 1 xfailed in 417.14 s. PR #207 (X4 and X5), CI 1001 passed, 6 skipped, 1 xfailed in 445.20 s. PR #208 (decision), CI 1001 passed, 6 skipped, 1 xfailed in 548.52 s.
 
 ## Workflow patterns established (apply going forward)
 

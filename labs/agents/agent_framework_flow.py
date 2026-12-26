@@ -8,7 +8,7 @@ import asyncio
 
 from agent_framework import Agent, tool
 
-from labs.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
+from eai.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
 from labs.agents.shared import (
     CLOUDFLARE_MODEL,
     INSTRUCTIONS,

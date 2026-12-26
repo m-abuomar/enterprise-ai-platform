@@ -9,7 +9,7 @@ from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from labs.agents.cloudflare_fixes import fix_response
+from eai.agents.cloudflare_fixes import fix_response
 from labs.agents.shared import (
     CLOUDFLARE_MODEL,
     INSTRUCTIONS,

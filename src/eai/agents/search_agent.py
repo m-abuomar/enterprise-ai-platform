@@ -1,0 +1,115 @@
+"""A minimal agent (Story 3.1.3): one Microsoft Agent Framework agent with one search tool.
+
+The model decides what to search for; the search is the project's retrieval, with the mode,
+top_k and reranker taken from config.yml. The model and provider come from config.llm.
+
+The framework raises neither for a failed tool call nor for a reached step limit, so
+ask_agent() checks both and raises AgentError.
+"""
+
+from collections.abc import Callable
+
+from agent_framework import Agent, BaseChatClient, tool
+
+from eai.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
+from eai.rag.query import retrieve_chunks
+from eai.settings import AppConfig, DeploymentSettings
+from eai.vector_db.base import VectorDBAdapter
+
+INSTRUCTIONS = (
+    "Call the search_docs tool once to find information about the question. "
+    "Then answer using only what it returned, and name the source file. "
+    "If it does not contain the answer, say so."
+)
+TOOL_DESCRIPTION = "Search the project's documents and return the most relevant passages."
+MAX_TOOL_ROUNDS = 3
+
+Search = Callable[[str], str]
+
+
+class AgentError(RuntimeError):
+    """The agent run produced no answer that can be trusted."""
+
+
+def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
+    def search(query: str) -> str:
+        chunks = retrieve_chunks(
+            adapter,
+            query,
+            config.retrieval.mode,
+            config.retrieval.doc_type,
+            config.retrieval.top_k,
+            config.reranker.model_name if config.reranker.enabled else None,
+            config.hybrid_search.candidate_depth,
+            config.hybrid_search.rrf_k,
+        )
+        return config.llm.prompt.context_separator.join(
+            config.llm.prompt.source_format.format(source=c.source_id, text=c.text) for c in chunks
+        )
+
+    return search
+
+
+def build_client(config: AppConfig) -> BaseChatClient:
+    llm = config.llm
+    if llm.provider == "ollama":
+        from agent_framework.ollama import OllamaChatClient
+        from ollama import AsyncClient
+
+        host = DeploymentSettings().ollama_host
+        return OllamaChatClient(model=llm.model_name, client=AsyncClient(host, timeout=llm.timeout))
+    if llm.provider == "cloudflare":
+        from agent_framework.openai import OpenAIChatCompletionClient
+        from openai import AsyncOpenAI
+
+        settings = DeploymentSettings()
+        account_id = settings.cloudflare_account_id
+        api_token = settings.cloudflare_api_token
+        if not account_id or not api_token:
+            raise AgentError("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.")
+        return OpenAIChatCompletionClient(
+            model=llm.model_name,
+            async_client=AsyncOpenAI(
+                api_key=api_token,
+                base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+                timeout=llm.timeout,
+            ),
+            message_preparer=add_missing_content,
+            response_parser=fix_tool_arguments,
+        )
+    raise AgentError(f"The agent does not support the LLM provider {llm.provider!r}.")
+
+
+async def ask_agent(question: str, client: BaseChatClient, search: Search, temperature: float = 0):
+    """Returns the agent's answer, or raises AgentError."""
+
+    @tool(description=TOOL_DESCRIPTION, approval_mode="never_require")
+    def search_docs(query: str) -> str:
+        return search(query)
+
+    client.function_invocation_configuration["max_iterations"] = MAX_TOOL_ROUNDS
+    agent = Agent(
+        client,
+        INSTRUCTIONS,
+        tools=[search_docs],
+        default_options={"temperature": temperature},
+    )
+    response = await agent.run(question)
+
+    messages = response.messages
+    failed = [
+        c.exception
+        for m in messages
+        for c in m.contents
+        if c.type == "function_result" and c.exception
+    ]
+    if failed:
+        raise AgentError(f"A tool call failed: {failed[0]}")
+    rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
+    if rounds >= MAX_TOOL_ROUNDS:
+        raise AgentError(f"The agent reached the limit of {MAX_TOOL_ROUNDS} tool rounds.")
+    if not rounds:
+        raise AgentError("The agent answered without searching.")
+    if not response.text.strip():
+        raise AgentError("The agent returned an empty answer.")
+    return response.text
