@@ -22,8 +22,18 @@ from labs.agents.shared import (
 )
 
 
-def run(question: str, search: Search, model) -> list:
-    """Returns every message of the run; the last one is the answer."""
+def run(
+    question: str,
+    search: Search,
+    model,
+    recursion_limit: int = 25,
+    handle_tool_errors: bool = False,
+) -> list:
+    """Returns every message of the run; the last one is the answer.
+
+    Each model or tool node run counts towards recursion_limit. With handle_tool_errors a
+    failed search goes back to the model; without it the exception reaches the caller.
+    """
 
     @tool(description=TOOL_DESCRIPTION)
     def search_docs(query: str) -> str:
@@ -36,12 +46,13 @@ def run(question: str, search: Search, model) -> list:
 
     graph = StateGraph(MessagesState)
     graph.add_node("model", call_model)
-    graph.add_node("tools", ToolNode([search_docs]))
+    graph.add_node("tools", ToolNode([search_docs], handle_tool_errors=handle_tool_errors))
     graph.add_edge(START, "model")
     graph.add_conditional_edges("model", tools_condition)
     graph.add_edge("tools", "model")
     start = [SystemMessage(INSTRUCTIONS), HumanMessage(question)]
-    return graph.compile().invoke({"messages": start})["messages"]
+    config = {"recursion_limit": recursion_limit}
+    return graph.compile().invoke({"messages": start}, config)["messages"]
 
 
 def cloudflare_class():
