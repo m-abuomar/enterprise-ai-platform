@@ -1,7 +1,8 @@
 """A minimal agent (Story 3.1.3): one Microsoft Agent Framework agent with one search tool.
 
 The model decides what to search for; the search is the project's retrieval, with the mode,
-top_k and reranker taken from config.yml. The model and provider come from config.llm.
+top_k and reranker taken from config.yml. The provider comes from
+config.llm; the model is agent.model_name, or llm.model_name when unset.
 
 The framework raises neither for a failed tool call nor for a reached step limit, so
 ask_agent() checks both and raises AgentError.
@@ -13,7 +14,7 @@ from agent_framework import Agent, BaseChatClient, tool
 
 from eai.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
 from eai.rag.query import retrieve_chunks
-from eai.settings import AppConfig, DeploymentSettings
+from eai.settings import AgentConfig, AppConfig, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter
 
 INSTRUCTIONS = (
@@ -22,7 +23,6 @@ INSTRUCTIONS = (
     "If it does not contain the answer, say so."
 )
 TOOL_DESCRIPTION = "Search the project's documents and return the most relevant passages."
-MAX_TOOL_ROUNDS = 3
 
 Search = Callable[[str], str]
 
@@ -52,12 +52,13 @@ def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
 
 def build_client(config: AppConfig) -> BaseChatClient:
     llm = config.llm
+    model = config.agent.model_name or llm.model_name
     if llm.provider == "ollama":
         from agent_framework.ollama import OllamaChatClient
         from ollama import AsyncClient
 
         host = DeploymentSettings().ollama_host
-        return OllamaChatClient(model=llm.model_name, client=AsyncClient(host, timeout=llm.timeout))
+        return OllamaChatClient(model=model, client=AsyncClient(host, timeout=llm.timeout))
     if llm.provider == "cloudflare":
         from agent_framework.openai import OpenAIChatCompletionClient
         from openai import AsyncOpenAI
@@ -68,7 +69,7 @@ def build_client(config: AppConfig) -> BaseChatClient:
         if not account_id or not api_token:
             raise AgentError("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.")
         return OpenAIChatCompletionClient(
-            model=llm.model_name,
+            model=model,
             async_client=AsyncOpenAI(
                 api_key=api_token,
                 base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
@@ -80,14 +81,20 @@ def build_client(config: AppConfig) -> BaseChatClient:
     raise AgentError(f"The agent does not support the LLM provider {llm.provider!r}.")
 
 
-async def ask_agent(question: str, client: BaseChatClient, search: Search, temperature: float = 0):
+async def ask_agent(
+    question: str,
+    client: BaseChatClient,
+    search: Search,
+    temperature: float = 0,
+    max_tool_rounds: int = AgentConfig().max_tool_rounds,
+):
     """Returns the agent's answer, or raises AgentError."""
 
     @tool(description=TOOL_DESCRIPTION, approval_mode="never_require")
     def search_docs(query: str) -> str:
         return search(query)
 
-    client.function_invocation_configuration["max_iterations"] = MAX_TOOL_ROUNDS
+    client.function_invocation_configuration["max_iterations"] = max_tool_rounds
     agent = Agent(
         client,
         INSTRUCTIONS,
@@ -106,8 +113,8 @@ async def ask_agent(question: str, client: BaseChatClient, search: Search, tempe
     if failed:
         raise AgentError(f"A tool call failed: {failed[0]}")
     rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
-    if rounds >= MAX_TOOL_ROUNDS:
-        raise AgentError(f"The agent reached the limit of {MAX_TOOL_ROUNDS} tool rounds.")
+    if rounds >= max_tool_rounds:
+        raise AgentError(f"The agent reached the limit of {max_tool_rounds} tool rounds.")
     if not rounds:
         raise AgentError("The agent answered without searching.")
     if not response.text.strip():

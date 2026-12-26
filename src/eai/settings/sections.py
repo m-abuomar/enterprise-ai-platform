@@ -76,6 +76,15 @@ class LLMConfig(BaseModel):
     prompt: PromptConfig = Field(default_factory=PromptConfig)
 
 
+class AgentConfig(BaseModel):
+    """The search agent (Story 3.1.4). The provider, temperature and timeout come from llm."""
+
+    model_name: str | None = None  # None -> llm.model_name
+    # The run fails when the model uses this many tool rounds; one search is required, so 2 is
+    # the lowest value that can succeed.
+    max_tool_rounds: int = Field(default=3, ge=2)
+
+
 class RetrievalMode(str, Enum):
     VECTOR = "vector"
     KEYWORD = "keyword"

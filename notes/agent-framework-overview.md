@@ -261,4 +261,7 @@ the project's retrieval with the settings in `config.yml`. Run it with
 `make agent-ask QUESTION="..."`. A failed tool call, a reached step limit, an answer without a
 search and an empty answer each end in an error.
 
+Since 3.1.4 the `agent:` section of `config.yml` sets the agent's model (`model_name`, unset
+means `llm.model_name`) and its step limit (`max_tool_rounds`, default 3, at least 2).
+
 PR #209, CI 1008 passed, 6 skipped, 1 xfailed in 395.68 s.

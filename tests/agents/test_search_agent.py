@@ -12,7 +12,7 @@ from agent_framework import (
 )
 
 from eai.agents.search_agent import AgentError, ask_agent, build_client
-from eai.settings import AppConfig
+from eai.settings import AgentConfig, AppConfig
 
 
 class FakeClient(FunctionInvocationLayer, BaseChatClient):
@@ -35,8 +35,8 @@ class FakeClient(FunctionInvocationLayer, BaseChatClient):
         return ChatResponse(messages=[Message(role="assistant", contents=[content])])
 
 
-def ask(tool_turns: int, search=lambda query: f"passage for {query}") -> str:
-    return asyncio.run(ask_agent("question", FakeClient(tool_turns), search))
+def ask(tool_turns: int, search=lambda query: f"passage for {query}", **limits) -> str:
+    return asyncio.run(ask_agent("question", FakeClient(tool_turns), search, **limits))
 
 
 def test_answers_from_the_search_result():
@@ -54,6 +54,28 @@ def test_failed_search_raises():
 def test_step_limit_raises():
     with pytest.raises(AgentError, match="limit"):
         ask(100)
+
+
+def test_step_limit_is_configurable():
+    assert ask(3, max_tool_rounds=4) == "answer from: passage for q"
+    with pytest.raises(AgentError, match="limit of 2"):
+        ask(2, max_tool_rounds=2)
+
+
+def test_step_limit_below_two_is_rejected():
+    with pytest.raises(ValueError):
+        AgentConfig(max_tool_rounds=1)
+
+
+@pytest.mark.parametrize(
+    "agent_model, expected", [(None, "llm-model"), ("agent-model", "agent-model")]
+)
+def test_model_name(agent_model, expected):
+    config = AppConfig()
+    config.llm.model_name = "llm-model"
+    config.agent.model_name = agent_model
+
+    assert build_client(config).model == expected
 
 
 def test_answer_without_searching_raises():
