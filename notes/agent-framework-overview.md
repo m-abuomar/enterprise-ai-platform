@@ -177,3 +177,19 @@ caller has to check for a failed search or a reached limit, as neither raises.
 |---|---|---|
 | LangGraph | Subclass of `BaseChatModel` | Pass |
 | Agent Framework | Subclass of `BaseChatClient` with `FunctionInvocationLayer` | Pass |
+
+### X6: installed size, import time and peak memory
+
+Run on 2026-12-26 on the laptop (WSL2) with `labs/agents/measure.py`: median of 5 runs, fake
+model. Size counts only packages that `requirements.txt` does not already include.
+
+| Measure | LangGraph | Agent Framework |
+|---|---|---|
+| Extra packages | 9, 6.6 MiB | 7, 29.6 MiB (`openai` 18.9 MiB) |
+| Alone: import time, peak memory | 7.71 s, 490 MiB | 0.55 s, 57 MiB |
+| On top of the project: import time | 1.02 s | 0.56 s |
+| On top of the project: memory added | 76 MiB (peak 507 MiB) | 21 MiB (peak 456 MiB) |
+
+`langchain-core` imports `transformers` when it is installed, hence the LangGraph figures
+alone. The peaks do not include the embedding and reranker models, and nothing was measured
+on the VM.
