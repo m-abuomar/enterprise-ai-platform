@@ -5,6 +5,7 @@ enabled in config.yml). eai is imported inside build_search(), so a prototype ca
 with a fake search and without the vector database.
 """
 
+import argparse
 from collections.abc import Callable
 
 QUESTION = "What compute shape is the OCI compute instance provisioned as?"
@@ -14,7 +15,26 @@ INSTRUCTIONS = (
 )
 TOOL_DESCRIPTION = "Search the project's documents and return the most relevant passages."
 
+# The model the OCI VM uses; the Ollama model name comes from config.yml.
+CLOUDFLARE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro"
+
 Search = Callable[[str], str]
+
+
+def parse_provider() -> str:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--provider", choices=("ollama", "cloudflare"), default="ollama")
+    return parser.parse_args().provider
+
+
+def cloudflare_credentials() -> tuple[str, str]:
+    """(account id, API token) from the environment or .env."""
+    from eai.settings import DeploymentSettings
+
+    settings = DeploymentSettings()
+    if not settings.cloudflare_account_id or not settings.cloudflare_api_token:
+        raise SystemExit("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.")
+    return settings.cloudflare_account_id, settings.cloudflare_api_token
 
 
 def build_search() -> Search:
