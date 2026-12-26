@@ -17,8 +17,8 @@ on Oracle Cloud.
 | 2 | Cloud Foundations (OCI, IAM, Azure) | ✅ Done |
 | 3 | Data & RAG Foundations (vector DBs, embeddings, local RAG retrieval + generation) | ✅ Done |
 | 4 | Enterprise RAG (hybrid search, reranking, evaluation, containerization) | ✅ Done |
-| 5 | MCP (Model Context Protocol servers) | 🟡 In progress |
-| 6 | Multi-Agent Orchestration | ⬜ Not started |
+| 5 | MCP (Model Context Protocol servers) | ✅ Done |
+| 6 | Multi-Agent Orchestration | 🟡 In progress |
 | 7 | Authentication & Security (OAuth2/OIDC, Vault) | ⬜ Not started |
 | 8 | API Gateway & Microservices | ⬜ Not started |
 | 9 | Monitoring & Observability | ⬜ Not started |
@@ -712,7 +712,7 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 ## MCP hello server (Story 2.1)
 
-Stage 5 (MCP) is in progress. Story 2.1 built a small hello MCP server and client to learn the protocol and the Python SDK (`mcp` 2.3.0, spec revision 2026-07-28) before the real server in Story 2.2. They are learning scripts in `labs/`, not part of the production package.
+For Stage 5 (MCP), Story 2.1 built a small hello MCP server and client to learn the protocol and the Python SDK (`mcp` 2.3.0, spec revision 2026-07-28) before the real server in Story 2.2. They are learning scripts in `labs/`, not part of the production package.
 
 - **Server:** `labs/mcp/hello/server.py` has two tools (`add`, and `fail`, which always raises) and one resource template (`greeting://{name}`). It runs over stdio by default, or over Streamable HTTP with `--transport streamable-http --port <n>`.
 - **Client:** `labs/mcp/hello/client.py` calls the server with `--mode stdio` (it starts its own server) or `--mode url`.
@@ -896,6 +896,7 @@ enterprise-ai-platform/
 ├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
+│   ├── agents/                 # Story 3.1: agent framework prototypes (own virtual environments)
 │   └── mcp/                    # the MCP labs (Story 2.1 onward): hello/, client/ and server/
 │                                # (see "MCP hello server")
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
