@@ -2,6 +2,8 @@
 
 Story 3.1: choose the agent framework for Story 3.2 (planner, retriever, executor).
 
+3.1.1 (survey): PR #203, CI 1001 passed, 6 skipped, 1 xfailed in 464.39 s.
+
 ## What the project needs
 
 - Planner, retriever and executor roles (designed in Story 3.2).

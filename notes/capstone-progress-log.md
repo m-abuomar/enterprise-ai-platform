@@ -657,6 +657,10 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 - **2.6.6 (Review: Part 1)**: on branch `review/2.6.6-remote-access-part1`. 12 findings: 10 fixed, 2 deferred to 2.6.7 (`deploy-status` memory lines, server version). Full suite 962 passed, 1 xfailed, 1 xpassed; golden set as the baseline; 98 primary (single runs). Details in `notes/remote-access-overview.md` ("2.6.6 Review results"). Merged as PR #186 (CI 957 passed, 6 skipped, 1 xfailed in 752.71 s).
 - **2.6.7 (Rest)**: every open item is fixed, accepted, dropped or deferred, with the outcome table in `notes/remote-access-overview.md` ("2.6.7 open items and outcomes"). PRs #187 to #201, each behaviour change on its own: server version 1.0.0, `mcp` memory in `deploy-status`, plugin loading on first lookup, `rag` split into ingestion and query, lab, script and test layouts, a new VM model, a readiness file for the healthcheck, and a queued, time-limited `ask` and `search`. Last CI: 1001 passed, 6 skipped, 1 xfailed in 495.72 s. VM 1 redeployed and smoke passed. Part 2 (authentication) waits for the security stage. Close-out docs merged as PR #202 (CI 1001 passed, 6 skipped, 1 xfailed in 443.97 s).
 
+## Story 3.1 (Agent framework selection) - IN PROGRESS
+
+- **3.1.1 (Study)**: LangGraph, CrewAI and Microsoft Agent Framework were surveyed, AutoGen was ruled out and the 3.1.2 experiments were set. PR #203, CI 1001 passed, 6 skipped, 1 xfailed in 464.39 s.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
