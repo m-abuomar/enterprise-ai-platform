@@ -193,3 +193,16 @@ model. Size counts only packages that `requirements.txt` does not already includ
 `langchain-core` imports `transformers` when it is installed, hence the LangGraph figures
 alone. The peaks do not include the embedding and reranker models, and nothing was measured
 on the VM.
+
+### X7: trace and outgoing telemetry
+
+Run on 2026-12-26 with a fake model (`labs/agents/*_trace.py`), default settings and no
+tracing variables set.
+
+| Measure | LangGraph | Agent Framework |
+|---|---|---|
+| Trace | Callback handler: nodes, model calls, tool call | Built-in OpenTelemetry spans: agent, model calls, tool call |
+| Outgoing connection attempts | 0 | 0 |
+
+The watch sees Python sockets and name lookups in the process, not native code or child
+processes. No real model call was made.

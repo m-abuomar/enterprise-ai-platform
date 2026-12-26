@@ -12,11 +12,12 @@ from agent_framework import (
     FunctionInvocationLayer,
     Message,
 )
+from agent_framework.observability import ChatTelemetryLayer
 
 from labs.agents.agent_framework_flow import run
 
 
-class FakeClient(FunctionInvocationLayer, BaseChatClient):
+class FakeClient(FunctionInvocationLayer, ChatTelemetryLayer, BaseChatClient):
     """Calls search_docs for the first `tool_turns` turns, then answers with the last result.
 
     Like a real model it cannot call a tool when tool_choice is "none".
