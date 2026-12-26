@@ -131,3 +131,16 @@ virtual environment (2026-12-26). `pip check` found no broken requirements in ei
 
 `langchain-ollama` 1.2.0 needs `ollama>=0.6.3` (pinned 0.6.2) and does not resolve (dry run),
 so 1.1.0 is used.
+
+### X2: the flow with Ollama (llama3.2), including a tool call
+
+Run on 2026-12-26 with the question "What compute shape is the OCI compute instance
+provisioned as?" (one run each).
+
+| Framework | Tool calls | Answer | Result |
+|---|---|---|---|
+| LangGraph | 1 | VM.Standard.E2.1.Micro | Pass |
+| Agent Framework | 1 | VM.Standard.E2.1.Micro | Pass |
+
+A first question about the production vector database failed in both: the default search
+is limited to `primary` documents, and that decision is mostly in `meta` notes.
