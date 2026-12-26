@@ -37,6 +37,10 @@ llm:
     source_format: "[Source: {source}]\n{text}"
     context_separator: "\n\n"
 
+agent:
+  model_name: null  # null -> llm.model_name. A name set here also wins over EAI_LLM_MODEL_NAME
+  max_tool_rounds: 3  # the run fails when the model uses this many tool rounds (at least 2)
+
 retrieval:
   top_k: 5
   doc_type: primary

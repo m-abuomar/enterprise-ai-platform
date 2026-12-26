@@ -26,6 +26,7 @@ def main(argv: list[str] | None = None) -> None:
                 build_client(config),
                 build_search(adapter, config),
                 config.llm.temperature,
+                config.agent.max_tool_rounds,
             )
         )
     except AgentError as error:

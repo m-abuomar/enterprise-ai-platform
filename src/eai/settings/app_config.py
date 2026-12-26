@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from eai.repo_paths import REPO_ROOT
 from eai.settings.sections import (
+    AgentConfig,
     ChunkingConfig,
     EmbeddingConfig,
     EvaluationConfig,
@@ -33,6 +34,7 @@ class AppConfig(BaseModel):
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
+    agent: AgentConfig = Field(default_factory=AgentConfig)
     retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
     hybrid_search: HybridSearchConfig = Field(default_factory=HybridSearchConfig)
     reranker: RerankerConfig = Field(default_factory=RerankerConfig)
