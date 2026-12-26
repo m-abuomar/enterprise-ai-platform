@@ -47,3 +47,23 @@ Versions, licence and requirements are from PyPI; the rest is from reading, not 
 | H1 | MIT |
 | H2 | Frequent releases (latest 2026-12-22); breaking-change rate not confirmed |
 | H3 | Tracing is off unless enabled; other telemetry to test in 3.1.2 |
+
+## CrewAI
+
+Checked 2026-12-26: crewai 1.15.54, MIT.
+Versions and requirements are from PyPI; the rest is from reading, not tested.
+
+| ID | Finding |
+|---|---|
+| D1 | Agents, tasks and Flows; `Crew(planning=True)` for planning |
+| D2 | Flow state, `max_iter`, `max_execution_time`, `max_retry_limit`, guardrails |
+| I1 | `LLM` class with an `ollama/` model; may need the `litellm` extra, to test |
+| I2 | `litellm` extra or the OpenAI-compatible endpoint; to test |
+| I3 | `Agent(mcps=[...])`, on `mcp` 1.x |
+| E1 | No built-in fake model; subclass `BaseLLM` or mock the call |
+| E2 | CrewAI AMP (hosted service) or OpenTelemetry |
+| C1 | **Fails:** needs `mcp<2` (pinned 2.3.0) and `qdrant-client~=1.14.3` (pinned 1.19.0); also needs newer OpenTelemetry (pinned 1.44.0); Python below 3.14 |
+| C2 | Core requirements include `lancedb`, `qdrant-client` and `openai`; size and memory not measured |
+| H1 | MIT |
+| H2 | Frequent patch releases (latest 2026-12-19); breaking-change rate not confirmed |
+| H3 | Telemetry on by default; `CREWAI_DISABLE_TELEMETRY=true` turns it off |
