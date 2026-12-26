@@ -9,7 +9,17 @@ from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from labs.agents.shared import INSTRUCTIONS, QUESTION, TOOL_DESCRIPTION, Search, build_search
+from labs.agents.cloudflare_fixes import fix_response
+from labs.agents.shared import (
+    CLOUDFLARE_MODEL,
+    INSTRUCTIONS,
+    QUESTION,
+    TOOL_DESCRIPTION,
+    Search,
+    build_search,
+    cloudflare_credentials,
+    parse_provider,
+)
 
 
 def run(question: str, search: Search, model) -> list:
@@ -34,16 +44,43 @@ def run(question: str, search: Search, model) -> list:
     return graph.compile().invoke({"messages": start})["messages"]
 
 
-def main() -> None:
+def cloudflare_class():
+    from langchain_cloudflare import ChatCloudflareWorkersAI
+
+    class FixedChatCloudflare(ChatCloudflareWorkersAI):
+        # A private method of the connector: there is no public hook for the raw response.
+        def _create_chat_result(self, response, *args, **kwargs):
+            return super()._create_chat_result(fix_response(response), *args, **kwargs)
+
+    return FixedChatCloudflare
+
+
+def build_model(provider: str):
+    if provider == "cloudflare":
+        account_id, api_token = cloudflare_credentials()
+        return cloudflare_class()(
+            model=CLOUDFLARE_MODEL,
+            cloudflare_account_id=account_id,
+            cloudflare_api_token=api_token,
+            temperature=0.0,
+            max_tokens=512,
+        )
+
     from langchain_ollama import ChatOllama
 
     from eai.settings import AppConfig, DeploymentSettings
 
-    model = ChatOllama(
+    return ChatOllama(
         model=AppConfig.load().llm.model_name,
         base_url=DeploymentSettings().ollama_host,
         temperature=0.0,
     )
+
+
+def main() -> None:
+    provider = parse_provider()
+    model = build_model(provider)
+    print(f"PROVIDER: {provider}")
     messages = run(QUESTION, build_search(), model)
     calls = [call for m in messages for call in getattr(m, "tool_calls", [])]
     for call in calls:

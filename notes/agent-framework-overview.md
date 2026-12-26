@@ -131,3 +131,29 @@ virtual environment (2026-12-26). `pip check` found no broken requirements in ei
 
 `langchain-ollama` 1.2.0 needs `ollama>=0.6.3` (pinned 0.6.2) and does not resolve (dry run),
 so 1.1.0 is used.
+
+### X2: the flow with Ollama (llama3.2), including a tool call
+
+Run on 2026-12-26 with the question "What compute shape is the OCI compute instance
+provisioned as?" (one run each).
+
+| Framework | Tool calls | Answer | Result |
+|---|---|---|---|
+| LangGraph | 1 | VM.Standard.E2.1.Micro | Pass |
+| Agent Framework | 1 | VM.Standard.E2.1.Micro | Pass |
+
+A first question about the production vector database failed in both: the default search
+is limited to `primary` documents, and that decision is mostly in `meta` notes.
+
+### X3: the flow with Cloudflare (Granite micro), including a tool call
+
+Run on 2026-12-26 with the X2 question (one run each, after the workarounds).
+
+| Framework | Out of the box | With workaround | Workaround |
+|---|---|---|---|
+| LangGraph | Fail: tool arguments rejected as a string | Pass | Subclass overriding a private method (`_create_chat_result`) |
+| Agent Framework | Fail: HTTP 400 on the request after the tool call | Pass | Public hooks `message_preparer` and `response_parser` |
+
+Granite micro on Workers AI returns tool arguments JSON-encoded twice (seen in the Agent
+Framework request), and rejects an assistant message with tool calls and no `content`.
+The workarounds are in `labs/agents/cloudflare_fixes.py`.

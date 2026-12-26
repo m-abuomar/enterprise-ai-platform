@@ -8,7 +8,17 @@ import asyncio
 
 from agent_framework import Agent, tool
 
-from labs.agents.shared import INSTRUCTIONS, QUESTION, TOOL_DESCRIPTION, Search, build_search
+from labs.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
+from labs.agents.shared import (
+    CLOUDFLARE_MODEL,
+    INSTRUCTIONS,
+    QUESTION,
+    TOOL_DESCRIPTION,
+    Search,
+    build_search,
+    cloudflare_credentials,
+    parse_provider,
+)
 
 
 async def run(question: str, search: Search, client):
@@ -27,15 +37,33 @@ async def run(question: str, search: Search, client):
     return await agent.run(question)
 
 
-def main() -> None:
+def build_client(provider: str):
+    if provider == "cloudflare":
+        from agent_framework.openai import OpenAIChatCompletionClient
+
+        account_id, api_token = cloudflare_credentials()
+        return OpenAIChatCompletionClient(
+            model=CLOUDFLARE_MODEL,
+            api_key=api_token,
+            base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+            message_preparer=add_missing_content,
+            response_parser=fix_tool_arguments,
+        )
+
     from agent_framework.ollama import OllamaChatClient
 
     from eai.settings import AppConfig, DeploymentSettings
 
-    client = OllamaChatClient(
+    return OllamaChatClient(
         model=AppConfig.load().llm.model_name,
         host=DeploymentSettings().ollama_host,
     )
+
+
+def main() -> None:
+    provider = parse_provider()
+    client = build_client(provider)
+    print(f"PROVIDER: {provider}")
     response = asyncio.run(run(QUESTION, build_search(), client))
     contents = [c for m in response.messages for c in m.contents]
     calls = [c for c in contents if c.type == "function_call"]
