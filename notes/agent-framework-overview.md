@@ -67,3 +67,27 @@ Versions and requirements are from PyPI; the rest is from reading, not tested.
 | H1 | MIT |
 | H2 | Frequent patch releases (latest 2026-12-19); breaking-change rate not confirmed |
 | H3 | Telemetry on by default; `CREWAI_DISABLE_TELEMETRY=true` turns it off |
+
+## Microsoft Agent Framework
+
+Checked 2026-12-26: agent-framework-core 1.29.0, MIT.
+Versions and requirements are from PyPI; the rest is from reading, not tested.
+
+| ID | Finding |
+|---|---|
+| D1 | `WorkflowBuilder` with executors; orchestrations in `agent-framework-orchestrations` 1.4.2 |
+| D2 | Session state, checkpoints, iteration limits, approval gates, middleware |
+| I1 | `agent-framework-ollama` 1.0.0b261112, still **beta** |
+| I2 | `OpenAIChatClient` (`agent-framework-openai` 1.19.1) on Cloudflare's OpenAI-compatible endpoint; to test |
+| I3 | `MCPStdioTool`, `MCPStreamableHTTPTool`; `mcp>=2.2.0,<3`, so pinned 2.3.0 fits |
+| E1 | No prebuilt fake model; subclass the chat client |
+| E2 | OpenTelemetry built in |
+| C1 | No conflict found in core and Ollama requirements (PyPI); full resolve to test in 3.1.2 |
+| C2 | To test in 3.1.2; use `core` and single connectors, not the `agent-framework` meta-package |
+| H1 | MIT |
+| H2 | Frequent releases (latest 2026-12-18); breaking-change rate not confirmed |
+| H3 | Exports only when configured (from reading); to test in 3.1.2 |
+
+Security: malicious `agent-framework` 1.26.1 and 1.26.2 were published to PyPI on
+2026-11-17 and quarantined. Pin exact versions.
+Source: https://www.stepsecurity.io/blog/microsoft-agent-framework-pypi-package-compromised
