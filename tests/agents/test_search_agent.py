@@ -53,6 +53,17 @@ def test_failed_search_raises():
         ask(1, failing)
 
 
+def test_empty_search_result_raises():
+    with pytest.raises(AgentError, match="search returned nothing"):
+        ask(1, lambda query: "")
+
+
+def test_one_empty_search_of_two_is_accepted():
+    passages = iter(["", "passage"])
+
+    assert ask(2, lambda query: next(passages)) == "answer from: passage"
+
+
 def test_step_limit_raises():
     with pytest.raises(AgentError, match="limit"):
         ask(100)
