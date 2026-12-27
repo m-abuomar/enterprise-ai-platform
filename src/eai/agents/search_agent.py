@@ -123,7 +123,8 @@ async def ask_agent(
         if c.type == "function_result" and c.exception
     ]
     if failed:
-        raise AgentError(f"A tool call failed: {failed[0]}")
+        detail = " ".join(str(failed[0]).split())
+        raise AgentError(f"A tool call failed: {detail}")
     rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
     if rounds >= max_tool_rounds:
         raise AgentError(f"The agent reached the limit of {max_tool_rounds} tool rounds.")

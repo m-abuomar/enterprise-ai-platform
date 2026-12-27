@@ -53,6 +53,14 @@ def test_failed_search_raises():
         ask(1, failing)
 
 
+def test_tool_error_is_one_line():
+    def failing(query):
+        raise RuntimeError("search\n  is down")
+
+    with pytest.raises(AgentError, match="search is down$"):
+        ask(1, failing)
+
+
 def test_empty_search_result_raises():
     with pytest.raises(AgentError, match="search returned nothing"):
         ask(1, lambda query: "")
