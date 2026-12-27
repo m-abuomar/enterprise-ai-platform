@@ -11,10 +11,11 @@ ask_agent() checks both and raises AgentError.
 from collections.abc import Callable
 
 from agent_framework import Agent, BaseChatClient, tool
+from agent_framework.exceptions import ChatClientException
 
 from eai.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
 from eai.rag.query import retrieve_chunks
-from eai.settings import AgentConfig, AppConfig, DeploymentSettings
+from eai.settings import AppConfig, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter
 
 INSTRUCTIONS = (
@@ -86,7 +87,8 @@ async def ask_agent(
     client: BaseChatClient,
     search: Search,
     temperature: float = 0,
-    max_tool_rounds: int = AgentConfig().max_tool_rounds,
+    *,
+    max_tool_rounds: int,
 ):
     """Returns the agent's answer, or raises AgentError."""
 
@@ -101,7 +103,13 @@ async def ask_agent(
         tools=[search_docs],
         default_options={"temperature": temperature},
     )
-    response = await agent.run(question)
+    try:
+        response = await agent.run(question)
+    except ChatClientException as error:
+        # The framework wraps the client's error; a timeout has a type but often no message.
+        cause = error.__cause__ or error
+        detail = f": {cause}" if str(cause) else ""
+        raise AgentError(f"The model request failed ({type(cause).__name__}){detail}") from error
 
     messages = response.messages
     failed = [

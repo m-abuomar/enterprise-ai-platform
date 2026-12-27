@@ -10,6 +10,7 @@ from agent_framework import (
     FunctionInvocationLayer,
     Message,
 )
+from agent_framework.exceptions import ChatClientException
 
 from eai.agents.search_agent import AgentError, ask_agent, build_client
 from eai.settings import AgentConfig, AppConfig
@@ -35,8 +36,9 @@ class FakeClient(FunctionInvocationLayer, BaseChatClient):
         return ChatResponse(messages=[Message(role="assistant", contents=[content])])
 
 
-def ask(tool_turns: int, search=lambda query: f"passage for {query}", **limits) -> str:
-    return asyncio.run(ask_agent("question", FakeClient(tool_turns), search, **limits))
+def ask(tool_turns: int, search=lambda query: f"passage for {query}", max_tool_rounds=3) -> str:
+    client = FakeClient(tool_turns)
+    return asyncio.run(ask_agent("question", client, search, max_tool_rounds=max_tool_rounds))
 
 
 def test_answers_from_the_search_result():
@@ -76,6 +78,32 @@ def test_model_name(agent_model, expected):
     config.agent.model_name = agent_model
 
     assert build_client(config).model == expected
+
+
+class TimingOutClient(FakeClient):
+    async def _inner_get_response(self, **kwargs):
+        raise ChatClientException("request failed") from TimeoutError()
+
+
+def test_failed_model_request_raises_without_an_empty_detail():
+    with pytest.raises(AgentError, match=r"model request failed \(TimeoutError\)$"):
+        asyncio.run(ask_agent("question", TimingOutClient(0), lambda query: "", max_tool_rounds=3))
+
+
+@pytest.mark.parametrize("provider", ["ollama", "cloudflare"])
+def test_unreachable_model_raises(monkeypatch, provider):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:9")
+    config = AppConfig()
+    config.llm.provider = provider
+    client = build_client(config)
+    if provider == "cloudflare":
+        # build_client has no base URL setting, so point the built client at a closed port.
+        client.client = client.client.with_options(base_url="http://127.0.0.1:9", max_retries=0)
+
+    with pytest.raises(AgentError, match="model request failed"):
+        asyncio.run(ask_agent("question", client, lambda query: "", max_tool_rounds=3))
 
 
 def test_answer_without_searching_raises():
