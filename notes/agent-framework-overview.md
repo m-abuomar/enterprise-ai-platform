@@ -270,3 +270,40 @@ means `llm.model_name`) and its step limit (`max_tool_rounds`, default 3, at lea
 PR #209, CI 1008 passed, 6 skipped, 1 xfailed in 395.68 s.
 
 Lead for 3.2.6: review and refactor the agent code after Stories 3.1 and 3.2 (share common code, remove unneeded code, rename, restructure and move files).
+
+## Agent tests and measurements (3.1.5)
+
+Tests: the fake-model tests in `tests/agents/test_search_agent.py` cover no results, a failed
+search, invalid tool calls (unknown tool, missing or non-string `query`, malformed JSON) and the
+step limit. An extra tool argument is ignored.
+`tests/agents/test_search_agent_live.py` runs the configured Ollama model with a fake search and
+is skipped where Ollama or its model is missing (passed once locally in 61.52 s).
+
+Two behaviour changes came out of the tests: a run whose searches all return nothing raises
+`AgentError` (PR #213), and a failed tool call is reported on one line (PR #214).
+
+Measured 2026-12-27 with `labs/agents/agent_footprint.py`: one question, five asks, one
+one-off container per mode, a single run each. All 20 asks completed without an error;
+the answers themselves were not checked.
+
+| | Local agent | Local RAG query | VM agent | VM RAG query |
+|---|---|---|---|---|
+| Set-up | 23.7 s | 19.8 s | 76.4 s | 48.7 s |
+| First ask | 73.4 s | 36.3 s | 50.8 s | 42.7 s |
+| Asks 2-5, median | 12.5 s | 6.6 s | 25.7 s | 24.7 s |
+| Asks 2-5, range | 12.2-13.4 s | 6.5-7.3 s | 20.0-31.1 s | 22.8-26.4 s |
+| Process peak resident | 594 MiB | 781 MiB | 365 MiB | 381 MiB |
+| Container memory peak | 724 MiB | 946 MiB | 471 MiB | 511 MiB |
+| Container swap peak | 138 MiB | 77 MiB | 395 MiB | 360 MiB |
+
+Local is `llama3.2` on Ollama (model memory is outside these figures). The VM is the first VM
+(952 MiB RAM) with `@cf/ibm-granite/granite-4.0-h-micro` on Cloudflare, redeployed from `main`
+with `mcp` running and idle.
+
+- Locally the agent took about twice as long per ask. It calls the model twice (to search, then
+  to answer). On the VM the two were close; why was not measured.
+- The local memory peaks are higher for the plain query than for the agent. The cause is not
+  known and one run each does not show that the agent uses less memory.
+- On the VM both modes swapped heavily, so resident peaks understate what they need.
+- After the redeploy `make deploy-smoke` passed (1848 chunks), and `mcp` peaked at 446 MiB with
+  no OOM kill.
