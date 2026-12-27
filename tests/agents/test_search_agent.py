@@ -125,6 +125,59 @@ def test_unreachable_model_raises(monkeypatch, provider):
         asyncio.run(ask_agent("question", client, lambda query: "", max_tool_rounds=3))
 
 
+class OneCallClient(FakeClient):
+    """Makes one tool call with the given name and arguments, then answers."""
+
+    def __init__(self, name, arguments):
+        super().__init__(1)
+        self.name = name
+        self.arguments = arguments
+
+    async def _inner_get_response(self, **kwargs):
+        if self.calls:
+            return await super()._inner_get_response(**kwargs)
+        self.calls += 1
+        content = Content.from_function_call(
+            call_id="call-1", name=self.name, arguments=self.arguments
+        )
+        return ChatResponse(messages=[Message(role="assistant", contents=[content])])
+
+
+def ask_with_call(name, arguments):
+    """Returns the answer and the queries the search received."""
+    queries = []
+
+    def search(query):
+        queries.append(query)
+        return "passage"
+
+    client = OneCallClient(name, arguments)
+    answer = asyncio.run(ask_agent("question", client, search, max_tool_rounds=3))
+    return answer, queries
+
+
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("delete_docs", {"query": "q"}),
+        ("search_docs", {}),
+        ("search_docs", {"query": 5}),
+        ("search_docs", '{"query": '),
+    ],
+    ids=["unknown-tool", "missing-query", "non-string-query", "malformed-json"],
+)
+def test_invalid_tool_call_raises(name, arguments):
+    with pytest.raises(AgentError, match="tool call failed"):
+        ask_with_call(name, arguments)
+
+
+def test_extra_tool_argument_is_ignored():
+    answer, queries = ask_with_call("search_docs", {"query": "q", "limit": 5})
+
+    assert answer == "answer from: passage"
+    assert queries == ["q"]
+
+
 def test_answer_without_searching_raises():
     with pytest.raises(AgentError, match="without searching"):
         ask(0)
