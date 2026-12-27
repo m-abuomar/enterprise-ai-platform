@@ -12,7 +12,9 @@ from agent_framework import (
 )
 from agent_framework.exceptions import ChatClientException
 
-from eai.agents.search_agent import AgentError, ask_agent, build_client
+from eai.agents import search_agent
+from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
+from eai.chunking.base import Chunk
 from eai.settings import AgentConfig, AppConfig
 
 
@@ -202,3 +204,12 @@ def test_builds_the_client_for_each_provider(monkeypatch, provider, class_name):
     config.llm.provider = provider
 
     assert type(build_client(config)).__name__ == class_name
+
+
+def test_search_keeps_other_braces_in_the_source_format(monkeypatch):
+    chunk = Chunk(id="1", text="passage {a}", source_id="doc.md", chunk_index=0, metadata={})
+    monkeypatch.setattr(search_agent, "retrieve_chunks", lambda *args: [chunk])
+    config = AppConfig()
+    config.llm.prompt.source_format = '{"file": "{source}"} {text}'
+
+    assert build_search(None, config)("q") == '{"file": "doc.md"} passage {a}'
