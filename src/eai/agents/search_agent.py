@@ -92,9 +92,13 @@ async def ask_agent(
 ):
     """Returns the agent's answer, or raises AgentError."""
 
+    results: list[str] = []
+
     @tool(description=TOOL_DESCRIPTION, approval_mode="never_require")
     def search_docs(query: str) -> str:
-        return search(query)
+        result = search(query)
+        results.append(result)
+        return result
 
     client.function_invocation_configuration["max_iterations"] = max_tool_rounds
     agent = Agent(
@@ -125,6 +129,11 @@ async def ask_agent(
         raise AgentError(f"The agent reached the limit of {max_tool_rounds} tool rounds.")
     if not rounds:
         raise AgentError("The agent answered without searching.")
+    if not any(results):
+        raise AgentError(
+            "The search returned nothing: the index is empty or the doc_type filter "
+            "matched no chunks."
+        )
     if not response.text.strip():
         raise AgentError("The agent returned an empty answer.")
     return response.text
