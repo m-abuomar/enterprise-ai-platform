@@ -1,0 +1,23 @@
+import pytest
+
+from eai.scripts import agent_ask
+from eai.settings import AppConfig
+
+
+class UnreachableAdapter:
+    def connect(self):
+        raise ValueError("Could not connect to a Chroma server.\nAre you sure it is running?")
+
+
+def test_a_stopped_database_is_reported_as_one_error_line(monkeypatch):
+    monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: AppConfig())
+    monkeypatch.setattr(agent_ask, "get_embedding_provider_from_config", lambda config: "embedder")
+    monkeypatch.setattr(agent_ask, "get_adapter", lambda *args, **kwargs: UnreachableAdapter())
+
+    with pytest.raises(SystemExit) as excinfo:
+        agent_ask.main(["--question", "q"])
+
+    assert excinfo.value.code == (
+        "Error: could not connect to the chroma vector database "
+        "(ValueError: Could not connect to a Chroma server. Are you sure it is running?)"
+    )

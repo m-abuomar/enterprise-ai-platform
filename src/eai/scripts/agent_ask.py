@@ -18,7 +18,15 @@ def main(argv: list[str] | None = None) -> None:
     config = AppConfig.load()
     embedder = get_embedding_provider_from_config(config)
     adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
-    adapter.connect()
+    try:
+        adapter.connect()
+    except Exception as error:
+        # Each backend raises its own type (Chroma raises ValueError), some over several lines.
+        detail = " ".join(str(error).split())
+        sys.exit(
+            f"Error: could not connect to the {config.vector_db} vector database "
+            f"({type(error).__name__}: {detail})"
+        )
     try:
         answer = asyncio.run(
             ask_agent(
