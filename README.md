@@ -896,7 +896,7 @@ enterprise-ai-platform/
 ├── labs/                       # Story 2-4 and 2.1 learning scripts — historical/portfolio value,
 │                                # not part of the production package
 │   ├── llm_first_call.py, ml_pipeline.py, rag_stack_hello.py
-│   ├── agents/                 # Story 3.1: agent framework prototypes (own virtual environments)
+│   ├── agents/                 # Story 3.1: agent memory and response time measurement
 │   └── mcp/                    # the MCP labs (Story 2.1 onward): hello/, client/ and server/
 │                                # (see "MCP hello server")
 ├── notebooks/                   # exploratory, cell-by-cell work — numeric-prefixed
