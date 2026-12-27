@@ -470,6 +470,23 @@ See [`notes/rag-v1-retrieval-generation-overview.md`](notes/rag-v1-retrieval-gen
 for the full design writeup, all decisions (including the ones above,
 in more depth), Known Limitations, and test results.
 
+## Agent (Story 3.1)
+
+One Microsoft Agent Framework agent with one tool, a search over the indexed documents. The
+model decides what to search for, then answers from the result.
+
+```bash
+make up
+make agent-ask QUESTION="What compute shape did we provision for the OCI instance?"
+```
+
+It uses the provider in `config.yml` (Ollama or Cloudflare) and the same retrieval settings as
+`make rag-query`. The `agent:` section sets its model (`model_name`, unset means
+`llm.model_name`) and step limit (`max_tool_rounds`). A run whose answer cannot be trusted ends
+in an error, for example when the model did not search. Answers are not yet evaluated for
+correctness. The framework choice, tests and measurements are in
+`notes/agent-framework-overview.md`.
+
 ## RAG Evaluation (Story 1.6)
 
 A judge-free evaluation harness runs a hand-written golden set through the
