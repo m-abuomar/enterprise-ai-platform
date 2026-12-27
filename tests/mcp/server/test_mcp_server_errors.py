@@ -14,7 +14,6 @@ import asyncio
 import time
 from types import SimpleNamespace
 
-import ollama
 import pytest
 from mcp import Client
 from mcp.client.stdio import stdio_client
@@ -33,6 +32,7 @@ from tests.mcp.server.real_server_helpers import (
     real_server_processes,
 )
 from tests.mcp.support.ollama_stub import STUB_ANSWER, ollama_stub
+from tests.support.ollama_model import require_ollama_model
 
 pytestmark = pytest.mark.live
 
@@ -53,27 +53,6 @@ PRIMARY_SOURCES = {
     "astronomy.md",
     "gardening.md",
 }
-
-
-def require_ollama_model():
-    """Skip unless Ollama is reachable and has the model the server will use.
-
-    Asks Ollama for its model list, which loads no model. Only a refused connection or a
-    missing model skips; any other failure is left to fail the test.
-    """
-    from eai.settings import AppConfig
-
-    llm = AppConfig.load().llm
-    if llm.provider != "ollama":
-        pytest.skip(f"the configured LLM provider is {llm.provider!r}, not Ollama")
-    try:
-        listed = ollama.Client().list()
-    except ConnectionError:
-        pytest.skip("Ollama not reachable: skipping the real-model ask test")
-    model = llm.model_name
-    names = [item.model for item in listed.models]
-    if not any(name == model or name.startswith(model + ":") for name in names):
-        pytest.skip(f"Ollama has no model {model!r} pulled")
 
 
 def assert_fixture_result(result, k):
