@@ -797,3 +797,20 @@ clone.
 **Honest limits.** There is no authentication yet. The OCI security list and VM firewall were not read, `llm.timeout` was not tested against a real stall, and a second client at once was not measured. Each figure and its method is in `notes/remote-access-overview.md`.
 
 **Skills demonstrated:** measuring SDK behaviour before designing around it, deploying a long-running service on a memory-limited host, keeping it private with loopback publishing and SSH tunnelling, and recording what was not tested.
+
+## Story 3.1 - Choosing an Agent Framework and Building a First Agent
+
+**What was built.** A small agent on Microsoft Agent Framework with one search tool over the project's own retrieval, running on a local Ollama model or on Cloudflare Workers AI, with a `make agent-ask` command.
+
+**Design from evidence.** The same flow was built in LangGraph and in Agent Framework before choosing. Agent Framework connected to the MCP server with the pinned SDK, took the Cloudflare workarounds through public hooks and added less memory (21 MiB against 76 MiB).
+
+**Results (single runs).** Locally a repeat question took a median 12.5 s against 6.6 s for the plain RAG query, as the agent calls the model twice. On the small VM the two were close (25.7 s and 24.7 s).
+
+**Real findings:**
+- **Failures were silent.** The framework raised for neither a failed tool call nor a reached step limit, so the agent checks both.
+- **Tool schemas matter.** Given optional arguments, llama3.2 sent empty strings that the server rejected, then made up answers.
+- **Review found a bug.** Braces in the configured source format broke the agent's search but not the plain query.
+
+**Honest limits.** Agent answers are not yet evaluated for correctness, concurrency and checkpoints are not tested, and on the VM both the agent and the plain query swap heavily.
+
+**Skills demonstrated:** comparing frameworks with working prototypes, handling silent failures in an agent loop, testing with a fake model, and measuring on the deployment target.

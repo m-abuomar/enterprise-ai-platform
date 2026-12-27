@@ -308,3 +308,19 @@ with `mcp` running and idle.
 - On the VM both modes swapped heavily, so resident peaks understate what they need.
 - After the redeploy `make deploy-smoke` passed (1848 chunks), and `mcp` peaked at 446 MiB with
   no OOM kill.
+
+Done in PRs #217 to #220. Last CI: 1031 passed, 7 skipped, 1 xfailed in 420.05 s. The VM was
+not redeployed after these changes.
+
+## Open items for Story 3.2
+
+- Planner, retriever and executor roles: not tried (from reading only).
+- Give a model only the tool arguments it needs, and drop empty values.
+- Check for failed tool calls and reached step limits, as the framework raises for neither.
+- Pin exact versions; the Ollama connector is beta.
+- Not tested: concurrency and checkpoints.
+- Agent answers are not evaluated for correctness (the golden set covers the plain pipeline
+  only).
+- On the VM both the agent and the plain query swap heavily in a 700 MiB container.
+- Unexplained: locally the plain query had a higher memory peak than the agent (one run each).
+- A stopped vector database at agent start-up still gives a traceback.

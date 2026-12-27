@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- A minimal agent with one search tool on Microsoft Agent Framework, for Ollama and Cloudflare; `make agent-ask QUESTION="..."` and an `agent:` section in `config.yml` for the model and step limit. A failed model request or tool call, a reached step limit, an answer without a search, an empty search result and an empty answer end in an error (3.1.3 to 3.1.5)
+- Agent tests with a fake model, a live test with Ollama, and memory and response time measured locally and on the VM (3.1.5)
+- Story 3.1 review: the framework prototypes in `labs/agents/` removed, `cloudflare_fixes.py` renamed to `cloudflare_tool_calls.py`, and the agent now formats search results like the plain query, so other braces in `source_format` no longer fail the search (3.1.6)
 - `ask` and `search` each have a limit on running and waiting calls and a time limit (`--ask-*`, `--search-*` flags); waiting calls run in arrival order, and queue length, wait and run time are logged. `search` now runs one at a time with up to 10 waiting (2.6.7)
 - MCP server `--ready-file PATH`; the VM's `mcp` healthcheck is healthy only after set-up has succeeded, not when the port opens (2.6.7)
 - Ruff, pytest, and pre-commit tooling for code quality
