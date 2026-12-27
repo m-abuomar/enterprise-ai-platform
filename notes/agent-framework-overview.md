@@ -270,7 +270,7 @@ means `llm.model_name`) and its step limit (`max_tool_rounds`, default 3, at lea
 
 PR #209, CI 1008 passed, 6 skipped, 1 xfailed in 395.68 s.
 
-Lead for 3.2.6: review and refactor the agent code after Stories 3.1 and 3.2 (share common code, remove unneeded code, rename, restructure and move files).
+Story 3.2's own review and refactor is 3.2.6, as each story reviews its code in sub-task x.x.6.
 
 ## Agent tests and measurements (3.1.5)
 
