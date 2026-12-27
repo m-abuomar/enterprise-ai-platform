@@ -336,4 +336,4 @@ not redeployed after these changes.
   only).
 - On the VM both the agent and the plain query swap heavily in a 700 MiB container.
 - Unexplained: locally the plain query had a higher memory peak than the agent (one run each).
-- `rag_query` still shows a traceback when the vector database is stopped.
+- For 3.2.6: one shared helper that builds and connects the vector database adapter, used by `agent_ask`, `rag_query` and `rag_eval`, so all three report a stopped database the same way (`rag_query` still shows a traceback).
