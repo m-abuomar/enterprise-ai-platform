@@ -7,6 +7,7 @@ import sys
 from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
+from eai.text import one_line
 from eai.vector_db.base import get_adapter
 
 
@@ -22,7 +23,7 @@ def main(argv: list[str] | None = None) -> None:
         adapter.connect()
     except Exception as error:
         # Each backend raises its own type (Chroma raises ValueError), some over several lines.
-        detail = " ".join(str(error).split())
+        detail = one_line(error)
         sys.exit(
             f"Error: could not connect to the {config.vector_db} vector database "
             f"({type(error).__name__}: {detail})"
