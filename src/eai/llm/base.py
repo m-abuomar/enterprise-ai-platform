@@ -57,6 +57,13 @@ def _render(template: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), template)
 
 
+def format_context(passages: list[tuple[str, str]], prompt: PromptConfig) -> str:
+    """Formats (source, text) pairs with config.llm.prompt and joins them."""
+    return prompt.context_separator.join(
+        _render(prompt.source_format, {"source": source, "text": text}) for source, text in passages
+    )
+
+
 def _build_grounded_prompt(
     question: str,
     documents: list[str],
@@ -65,8 +72,7 @@ def _build_grounded_prompt(
 ) -> str:
     if prompt is None:
         prompt = PromptConfig()
-    context = prompt.context_separator.join(
-        _render(prompt.source_format, {"source": meta["source"], "text": doc})
-        for doc, meta in zip(documents, metadatas)
+    context = format_context(
+        [(meta["source"], doc) for doc, meta in zip(documents, metadatas)], prompt
     )
     return _render(prompt.template, {"context": context, "question": question})

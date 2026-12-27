@@ -14,6 +14,7 @@ from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
 
 from eai.agents.cloudflare_tool_calls import add_missing_content, fix_tool_arguments
+from eai.llm.base import format_context
 from eai.llm.providers.cloudflare import API_BASE
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig, DeploymentSettings
@@ -45,9 +46,7 @@ def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
             config.hybrid_search.candidate_depth,
             config.hybrid_search.rrf_k,
         )
-        return config.llm.prompt.context_separator.join(
-            config.llm.prompt.source_format.format(source=c.source_id, text=c.text) for c in chunks
-        )
+        return format_context([(c.source_id, c.text) for c in chunks], config.llm.prompt)
 
     return search
 
