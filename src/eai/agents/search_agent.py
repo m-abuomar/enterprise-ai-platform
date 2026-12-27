@@ -10,10 +10,11 @@ ask_agent() checks both and raises AgentError.
 
 from collections.abc import Callable
 
-from agent_framework import Agent, BaseChatClient, tool
+from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
 
-from eai.agents.cloudflare_fixes import add_missing_content, fix_tool_arguments
+from eai.agents.cloudflare_tool_calls import add_missing_content, fix_tool_arguments
+from eai.llm.providers.cloudflare import API_BASE
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig, DeploymentSettings
 from eai.vector_db.base import VectorDBAdapter
@@ -73,13 +74,39 @@ def build_client(config: AppConfig) -> BaseChatClient:
             model=model,
             async_client=AsyncOpenAI(
                 api_key=api_token,
-                base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+                base_url=f"{API_BASE}/accounts/{account_id}/ai/v1",
                 timeout=llm.timeout,
             ),
             message_preparer=add_missing_content,
             response_parser=fix_tool_arguments,
         )
     raise AgentError(f"The agent does not support the LLM provider {llm.provider!r}.")
+
+
+def _check_run(response: AgentResponse, results: list[str], max_tool_rounds: int) -> None:
+    """Raises AgentError when the run's answer cannot be trusted."""
+    messages = response.messages
+    failed = [
+        c.exception
+        for m in messages
+        for c in m.contents
+        if c.type == "function_result" and c.exception
+    ]
+    if failed:
+        detail = " ".join(str(failed[0]).split())
+        raise AgentError(f"A tool call failed: {detail}")
+    rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
+    if rounds >= max_tool_rounds:
+        raise AgentError(f"The agent reached the limit of {max_tool_rounds} tool rounds.")
+    if not rounds:
+        raise AgentError("The agent answered without searching.")
+    if not any(results):
+        raise AgentError(
+            "The search returned nothing: the index is empty or the doc_type filter "
+            "matched no chunks."
+        )
+    if not response.text.strip():
+        raise AgentError("The agent returned an empty answer.")
 
 
 async def ask_agent(
@@ -115,26 +142,5 @@ async def ask_agent(
         detail = f": {cause}" if str(cause) else ""
         raise AgentError(f"The model request failed ({type(cause).__name__}){detail}") from error
 
-    messages = response.messages
-    failed = [
-        c.exception
-        for m in messages
-        for c in m.contents
-        if c.type == "function_result" and c.exception
-    ]
-    if failed:
-        detail = " ".join(str(failed[0]).split())
-        raise AgentError(f"A tool call failed: {detail}")
-    rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
-    if rounds >= max_tool_rounds:
-        raise AgentError(f"The agent reached the limit of {max_tool_rounds} tool rounds.")
-    if not rounds:
-        raise AgentError("The agent answered without searching.")
-    if not any(results):
-        raise AgentError(
-            "The search returned nothing: the index is empty or the doc_type filter "
-            "matched no chunks."
-        )
-    if not response.text.strip():
-        raise AgentError("The agent returned an empty answer.")
+    _check_run(response, results, max_tool_rounds)
     return response.text
