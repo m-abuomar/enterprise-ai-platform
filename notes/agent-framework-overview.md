@@ -312,6 +312,19 @@ with `mcp` running and idle.
 Done in PRs #217 to #220. Last CI: 1031 passed, 7 skipped, 1 xfailed in 420.05 s. The VM was
 not redeployed after these changes.
 
+## Open points closed (3.1.7)
+
+- A vector database that cannot be reached at agent start-up is now one error line with exit
+  code 1 (PR #222). Chroma raises `ValueError` for a refused port and for an unknown host.
+  Checked locally with the Chroma container stopped.
+- The one-line formatting is shared as `eai.text.one_line` (PR #223).
+- On 2026-12-27 the first VM was redeployed from `main` with the 3.1.6 changes and PRs #222
+  and #223. `make deploy-smoke` passed (1848 chunks, index not refreshed). `mcp` peaked at
+  513 MiB with no OOM kill.
+- One agent run on the VM completed and answered that the documents do not state the Python
+  version for local development. This fits the known failing golden case
+  `python-version-local-dev` (`notes/rag-evaluation-overview.md`).
+
 ## Open items for Story 3.2
 
 - Planner, retriever and executor roles: not tried (from reading only).
@@ -323,4 +336,4 @@ not redeployed after these changes.
   only).
 - On the VM both the agent and the plain query swap heavily in a 700 MiB container.
 - Unexplained: locally the plain query had a higher memory peak than the agent (one run each).
-- A stopped vector database at agent start-up still gives a traceback.
+- `rag_query` still shows a traceback when the vector database is stopped.
