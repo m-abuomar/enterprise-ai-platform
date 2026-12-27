@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from eai.evaluation.golden_set import GoldenCase
+from eai.text import one_line
 
 # Heuristic: phrases models use when the context lacks the answer.
 ABSTAIN_PHRASES = (
@@ -42,7 +43,7 @@ class CaseMetrics:
 
 def normalize_text(text: str) -> str:
     """Casefold and collapse whitespace: the one matching rule shared by metrics and guards."""
-    return " ".join(text.casefold().split())
+    return one_line(text).casefold()
 
 
 def keyphrase_pass(answer: str, keyphrases: Sequence[str], *, require_all: bool = True) -> bool:

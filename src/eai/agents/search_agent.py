@@ -18,6 +18,7 @@ from eai.llm.base import format_context
 from eai.llm.providers.cloudflare import API_BASE
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig, DeploymentSettings
+from eai.text import one_line
 from eai.vector_db.base import VectorDBAdapter
 
 INSTRUCTIONS = (
@@ -92,7 +93,7 @@ def _check_run(response: AgentResponse, results: list[str], max_tool_rounds: int
         if c.type == "function_result" and c.exception
     ]
     if failed:
-        detail = " ".join(str(failed[0]).split())
+        detail = one_line(failed[0])
         raise AgentError(f"A tool call failed: {detail}")
     rounds = sum(any(c.type == "function_call" for c in m.contents) for m in messages)
     if rounds >= max_tool_rounds:
