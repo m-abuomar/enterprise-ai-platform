@@ -127,3 +127,11 @@ Tokens are input tokens for both model calls.
 - `agent.max_queries` (1 to 3, default 3) sets the planner's limit, in its instructions and in the
   response format. The workflow step count stays fixed in code, because the graph has a fixed shape.
 - A cut-off answer still passes the checks (see Open points for the build).
+
+First real runs (2026-12-28, llama3.2, "Git commands leave files owned by root"):
+
+- `make multi-agent-ask` answered with only a file name; no check caught it. Cause not known.
+- A second run gave the cause but not the `chown` fix. A direct model call with the same 7
+  passages gave the same answer.
+- A single search with the question (5 passages) gave the cause and the fix.
+- The three planned queries were all about changing file ownership.
