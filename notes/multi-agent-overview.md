@@ -25,11 +25,11 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 
 | Option | Who decides the next step | Model calls | Fit for this project |
 |---|---|---|---|
-| Own graph (`WorkflowBuilder`) | | | |
-| Sequential | | | |
-| Handoff | | | |
-| Group chat | | | |
-| Magentic | | | |
+| Own graph (`WorkflowBuilder`) | Code: edges, conditions and switch-case | Only the executors that use a model | Best: fixed order, retriever without a model |
+| Sequential | The order set at build time | One per agent | Possible, but no retry loop |
+| Handoff | The active agent, through a tool call | Varies | Poor: made for triage and routing |
+| Group chat | A selector function or a manager agent | One per turn, plus any manager calls | Poor: made for discussion and review |
+| Magentic | A manager agent that tracks progress and replans | Most: manager calls every round | Too heavy for the VM |
 
 ## Roles (draft)
 
