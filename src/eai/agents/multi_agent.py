@@ -21,15 +21,11 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from eai.agents.search_agent import AgentError, Retrieve
 from eai.chunking.base import Chunk
-from eai.llm.base import format_context
+from eai.llm.base import build_grounded_prompt
 from eai.settings import PromptConfig
 from eai.text import one_line
 
 _MAX_SUPERSTEPS = 3  # one each for the planner, the retriever and the executor
-EXECUTOR_INSTRUCTIONS = (
-    "Answer the question using only the passages, and name the source file. "
-    "If the passages do not contain the answer, say so."
-)
 
 
 def planner_instructions(max_queries: int) -> str:
@@ -145,21 +141,24 @@ class Retriever(Executor):
 
 
 class Answerer(Executor):
-    """The executor role: answers from the retrieved passages."""
+    """The executor role: answers from the retrieved passages with the llm.prompt template."""
 
     def __init__(self, client: BaseChatClient, temperature: float, prompt: PromptConfig):
         super().__init__(id="executor")
         self._prompt = prompt
-        self._agent = Agent(
-            client, EXECUTOR_INSTRUCTIONS, default_options={"temperature": temperature}
-        )
+        # No instructions: the template carries them, as for the plain query and the MCP ask.
+        self._agent = Agent(client, default_options={"temperature": temperature})
 
     @handler
     async def answer(self, research: Research, ctx: WorkflowContext[None, str]) -> None:
-        context = format_context([(c.source_id, c.text) for c in research.passages], self._prompt)
-        response = await _run_model(
-            self._agent, f"Passages:\n{context}\n\nQuestion: {research.question}"
+        passages = research.passages
+        prompt = build_grounded_prompt(
+            research.question,
+            [c.text for c in passages],
+            [{"source": c.source_id} for c in passages],
+            self._prompt,
         )
+        response = await _run_model(self._agent, prompt)
         text = response.text.strip()
         if not text:
             raise AgentError("The executor returned an empty answer.")

@@ -72,7 +72,17 @@ def test_executor_gets_the_passages_their_sources_and_the_question():
     assert "guide.md" in prompt
     assert "about python version" in prompt
     assert "about local development" in prompt
-    assert prompt.endswith("Question: question")
+    assert "Question: question" in prompt
+
+
+def test_executor_uses_the_configured_template():
+    client = FakeClient('{"queries": ["a"]}', "answer")
+    prompt = PromptConfig(template="Use {context} for {question}", source_format="{source}={text}")
+
+    asyncio.run(ask_multi_agent("why", client, found, prompt, max_queries=3))
+
+    [message] = client.requests[1][0]
+    assert message.text == "Use a.md=a for why"
 
 
 def test_executor_gets_each_passage_once():

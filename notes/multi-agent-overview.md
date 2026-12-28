@@ -119,8 +119,9 @@ Tokens are input tokens for both model calls.
 
 ## Build (3.2.4)
 
-- The executor answers from `Research.passages`, formatted with `llm.prompt`, and is told to name
-  the source file. The retriever now sends `Research` to it.
+- The executor answers from `Research.passages` with the `llm.prompt` template, as the plain query
+  and the MCP `ask` tool do, not with the lab prototype's instructions. The retriever now sends
+  `Research` to it. The lab results above used the prototype's prompt.
 - `ask_multi_agent` replaces `plan_and_retrieve` and returns the answer.
 - Command: `make multi-agent-ask QUESTION="..."` (`eai.scripts.multi_agent_ask`).
 - `agent.max_queries` (1 to 3, default 3) sets the planner's limit, in its instructions and in the
