@@ -37,9 +37,10 @@ from eai.settings import AppConfig
 from eai.text import one_line
 from eai.vector_db.base import get_adapter
 
-QUESTIONS = (
-    "What Python version is used for local development?",
-    "Which vector database is used by default, and how does retrieval rank the results?",
+QUESTIONS = (  # from eval/golden_set.yaml, so the right answers are known
+    "Git commands leave files owned by root",
+    "Should I create a venv inside the Dev Container?",
+    "What is the difference between supervised and unsupervised learning?",
 )
 MAX_QUERIES = 3
 MAX_STEPS = 3  # one superstep each for the planner, the retriever and the executor
