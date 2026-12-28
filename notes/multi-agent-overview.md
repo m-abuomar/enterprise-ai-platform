@@ -16,10 +16,10 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 
 ## Workflow building blocks
 
-- Executor:
-- Edge:
-- State:
-- Checkpoint:
+- Executor: a processing node (an `Executor` subclass, an `@executor` function or an agent) that receives typed messages, does work and sends outputs through the workflow context.
+- Edge: a type-checked, one-way connection set up with `WorkflowBuilder` that routes messages between executors (direct, conditional, switch-case, fan-out or fan-in).
+- State: data that executors write with `ctx.set_state()` and read with `ctx.get_state()`, so later executors can use it.
+- Checkpoint: an opt-in snapshot taken between supersteps (executor states, pending messages, shared state) used to resume a run; it needs a checkpoint storage.
 
 ## Orchestration options
 
