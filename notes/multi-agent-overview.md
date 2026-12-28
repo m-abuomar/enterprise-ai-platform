@@ -3,7 +3,8 @@
 Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 (`agent-framework-core` 1.29.0).
 
-3.2.1 (study): reading notes and a first design. Nothing here is tested yet.
+3.2.1 (study): reading notes and a first design.
+3.2.2 (lab): the design tried with `labs/agents/multi_agent_prototype.py` (see Lab results).
 
 ## Sources
 
@@ -31,7 +32,7 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 | Group chat | A selector function or a manager agent | One per turn, plus any manager calls | Poor: made for discussion and review |
 | Magentic | A manager agent that tracks progress and replans | Most: manager calls every round | Too heavy for the VM |
 
-## Roles (draft)
+## Roles
 
 | Role | Input | Output | Uses a model | Tools |
 |---|---|---|---|---|
@@ -48,18 +49,63 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 
 ## Cost on the VM
 
-- Model calls per question (now 2): 2.
-- Memory: not measured. The single agent peaked at 471 MiB, with 395 MiB of swap. More passages make a longer prompt.
+- Model calls per question: 2, the same as the single agent.
+- Memory on the VM: not measured. The single agent peaked at 471 MiB there, with 395 MiB of swap.
 
 ## Decision
 
 - Chosen option: own graph with `WorkflowBuilder`; no checkpoints in the first version.
 - Reason: fixed order, a retriever without a model and no new package.
-- Agreed on 2026-12-28; to be confirmed by the 3.2.2 lab.
+- Agreed on 2026-12-28; confirmed by the 3.2.2 lab with one change: the planner is given a
+  fixed response format, `{"queries": [...]}`, and its reply is still validated.
 
-## To try in 3.2.2
+## Lab results (3.2.2)
 
-- Run the three executors with a fake model.
-- Get a valid plan from llama3.2 and Granite micro.
-- Test an invalid plan, a failed search and empty results.
-- Compare answers, prompt length, time and memory with the single agent.
+Run locally on 2026-12-28.
+
+### Fake model
+
+| Case | Result | Model calls |
+|---|---|---|
+| Valid plan | Answer | 2 |
+| Plan is not JSON, or has 4 queries | `AgentError` | 1 |
+| Failed search, empty results | `AgentError` | 1 |
+| Empty answer | `AgentError` | 2 |
+| Model request fails | `AgentError` | 1 |
+| Step limit of 2 (the graph needs 3) | `AgentError` | 1 |
+
+### Plan format
+
+With the prompt alone, llama3.2 returned 2 invalid plans out of 2: both were in code fences, and
+one tried to answer the question. With the response format, every plan it returned was valid.
+
+### Real models
+
+Three golden set questions, one run each. "Correct" means the answer has the golden keyphrases.
+Tokens are input tokens for both model calls.
+
+| Model | Question | Graph | Single agent |
+|---|---|---|---|
+| llama3.2 | Files owned by root | `chown`, no "root"; 47.2 s, 697 | correct; 46.8 s, 820 |
+| llama3.2 | venv in Dev Container | correct; 31.3 s, 936 | correct; 23.5 s, 831 |
+| llama3.2 | Supervised vs unsupervised | correct; 15.5 s, 683 | correct; 37.6 s, 844 |
+| Granite micro | Files owned by root | "no answer in the passages"; 22.7 s, 956 | correct; 18.2 s, 1017 |
+| Granite micro | venv in Dev Container | correct; 11.6 s, 823 | correct; 6.7 s, 1027 |
+| Granite micro | Supervised vs unsupervised | correct; 17.1 s, 708 | cut off mid-sentence; 12.2 s, 1040 |
+
+- Both used 2 model calls for every answered question.
+- The graph did not answer better than the single agent on these questions.
+- Times come from single runs and vary too much to compare.
+- Container memory peak: graph 851 MiB and single agent 895 MiB with llama3.2, 760 and 829 MiB
+  with Granite micro. Ollama runs outside the container and is not included.
+- In an earlier llama3.2 graph run, Ollama closed the connection on 2 of 3 planner calls. Both
+  ended in `AgentError`. It did not recur and the cause is not known.
+
+## Open points for the build
+
+- Granite micro, "Files owned by root": not checked whether the retriever missed the passage or
+  the executor overlooked it.
+- The retriever keeps every passage from every query (6 to 14 seen), without ranking them again
+  against the question.
+- The agent client sets no output limit, and a cut-off answer passes the run checks. The likely
+  cause is the Workers AI default; not checked.

@@ -667,6 +667,11 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 - **3.1.6 (Review)**: PR #217 (the #216 record and the agreed review list), CI 1023 passed, 7 skipped, 1 xfailed in 389.03 s. PR #218 (the prototypes and `fix_response` removed, Cloudflare workaround tests), CI 1030 passed, 7 skipped, 1 xfailed in 608.91 s. PR #219 (shared base URL, renamed workarounds, run checks split out), CI 1030 passed, 7 skipped, 1 xfailed in 489.38 s. PR #220 (the agent formats search results like the plain query), CI 1031 passed, 7 skipped, 1 xfailed in 420.05 s. Then the notes, README, CHANGELOG and portfolio; open items for 3.2 are in `notes/agent-framework-overview.md`. PR #221 (the documents), CI 1031 passed, 7 skipped, 1 xfailed in 361.87 s.
 - **3.1.7 (Open points)**: PR #222 (a stopped vector database at agent start-up is reported as one error line), CI 1032 passed, 7 skipped, 1 xfailed in 468.43 s. PR #223 (the shared `one_line` helper), CI 1034 passed, 7 skipped, 1 xfailed in 607.32 s. The first VM was then redeployed: smoke test passed and one agent run completed (`notes/agent-framework-overview.md`, "Open points closed"). PR #224 (the 3.1.7 notes), CI 1034 passed, 7 skipped, 1 xfailed in 507.71 s.
 
+## Story 3.2 (Multi-agent design) - IN PROGRESS
+
+- **3.2.1 (Study)**: an own `WorkflowBuilder` graph with a planner, a retriever and an executor was agreed, to be confirmed in 3.2.2. PR #225, CI 1034 passed, 7 skipped, 1 xfailed in 557.22 s.
+- **3.2.2 (Lab)**: prototype in `labs/agents/multi_agent_prototype.py`. The design is confirmed, with a fixed response format for the planner. Results and open points are in `notes/multi-agent-overview.md`.
+
 ## Workflow patterns established (apply going forward)
 
 - Daily Dev Workflow (Confluence) covers branch→commit→push→PR→cleanup;
