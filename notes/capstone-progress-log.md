@@ -670,7 +670,8 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 ## Story 3.2 (Multi-agent design) - IN PROGRESS
 
 - **3.2.1 (Study)**: an own `WorkflowBuilder` graph with a planner, a retriever and an executor was agreed, to be confirmed in 3.2.2. PR #225, CI 1034 passed, 7 skipped, 1 xfailed in 557.22 s.
-- **3.2.2 (Lab)**: prototype in `labs/agents/multi_agent_prototype.py`. The design is confirmed, with a fixed response format for the planner. Results and open points are in `notes/multi-agent-overview.md`.
+- **3.2.2 (Lab)**: prototype in `labs/agents/multi_agent_prototype.py`. The design is confirmed, with a fixed response format for the planner. Results and open points are in `notes/multi-agent-overview.md`. PR #226, CI 1034 passed, 7 skipped, 1 xfailed in 554.11 s.
+- **3.2.3 (Build)**: the planner and the retriever in `src/eai/agents/multi_agent.py`, tested with a fake model.
 
 ## Workflow patterns established (apply going forward)
 

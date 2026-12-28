@@ -109,3 +109,10 @@ Tokens are input tokens for both model calls.
   against the question.
 - The agent client sets no output limit, and a cut-off answer passes the run checks. The likely
   cause is the Workers AI default; not checked.
+
+## Build (3.2.3)
+
+- `src/eai/agents/multi_agent.py` has the planner and the retriever; `plan_and_retrieve` returns
+  the passages of each query. The executor is not built yet.
+- `Research.passages` is the list of all steps with duplicates removed.
+- A query that finds nothing is accepted when another query finds passages.
