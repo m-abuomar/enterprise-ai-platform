@@ -40,6 +40,7 @@ llm:
 agent:
   model_name: null  # null -> llm.model_name. A name set here also wins over EAI_LLM_MODEL_NAME
   max_tool_rounds: 3  # the run fails when the model uses this many tool rounds (at least 2)
+  max_queries: 3  # the most search queries the multi-agent planner may write (1 to 3)
 
 retrieval:
   top_k: 5

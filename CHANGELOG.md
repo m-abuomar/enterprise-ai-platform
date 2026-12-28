@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- An executor that answers from the retrieved passages, `make multi-agent-ask QUESTION="..."` to run planner, retriever and executor together, and `agent.max_queries` in `config.yml` (3.2.4)
 - A planner and a retriever on a Microsoft Agent Framework graph: a question becomes 1 to 3 search queries and the passages of each, and an invalid plan, a failed model request or search, or no passages at all end in an error (3.2.3)
 - A minimal agent with one search tool on Microsoft Agent Framework, for Ollama and Cloudflare; `make agent-ask QUESTION="..."` and an `agent:` section in `config.yml` for the model and step limit. A failed model request or tool call, a reached step limit, an answer without a search, an empty search result and an empty answer end in an error (3.1.3 to 3.1.5)
 - Agent tests with a fake model, a live test with Ollama, and memory and response time measured locally and on the VM (3.1.5)

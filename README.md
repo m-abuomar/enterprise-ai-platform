@@ -487,6 +487,21 @@ in an error, for example when the model did not search. Answers are not yet eval
 correctness. The framework choice, tests and measurements are in
 `notes/agent-framework-overview.md`.
 
+## Multi-agent graph (Story 3.2)
+
+A planner writes search queries, a retriever runs the project's search for each of them, and an
+executor answers from the passages found.
+
+```bash
+make up
+make multi-agent-ask QUESTION="Git commands leave files owned by root"
+```
+
+It uses the same provider, model and retrieval settings as `make agent-ask`, with two model calls
+per question. `agent.max_queries` in `config.yml` limits the planner's queries (1 to 3). An
+invalid plan, a failed model request or search, no passages or an empty answer end in an error.
+Answers are not yet evaluated for correctness. The design is in `notes/multi-agent-overview.md`.
+
 ## RAG Evaluation (Story 1.6)
 
 A judge-free evaluation harness runs a hand-written golden set through the

@@ -1,74 +1,126 @@
-"""The planner and retriever with a fake model and a fake search."""
+"""The planner, retriever and executor with a fake model and a fake search."""
 
 import asyncio
 
 import pytest
 from agent_framework import BaseChatClient, ChatResponse, Message
 
-from eai.agents.multi_agent import Plan, plan_and_retrieve
+from eai.agents.multi_agent import ask_multi_agent
 from eai.agents.search_agent import AgentError
 from eai.chunking.base import Chunk
+from eai.settings import AgentConfig, PromptConfig
 
 PLAN = '{"queries": ["python version", "local development"]}'
 
 
 class FakeClient(BaseChatClient):
-    """Returns the given reply, or raises it, and records what it was asked."""
+    """Returns the given replies in order, or raises them, and records what it was asked."""
 
-    def __init__(self, reply: str | Exception, **kwargs):
+    def __init__(self, *replies: str | Exception, **kwargs):
         super().__init__(**kwargs)
-        self.reply = reply
+        self.replies = list(replies)
         self.requests = []
 
     async def _inner_get_response(self, *, messages, stream, options, **kwargs):
         self.requests.append((messages, options))
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        return ChatResponse(messages=[Message("assistant", [self.reply])])
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return ChatResponse(messages=[Message("assistant", [reply])])
 
 
 def chunk(text: str, source: str = "a.md") -> Chunk:
     return Chunk(id=f"{source}:{text}", text=text, source_id=source, chunk_index=0)
 
 
-def run(reply=PLAN, retrieve=lambda query: [chunk(query)]):
-    return asyncio.run(plan_and_retrieve("question", FakeClient(reply), retrieve))
+def found(query):
+    return [chunk(query)]
 
 
-def test_returns_the_passages_of_each_step():
-    research = run()
-
-    assert research.question == "question"
-    assert [(step.query, step.passages) for step in research.steps] == [
-        ("python version", (chunk("python version"),)),
-        ("local development", (chunk("local development"),)),
-    ]
+def ask(client, retrieve=found, max_queries=3) -> str:
+    return asyncio.run(
+        ask_multi_agent("question", client, retrieve, PromptConfig(), max_queries=max_queries)
+    )
 
 
-def test_passages_of_all_steps_have_no_duplicates():
-    research = run(retrieve=lambda query: [chunk("shared"), chunk(query)])
+def run(plan=PLAN, retrieve=found, answer="answer"):
+    return ask(FakeClient(plan, answer), retrieve)
 
-    assert [c.text for c in research.passages] == [
-        "shared",
-        "python version",
-        "local development",
-    ]
+
+def executor_prompt(retrieve) -> str:
+    client = FakeClient(PLAN, "answer")
+    ask(client, retrieve)
+    return client.requests[1][0][-1].text
+
+
+def test_one_question_runs_through_all_three_roles():
+    client = FakeClient(PLAN, "  Python 3.13 (a.md).  ")
+    searched = []
+
+    def retrieve(query):
+        searched.append(query)
+        return [chunk(f"about {query}")]
+
+    assert ask(client, retrieve) == "Python 3.13 (a.md)."
+    assert searched == ["python version", "local development"]
+    assert len(client.requests) == 2
+
+
+def test_executor_gets_the_passages_their_sources_and_the_question():
+    prompt = executor_prompt(lambda query: [chunk(f"about {query}", "guide.md")])
+
+    assert "guide.md" in prompt
+    assert "about python version" in prompt
+    assert "about local development" in prompt
+    assert prompt.endswith("Question: question")
+
+
+def test_executor_gets_each_passage_once():
+    prompt = executor_prompt(lambda query: [chunk("shared"), chunk(f"about {query}")])
+
+    assert prompt.count("shared") == 1
 
 
 def test_same_text_from_two_sources_is_kept():
-    research = run(retrieve=lambda query: [chunk("same", "a.md"), chunk("same", "b.md")])
+    prompt = executor_prompt(lambda query: [chunk("same", "a.md"), chunk("same", "b.md")])
 
-    assert [c.source_id for c in research.passages] == ["a.md", "b.md"]
+    assert "a.md" in prompt
+    assert "b.md" in prompt
 
 
-def test_planner_makes_one_call_with_the_response_format():
-    client = FakeClient(PLAN)
+def test_planner_is_given_the_query_limit():
+    client = FakeClient('{"queries": ["a"]}', "answer")
 
-    asyncio.run(plan_and_retrieve("question", client, lambda query: [chunk(query)]))
+    ask(client, max_queries=2)
 
-    [(messages, options)] = client.requests
+    messages, options = client.requests[0]
     assert messages[-1].text == "question"
-    assert options["response_format"] is Plan
+    assert options["response_format"].model_json_schema()["properties"]["queries"]["maxItems"] == 2
+
+
+def test_more_queries_than_the_limit_raises():
+    with pytest.raises(AgentError, match="invalid plan"):
+        ask(FakeClient(PLAN), max_queries=1)
+
+
+@pytest.mark.parametrize("value", [0, 4])
+def test_query_limit_outside_1_to_3_is_rejected(value):
+    with pytest.raises(ValueError):
+        AgentConfig(max_queries=value)
+
+
+@pytest.mark.parametrize("answer", ["", "  \n "])
+def test_empty_answer_raises(answer):
+    with pytest.raises(AgentError, match="empty answer"):
+        run(answer=answer)
+
+
+@pytest.mark.parametrize(
+    "replies", [(TimeoutError(),), (PLAN, TimeoutError())], ids=["planner", "executor"]
+)
+def test_failed_model_request_raises(replies):
+    with pytest.raises(AgentError, match=r"model request failed \(TimeoutError\)$"):
+        ask(FakeClient(*replies))
 
 
 @pytest.mark.parametrize(
@@ -91,11 +143,6 @@ def test_invalid_plan_raises_without_searching(reply):
     assert searched == []
 
 
-def test_failed_model_request_raises():
-    with pytest.raises(AgentError, match=r"model request failed \(TimeoutError\)$"):
-        run(TimeoutError())
-
-
 def test_failed_search_raises_on_one_line():
     def failing(query):
         raise ConnectionError("database\n  is down")
@@ -110,6 +157,6 @@ def test_no_passages_at_all_raises():
 
 
 def test_one_step_without_passages_is_accepted():
-    research = run(retrieve=lambda query: [chunk(query)] if query == "python version" else [])
+    retrieve = lambda query: [chunk(query)] if query == "python version" else []  # noqa: E731
 
-    assert [len(step.passages) for step in research.steps] == [1, 0]
+    assert run(retrieve=retrieve) == "answer"

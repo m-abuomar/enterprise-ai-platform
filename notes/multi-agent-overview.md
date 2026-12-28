@@ -116,3 +116,13 @@ Tokens are input tokens for both model calls.
   the passages of each query. The executor is not built yet.
 - `Research.passages` is the list of all steps with duplicates removed.
 - A query that finds nothing is accepted when another query finds passages.
+
+## Build (3.2.4)
+
+- The executor answers from `Research.passages`, formatted with `llm.prompt`, and is told to name
+  the source file. The retriever now sends `Research` to it.
+- `ask_multi_agent` replaces `plan_and_retrieve` and returns the answer.
+- Command: `make multi-agent-ask QUESTION="..."` (`eai.scripts.multi_agent_ask`).
+- `agent.max_queries` (1 to 3, default 3) sets the planner's limit, in its instructions and in the
+  response format. The workflow step count stays fixed in code, because the graph has a fixed shape.
+- A cut-off answer still passes the checks (see Open points for the build).
