@@ -489,8 +489,8 @@ correctness. The framework choice, tests and measurements are in
 
 ## Multi-agent graph (Story 3.2)
 
-A planner writes search queries, a retriever runs the project's search for each of them, and an
-executor answers from the passages found.
+A planner adds search queries to the question, a retriever runs the project's search for the
+question and each of them, and an executor answers from the passages found.
 
 ```bash
 make up
@@ -498,7 +498,8 @@ make multi-agent-ask QUESTION="Git commands leave files owned by root"
 ```
 
 It uses the same provider, model and retrieval settings as `make agent-ask`, with two model calls
-per question. `agent.max_queries` in `config.yml` limits the planner's queries (1 to 3). An
+per question. `agent.max_queries` in `config.yml` limits the searches, the question included
+(1 to 3); at 1 the planner makes no model call. An
 invalid plan, a failed model request or search, no passages or an empty answer end in an error.
 Answers are not yet evaluated for correctness. The design is in `notes/multi-agent-overview.md`.
 
