@@ -23,7 +23,7 @@ class LLMProvider(ABC):
 
         `prompt` carries the settings from config.llm.prompt; None means the defaults.
         """
-        return self.generate(_build_grounded_prompt(question, documents, metadatas, prompt))
+        return self.generate(build_grounded_prompt(question, documents, metadatas, prompt))
 
 
 # Filled on the first lookup, which imports the plugin modules (see eai.registry). Each one
@@ -64,7 +64,7 @@ def format_context(passages: list[tuple[str, str]], prompt: PromptConfig) -> str
     )
 
 
-def _build_grounded_prompt(
+def build_grounded_prompt(
     question: str,
     documents: list[str],
     metadatas: list[dict],

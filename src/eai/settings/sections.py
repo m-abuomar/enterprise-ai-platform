@@ -83,6 +83,8 @@ class AgentConfig(BaseModel):
     # The run fails when the model uses this many tool rounds; one search is required, so 2 is
     # the lowest value that can succeed.
     max_tool_rounds: int = Field(default=3, ge=2)
+    # The most search queries the planner of the multi-agent graph may write.
+    max_queries: int = Field(default=3, ge=1, le=3)
 
 
 class RetrievalMode(str, Enum):

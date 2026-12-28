@@ -1,38 +1,48 @@
-"""Planner and retriever on a Microsoft Agent Framework graph (Story 3.2.3).
+"""Planner, retriever and executor on a Microsoft Agent Framework graph (Story 3.2).
 
-The planner turns the question into 1 to 3 search queries with one model call; the retriever
-runs the project's retrieval for each of them, without a model. The design is in
-notes/multi-agent-overview.md. A run that cannot give a plan and passages raises AgentError.
+The planner turns the question into search queries with one model call; the retriever runs the
+project's retrieval for each of them, without a model; the executor answers from those passages
+with a second model call. The design is in notes/multi-agent-overview.md. A run that cannot give
+an answer raises AgentError.
 """
 
 from dataclasses import dataclass
 
 from agent_framework import (
     Agent,
+    AgentResponse,
     BaseChatClient,
     Executor,
     WorkflowBuilder,
     WorkflowContext,
     handler,
 )
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, create_model
 
 from eai.agents.search_agent import AgentError, Retrieve
 from eai.chunking.base import Chunk
+from eai.llm.base import build_grounded_prompt
+from eai.settings import PromptConfig
 from eai.text import one_line
 
-MAX_QUERIES = 3
-_MAX_SUPERSTEPS = 2  # one each for the planner and the retriever
-PLANNER_INSTRUCTIONS = (
-    f"Write 1 to {MAX_QUERIES} short search queries that find the information needed to "
-    "answer the question. Do not answer the question yourself."
-)
+_MAX_SUPERSTEPS = 3  # one each for the planner, the retriever and the executor
 
 
-class Plan(BaseModel):
+def planner_instructions(max_queries: int) -> str:
+    wanted = (
+        f"1 to {max_queries} short search queries that find"
+        if max_queries > 1
+        else "1 short search query that finds"
+    )
+    return (
+        f"Write {wanted} the information needed to answer the question. "
+        "Do not answer the question yourself."
+    )
+
+
+def plan_format(max_queries: int) -> type[BaseModel]:
     """The planner's reply; also sent to the model as its response format."""
-
-    queries: list[str] = Field(min_length=1, max_length=MAX_QUERIES)
+    return create_model("Plan", queries=(list[str], Field(min_length=1, max_length=max_queries)))
 
 
 @dataclass(frozen=True)
@@ -68,11 +78,11 @@ class Research:
         return tuple(unique.values())
 
 
-def parse_plan(text: str) -> tuple[str, ...]:
+def parse_plan(text: str, plan_model: type[BaseModel]) -> tuple[str, ...]:
     """Returns the queries of the planner's reply, or raises AgentError."""
     invalid = f"The planner returned an invalid plan: {one_line(text)[:200]!r}"
     try:
-        queries = Plan.model_validate_json(text).queries
+        queries = plan_model.model_validate_json(text).queries
     except ValidationError as error:
         raise AgentError(invalid) from error
     if not all(query.strip() for query in queries):
@@ -80,26 +90,32 @@ def parse_plan(text: str) -> tuple[str, ...]:
     return tuple(query.strip() for query in queries)
 
 
+async def _run_model(agent: Agent, prompt: str) -> AgentResponse:
+    """One model call; a failed request becomes an AgentError on one line."""
+    try:
+        return await agent.run(prompt)
+    except Exception as error:
+        # A timeout has a type but often no message.
+        cause = error.__cause__ or error
+        detail = f": {one_line(cause)}" if str(cause) else ""
+        raise AgentError(f"The model request failed ({type(cause).__name__}){detail}") from error
+
+
 class Planner(Executor):
-    def __init__(self, client: BaseChatClient, temperature: float):
+    def __init__(self, client: BaseChatClient, temperature: float, max_queries: int):
         super().__init__(id="planner")
+        self._plan_format = plan_format(max_queries)
         self._agent = Agent(
             client,
-            PLANNER_INSTRUCTIONS,
-            default_options={"temperature": temperature, "response_format": Plan},
+            planner_instructions(max_queries),
+            default_options={"temperature": temperature, "response_format": self._plan_format},
         )
 
     @handler
     async def plan(self, question: str, ctx: WorkflowContext[PlannedSearch]) -> None:
-        try:
-            response = await self._agent.run(question)
-        except Exception as error:
-            # A timeout has a type but often no message.
-            cause = error.__cause__ or error
-            detail = f": {one_line(cause)}" if str(cause) else ""
-            message = f"The model request failed ({type(cause).__name__}){detail}"
-            raise AgentError(message) from error
-        await ctx.send_message(PlannedSearch(question, parse_plan(response.text)))
+        response = await _run_model(self._agent, question)
+        queries = parse_plan(response.text, self._plan_format)
+        await ctx.send_message(PlannedSearch(question, queries))
 
 
 class Retriever(Executor):
@@ -108,7 +124,7 @@ class Retriever(Executor):
         self._retrieve = retrieve
 
     @handler
-    async def search(self, plan: PlannedSearch, ctx: WorkflowContext[None, Research]) -> None:
+    async def search(self, plan: PlannedSearch, ctx: WorkflowContext[Research]) -> None:
         steps = []
         for query in plan.queries:
             try:
@@ -121,24 +137,54 @@ class Retriever(Executor):
                 "The search returned nothing: the index is empty or the doc_type filter "
                 "matched no chunks."
             )
-        await ctx.yield_output(Research(plan.question, tuple(steps)))
+        await ctx.send_message(Research(plan.question, tuple(steps)))
 
 
-async def plan_and_retrieve(
+class Answerer(Executor):
+    """The executor role: answers from the retrieved passages with the llm.prompt template."""
+
+    def __init__(self, client: BaseChatClient, temperature: float, prompt: PromptConfig):
+        super().__init__(id="executor")
+        self._prompt = prompt
+        # No instructions: the template carries them, as for the plain query and the MCP ask.
+        self._agent = Agent(client, default_options={"temperature": temperature})
+
+    @handler
+    async def answer(self, research: Research, ctx: WorkflowContext[None, str]) -> None:
+        passages = research.passages
+        prompt = build_grounded_prompt(
+            research.question,
+            [c.text for c in passages],
+            [{"source": c.source_id} for c in passages],
+            self._prompt,
+        )
+        response = await _run_model(self._agent, prompt)
+        text = response.text.strip()
+        if not text:
+            raise AgentError("The executor returned an empty answer.")
+        await ctx.yield_output(text)
+
+
+async def ask_multi_agent(
     question: str,
     client: BaseChatClient,
     retrieve: Retrieve,
+    prompt: PromptConfig,
     temperature: float = 0,
-) -> Research:
-    """Returns the plan and the passages of each step, or raises AgentError."""
-    planner = Planner(client, temperature)
+    *,
+    max_queries: int,
+) -> str:
+    """Returns the answer of the three roles, or raises AgentError."""
+    planner = Planner(client, temperature, max_queries)
     retriever = Retriever(retrieve)
+    answerer = Answerer(client, temperature, prompt)
     # A new workflow for each question, so nothing is carried over.
     workflow = (
         WorkflowBuilder(
-            start_executor=planner, max_iterations=_MAX_SUPERSTEPS, output_from=[retriever]
+            start_executor=planner, max_iterations=_MAX_SUPERSTEPS, output_from=[answerer]
         )
         .add_edge(planner, retriever)
+        .add_edge(retriever, answerer)
         .build()
     )
     try:
@@ -149,5 +195,5 @@ async def plan_and_retrieve(
         raise AgentError(f"The workflow failed: {one_line(error)}") from error
     outputs = result.get_outputs()
     if not outputs:
-        raise AgentError("The workflow produced no result.")
+        raise AgentError("The workflow produced no answer.")
     return outputs[0]

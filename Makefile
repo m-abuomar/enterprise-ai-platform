@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask multi-agent-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -22,6 +22,7 @@ help:
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  agent-ask     - Ask the agent a question; it calls the search itself (usage: make agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
+	@echo "  multi-agent-ask - Ask the planner, retriever and executor (usage: make multi-agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
 	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  persistence-check - Prove the Chroma volume survives a container recreate"
@@ -119,6 +120,13 @@ agent-ask:
 	fi
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.agent_ask --question "$(QUESTION)"
+multi-agent-ask:
+	@if [ -z "$(QUESTION)" ]; then \
+		echo "Error: QUESTION not set. Usage: make multi-agent-ask QUESTION=\"your question\""; \
+		exit 1; \
+	fi
+	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
+		app python -m eai.scripts.multi_agent_ask --question "$(QUESTION)"
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.rag.rag_eval $(ARGS)

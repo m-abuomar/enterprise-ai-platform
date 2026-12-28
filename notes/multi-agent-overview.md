@@ -116,3 +116,22 @@ Tokens are input tokens for both model calls.
   the passages of each query. The executor is not built yet.
 - `Research.passages` is the list of all steps with duplicates removed.
 - A query that finds nothing is accepted when another query finds passages.
+
+## Build (3.2.4)
+
+- The executor answers from `Research.passages` with the `llm.prompt` template, as the plain query
+  and the MCP `ask` tool do, not with the lab prototype's instructions. The retriever now sends
+  `Research` to it. The lab results above used the prototype's prompt.
+- `ask_multi_agent` replaces `plan_and_retrieve` and returns the answer.
+- Command: `make multi-agent-ask QUESTION="..."` (`eai.scripts.multi_agent_ask`).
+- `agent.max_queries` (1 to 3, default 3) sets the planner's limit, in its instructions and in the
+  response format. The workflow step count stays fixed in code, because the graph has a fixed shape.
+- A cut-off answer still passes the checks (see Open points for the build).
+
+First real runs (2026-12-28, llama3.2, "Git commands leave files owned by root"):
+
+- `make multi-agent-ask` answered with only a file name; no check caught it. Cause not known.
+- A second run gave the cause but not the `chown` fix. A direct model call with the same 7
+  passages gave the same answer.
+- A single search with the question (5 passages) gave the cause and the fix.
+- The three planned queries were all about changing file ownership.

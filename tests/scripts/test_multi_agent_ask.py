@@ -1,0 +1,50 @@
+import pytest
+
+from eai.agents.search_agent import AgentError
+from eai.scripts import multi_agent_ask
+from eai.settings import AppConfig
+
+
+class Adapter:
+    def __init__(self, error: Exception | None = None):
+        self.error = error
+
+    def connect(self):
+        if self.error:
+            raise self.error
+
+
+def patch(monkeypatch, adapter, outcome="answer"):
+    async def ask(*args, **kwargs):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(multi_agent_ask.AppConfig, "load", lambda: AppConfig())
+    monkeypatch.setattr(multi_agent_ask, "get_embedding_provider_from_config", lambda config: None)
+    monkeypatch.setattr(multi_agent_ask, "get_adapter", lambda *args, **kwargs: adapter)
+    monkeypatch.setattr(multi_agent_ask, "build_client", lambda config: None)
+    monkeypatch.setattr(multi_agent_ask, "build_retrieve", lambda adapter, config: None)
+    monkeypatch.setattr(multi_agent_ask, "ask_multi_agent", ask)
+
+
+def test_prints_the_answer(monkeypatch, capsys):
+    patch(monkeypatch, Adapter())
+
+    multi_agent_ask.main(["--question", "q"])
+
+    assert capsys.readouterr().out == "answer\n"
+
+
+def test_agent_error_exits_with_one_line(monkeypatch):
+    patch(monkeypatch, Adapter(), AgentError("The executor returned an empty answer."))
+
+    with pytest.raises(SystemExit, match="^Error: The executor returned an empty answer.$"):
+        multi_agent_ask.main(["--question", "q"])
+
+
+def test_unreachable_database_exits_with_one_line(monkeypatch):
+    patch(monkeypatch, Adapter(ValueError("Could not\n connect")))
+
+    with pytest.raises(SystemExit, match="ValueError: Could not connect"):
+        multi_agent_ask.main(["--question", "q"])
