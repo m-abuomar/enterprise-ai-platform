@@ -35,27 +35,30 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 
 | Role | Input | Output | Uses a model | Tools |
 |---|---|---|---|---|
-| Planner | | | | |
-| Retriever | | | | |
-| Executor | | | | |
+| Planner | The question | 1 to 3 search queries | Yes (call 1) | None |
+| Retriever | The search queries | Ranked passages with sources, duplicates removed | No | None; calls the existing retrieval |
+| Executor | The question and the passages | An answer from the passages only, naming the sources | Yes (call 2) | None |
 
 ## Limits and errors
 
-- Step limit:
-- Failed search or tool call:
-- Empty or invalid plan:
-- Model request fails:
+- Step limit: at most 3 queries, one pass, no retry loop.
+- Failed search or tool call: the run ends with `AgentError`; if every search returns nothing, the same.
+- Empty or invalid plan: the run ends with `AgentError`.
+- Model request fails: the run ends with `AgentError` on one line.
 
 ## Cost on the VM
 
-- Model calls per question (now 2):
-- Memory:
+- Model calls per question (now 2): 2.
+- Memory: not measured. The single agent peaked at 471 MiB, with 395 MiB of swap. More passages make a longer prompt.
 
 ## Decision (draft)
 
-- Chosen option:
-- Reason:
+- Chosen option: own graph with `WorkflowBuilder`; no checkpoints in the first version.
+- Reason: fixed order, a retriever without a model and no new package.
 
 ## To try in 3.2.2
 
--
+- Run the three executors with a fake model.
+- Get a valid plan from llama3.2 and Granite micro.
+- Test an invalid plan, a failed search and empty results.
+- Compare answers, prompt length, time and memory with the single agent.
