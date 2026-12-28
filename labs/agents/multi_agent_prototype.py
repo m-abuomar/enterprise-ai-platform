@@ -9,7 +9,6 @@ fake needs no model and no index. multi and single use the provider in the confi
 """
 
 import asyncio
-import json
 import sys
 import time
 from pathlib import Path
@@ -28,6 +27,7 @@ from agent_framework import (
     WorkflowContext,
     handler,
 )
+from pydantic import BaseModel, Field, ValidationError
 
 from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
 from eai.embeddings.base import get_embedding_provider_from_config
@@ -45,7 +45,7 @@ MAX_QUERIES = 3
 MAX_STEPS = 3  # one superstep each for the planner, the retriever and the executor
 PLANNER_INSTRUCTIONS = (
     f"Write 1 to {MAX_QUERIES} short search queries that find the information needed to "
-    "answer the question. Reply with a JSON array of strings and nothing else."
+    "answer the question. Do not answer the question yourself."
 )
 EXECUTOR_INSTRUCTIONS = (
     "Answer the question using only the passages, and name the source file. "
@@ -66,24 +66,28 @@ class CallLog(ChatMiddleware):
         self.calls[-1] = usage.get("input_token_count")
 
 
+class Plan(BaseModel):
+    """The planner's reply; also sent to the model as its response format."""
+
+    queries: list[str] = Field(min_length=1, max_length=MAX_QUERIES)
+
+
 def parse_plan(text: str) -> list[str]:
+    invalid = f"The planner returned an invalid plan: {one_line(text)[:200]!r}"
     try:
-        plan = json.loads(text)
-    except json.JSONDecodeError:
-        plan = None
-    if (
-        not isinstance(plan, list)
-        or not 1 <= len(plan) <= MAX_QUERIES
-        or not all(isinstance(q, str) and q.strip() for q in plan)
-    ):
-        raise AgentError(f"The planner returned an invalid plan: {one_line(text)[:200]!r}")
-    return plan
+        queries = Plan.model_validate_json(text).queries
+    except ValidationError as error:
+        raise AgentError(invalid) from error
+    if not all(query.strip() for query in queries):
+        raise AgentError(invalid)
+    return queries
 
 
-async def run_model(client, log, instructions, prompt, temperature) -> str:
-    agent = Agent(
-        client, instructions, default_options={"temperature": temperature}, middleware=[log]
-    )
+async def run_model(client, log, instructions, prompt, temperature, response_format) -> str:
+    options = {"temperature": temperature}
+    if response_format:
+        options["response_format"] = response_format
+    agent = Agent(client, instructions, default_options=options, middleware=[log])
     return (await agent.run(prompt)).text.strip()
 
 
@@ -95,7 +99,7 @@ class Planner(Executor):
     @handler
     async def plan(self, question: str, ctx: WorkflowContext[list]) -> None:
         ctx.set_state("question", question)
-        text = await self.ask_model(PLANNER_INSTRUCTIONS, question)
+        text = await self.ask_model(PLANNER_INSTRUCTIONS, question, Plan)
         print(f"  plan: {one_line(text)[:200]}")
         await ctx.send_message(parse_plan(text))
 
@@ -137,9 +141,9 @@ class Answerer(Executor):
 
 
 async def ask_multi(question, client, log, retrieve, temperature=0, max_steps=MAX_STEPS) -> str:
-    async def ask_model(instructions, prompt):
+    async def ask_model(instructions, prompt, response_format=None):
         try:
-            return await run_model(client, log, instructions, prompt, temperature)
+            return await run_model(client, log, instructions, prompt, temperature, response_format)
         except Exception as error:
             raise AgentError(f"The model request failed: {one_line(error)}") from error
 
@@ -186,12 +190,12 @@ def fake_cases() -> None:
     def broken(query):
         raise ConnectionError("database is down")
 
-    plan = '["python version", "local development"]'
+    plan = '{"queries": ["python version", "local development"]}'
     answer = "Python 3.13 (a.md)."
     cases = {
         "valid plan": ((plan, answer), found, MAX_STEPS),
         "plan is not JSON": (("Search for Python.",), found, MAX_STEPS),
-        "plan has 4 queries": (('["a", "b", "c", "d"]',), found, MAX_STEPS),
+        "plan has 4 queries": (('{"queries": ["a", "b", "c", "d"]}',), found, MAX_STEPS),
         "failed search": ((plan,), broken, MAX_STEPS),
         "empty results": ((plan,), lambda query: [], MAX_STEPS),
         "empty answer": ((plan, ""), found, MAX_STEPS),
