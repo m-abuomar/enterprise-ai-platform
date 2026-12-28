@@ -51,10 +51,11 @@ Story 3.2: design a planner, retriever and executor on Microsoft Agent Framework
 - Model calls per question (now 2): 2.
 - Memory: not measured. The single agent peaked at 471 MiB, with 395 MiB of swap. More passages make a longer prompt.
 
-## Decision (draft)
+## Decision
 
 - Chosen option: own graph with `WorkflowBuilder`; no checkpoints in the first version.
 - Reason: fixed order, a retriever without a model and no new package.
+- Agreed on 2026-12-28; to be confirmed by the 3.2.2 lab.
 
 ## To try in 3.2.2
 
