@@ -14,6 +14,7 @@ from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
 
 from eai.agents.cloudflare_tool_calls import add_missing_content, fix_tool_arguments
+from eai.chunking.base import Chunk
 from eai.llm.base import format_context
 from eai.llm.providers.cloudflare import API_BASE
 from eai.rag.query import retrieve_chunks
@@ -29,15 +30,18 @@ INSTRUCTIONS = (
 TOOL_DESCRIPTION = "Search the project's documents and return the most relevant passages."
 
 Search = Callable[[str], str]
+Retrieve = Callable[[str], list[Chunk]]
 
 
 class AgentError(RuntimeError):
     """The agent run produced no answer that can be trusted."""
 
 
-def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
-    def search(query: str) -> str:
-        chunks = retrieve_chunks(
+def build_retrieve(adapter: VectorDBAdapter, config: AppConfig) -> Retrieve:
+    """The project's retrieval with the settings of config.yml."""
+
+    def retrieve(query: str) -> list[Chunk]:
+        return retrieve_chunks(
             adapter,
             query,
             config.retrieval.mode,
@@ -47,6 +51,15 @@ def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
             config.hybrid_search.candidate_depth,
             config.hybrid_search.rrf_k,
         )
+
+    return retrieve
+
+
+def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
+    retrieve = build_retrieve(adapter, config)
+
+    def search(query: str) -> str:
+        chunks = retrieve(query)
         return format_context([(c.source_id, c.text) for c in chunks], config.llm.prompt)
 
     return search
