@@ -1,9 +1,9 @@
 """Planner, retriever and executor on a Microsoft Agent Framework graph (Story 3.2).
 
-The planner turns the question into search queries with one model call; the retriever runs the
-project's retrieval for each of them, without a model; the executor answers from those passages
-with a second model call. The design is in notes/multi-agent-overview.md. A run that cannot give
-an answer raises AgentError.
+The planner adds search queries to the question with one model call; the retriever runs the
+project's retrieval for the question and each of them, without a model; the executor answers from
+those passages with a second model call. The design is in notes/multi-agent-overview.md. A run that
+cannot give an answer raises AgentError.
 """
 
 from dataclasses import dataclass
@@ -102,20 +102,31 @@ async def _run_model(agent: Agent, prompt: str) -> AgentResponse:
 
 
 class Planner(Executor):
+    """Sends the question as the first search, followed by the queries the model adds.
+
+    max_queries counts the question; at 1 the model is not called.
+    """
+
     def __init__(self, client: BaseChatClient, temperature: float, max_queries: int):
         super().__init__(id="planner")
-        self._plan_format = plan_format(max_queries)
-        self._agent = Agent(
-            client,
-            planner_instructions(max_queries),
-            default_options={"temperature": temperature, "response_format": self._plan_format},
-        )
+        self._agent = None
+        planned = max_queries - 1
+        if planned:
+            self._plan_format = plan_format(planned)
+            self._agent = Agent(
+                client,
+                planner_instructions(planned),
+                default_options={"temperature": temperature, "response_format": self._plan_format},
+            )
 
     @handler
     async def plan(self, question: str, ctx: WorkflowContext[PlannedSearch]) -> None:
-        response = await _run_model(self._agent, question)
-        queries = parse_plan(response.text, self._plan_format)
-        await ctx.send_message(PlannedSearch(question, queries))
+        queries: tuple[str, ...] = ()
+        if self._agent:
+            response = await _run_model(self._agent, question)
+            queries = parse_plan(response.text, self._plan_format)
+        # First, so its passages lead the prompt: planned queries can lose the question's context.
+        await ctx.send_message(PlannedSearch(question, (question, *queries)))
 
 
 class Retriever(Executor):

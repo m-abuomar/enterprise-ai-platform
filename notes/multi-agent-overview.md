@@ -135,3 +135,26 @@ First real runs (2026-12-28, llama3.2, "Git commands leave files owned by root")
   passages gave the same answer.
 - A single search with the question (5 passages) gave the cause and the fix.
 - The three planned queries were all about changing file ownership.
+
+## Test and debug (3.2.5)
+
+The question is now searched first and the planner adds up to 2 queries. `agent.max_queries`
+counts the question; at 1 the planner makes no model call. The Roles table and Limits above are
+the 3.2.1 design.
+
+Tried before the change on 2026-12-29 (llama3.2), 9 golden set cases, 2 runs each:
+
+| Searches | Answers with the golden keyphrases, of 18 |
+|---|---|
+| 3 planned queries (before) | 9 |
+| 2 planned queries, then the question | 12 |
+| The question, then 2 planned queries | 14 |
+
+- Every variant retrieved the expected evidence in 16 of 18; the other 2 are the known failing
+  `python-version-local-dev`.
+- "Files owned by root": the `chown` passage was retrieved before the change too. The executor
+  left it out, so lost retrieval was not the cause. The order of the passages changes the answer.
+- 2 planned queries without the question answered with only a file name, so fewer queries alone
+  did not fix it.
+- `why-rag-exists` failed in every variant.
+- Passages are still not ranked again against the question.

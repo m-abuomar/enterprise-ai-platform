@@ -62,7 +62,7 @@ def test_one_question_runs_through_all_three_roles():
         return [chunk(f"about {query}")]
 
     assert ask(client, retrieve) == "Python 3.13 (a.md)."
-    assert searched == ["python version", "local development"]
+    assert searched == ["question", "python version", "local development"]
     assert len(client.requests) == 2
 
 
@@ -75,14 +75,20 @@ def test_executor_gets_the_passages_their_sources_and_the_question():
     assert "Question: question" in prompt
 
 
+def test_passages_of_the_question_come_first():
+    prompt = executor_prompt(lambda query: [chunk(f"about {query}")])
+
+    assert prompt.index("about question") < prompt.index("about python version")
+
+
 def test_executor_uses_the_configured_template():
     client = FakeClient('{"queries": ["a"]}', "answer")
     prompt = PromptConfig(template="Use {context} for {question}", source_format="{source}={text}")
 
-    asyncio.run(ask_multi_agent("why", client, found, prompt, max_queries=3))
+    asyncio.run(ask_multi_agent("why", client, lambda q: [chunk("x")], prompt, max_queries=3))
 
     [message] = client.requests[1][0]
-    assert message.text == "Use a.md=a for why"
+    assert message.text == "Use a.md=x for why"
 
 
 def test_executor_gets_each_passage_once():
@@ -101,7 +107,7 @@ def test_same_text_from_two_sources_is_kept():
 def test_planner_is_given_the_query_limit():
     client = FakeClient('{"queries": ["a"]}', "answer")
 
-    ask(client, max_queries=2)
+    ask(client, max_queries=3)
 
     messages, options = client.requests[0]
     assert messages[-1].text == "question"
@@ -110,7 +116,20 @@ def test_planner_is_given_the_query_limit():
 
 def test_more_queries_than_the_limit_raises():
     with pytest.raises(AgentError, match="invalid plan"):
-        ask(FakeClient(PLAN), max_queries=1)
+        ask(FakeClient(PLAN), max_queries=2)
+
+
+def test_a_limit_of_1_searches_only_the_question_without_a_plan():
+    client = FakeClient("answer")
+    searched = []
+
+    def retrieve(query):
+        searched.append(query)
+        return [chunk("x")]
+
+    assert ask(client, retrieve, max_queries=1) == "answer"
+    assert searched == ["question"]
+    assert len(client.requests) == 1
 
 
 @pytest.mark.parametrize("value", [0, 4])
@@ -140,7 +159,7 @@ def test_failed_model_request_raises(replies):
         "Search for Python.",
         f"```json\n{PLAN}\n```",
         '{"queries": []}',
-        '{"queries": ["a", "b", "c", "d"]}',
+        '{"queries": ["a", "b", "c"]}',
         '{"queries": ["a", "  "]}',
     ],
 )
