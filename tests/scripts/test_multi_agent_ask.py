@@ -48,3 +48,21 @@ def test_unreachable_database_exits_with_one_line(monkeypatch):
 
     with pytest.raises(SystemExit, match="ValueError: Could not connect"):
         multi_agent_ask.main(["--question", "q"])
+
+
+@pytest.mark.parametrize(("provider", "limit"), [("cloudflare", 512), ("ollama", None)])
+def test_the_output_limit_is_passed_on(monkeypatch, provider, limit):
+    patch(monkeypatch, Adapter())
+    config = AppConfig.model_validate({"llm": {"provider": provider}})
+    seen = {}
+
+    async def ask(*args, **kwargs):
+        seen.update(kwargs)
+        return "answer"
+
+    monkeypatch.setattr(multi_agent_ask.AppConfig, "load", lambda: config)
+    monkeypatch.setattr(multi_agent_ask, "ask_multi_agent", ask)
+
+    multi_agent_ask.main(["--question", "q"])
+
+    assert seen["max_tokens"] == limit
