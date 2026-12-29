@@ -119,14 +119,14 @@ agent-ask:
 		exit 1; \
 	fi
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
-		app python -m eai.scripts.agent_ask --question "$(QUESTION)"
+		app python -m eai.scripts.agents.agent_ask --question "$(QUESTION)"
 multi-agent-ask:
 	@if [ -z "$(QUESTION)" ]; then \
 		echo "Error: QUESTION not set. Usage: make multi-agent-ask QUESTION=\"your question\""; \
 		exit 1; \
 	fi
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
-		app python -m eai.scripts.multi_agent_ask --question "$(QUESTION)"
+		app python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)"
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.rag.rag_eval $(ARGS)

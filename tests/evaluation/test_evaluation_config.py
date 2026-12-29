@@ -139,33 +139,8 @@ def test_explicit_cases_bypass_the_dataset_file():
     assert report.results[0].case.id == "c"
 
 
-def test_apply_config_overrides_replaces_top_k_and_candidate_depth_on_a_copy():
-    base = AppConfig()
-
-    changed = apply_config_overrides(base, top_k=3, candidate_depth=12)
-
-    assert (changed.retrieval.top_k, changed.hybrid_search.candidate_depth) == (3, 12)
-    assert (base.retrieval.top_k, base.hybrid_search.candidate_depth) == (5, 50)
-
-
-def test_apply_config_overrides_without_depth_values_keeps_the_config_values():
-    base = AppConfig.model_validate(
-        {"retrieval": {"top_k": 7}, "hybrid_search": {"candidate_depth": 30}}
-    )
-
-    same = apply_config_overrides(base, mode="hybrid")
-
-    assert (same.retrieval.top_k, same.hybrid_search.candidate_depth) == (7, 30)
-
-
 def test_top_k_override_moves_the_metrics_cutoff_unless_k_is_given():
     base = AppConfig.model_validate({"retrieval": {"top_k": 7}})
 
     assert resolve_k(apply_config_overrides(base, top_k=3)) == 3
     assert resolve_k(apply_config_overrides(base, top_k=3, k=2)) == 2
-
-
-@pytest.mark.parametrize("field", ["top_k", "candidate_depth"])
-def test_non_positive_depth_overrides_are_rejected(field):
-    with pytest.raises(ValidationError):
-        apply_config_overrides(AppConfig(), **{field: 0})

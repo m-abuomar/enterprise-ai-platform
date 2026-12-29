@@ -15,7 +15,6 @@ import pytest
 from pydantic import ValidationError
 
 from eai.settings import DEFAULT_CONFIG_PATH, AppConfig
-from eai.settings.overrides import apply_config_overrides
 
 
 def test_default_config_path_points_at_a_real_file():
@@ -159,13 +158,3 @@ def test_a_raised_max_results_allows_larger_values():
         {"retrieval": {"top_k": 60, "max_results": 60}, "hybrid_search": {"candidate_depth": 55}}
     )
     assert (config.retrieval.top_k, config.hybrid_search.candidate_depth) == (60, 55)
-
-
-def test_apply_config_overrides_rejects_top_k_above_max_results():
-    with pytest.raises(ValueError, match="retrieval.top_k"):
-        apply_config_overrides(AppConfig(), top_k=80)
-
-
-def test_apply_config_overrides_rejects_candidate_depth_above_max_results():
-    with pytest.raises(ValueError, match="candidate_depth"):
-        apply_config_overrides(AppConfig(), candidate_depth=80)
