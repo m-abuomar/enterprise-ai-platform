@@ -67,6 +67,8 @@ class PromptConfig(BaseModel):
 
 # The limit for one answer. Without one, Workers AI stops granite micro at 256 tokens.
 DEFAULT_MAX_TOKENS = 512
+# Seconds one model call may take: llm.timeout, and every model client built without one.
+DEFAULT_MODEL_TIMEOUT = 120
 
 
 class LLMConfig(BaseModel):
@@ -76,7 +78,7 @@ class LLMConfig(BaseModel):
     keep_alive: int | str = 0  # 0 = unload after each call; e.g. "10m" keeps the model loaded
     # Seconds one model call may take. The Ollama client has no limit without it, and
     # the Cloudflare provider applies it to each blocking socket operation.
-    timeout: float = Field(default=120, gt=0)
+    timeout: float = Field(default=DEFAULT_MODEL_TIMEOUT, gt=0)
     # The most tokens one reply may have. Sent to Cloudflare only; Ollama keeps its own limit.
     max_tokens: int = Field(default=DEFAULT_MAX_TOKENS, gt=0)
     prompt: PromptConfig = Field(default_factory=PromptConfig)

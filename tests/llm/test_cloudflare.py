@@ -246,3 +246,9 @@ def test_llm_config_timeout_reaches_the_cloudflare_provider(monkeypatch):
     provider = get_llm_provider_from_config(config)
 
     assert provider.timeout == 33
+
+
+def test_cloudflare_provider_has_the_default_timeout(calls):
+    make().generate("p")
+
+    assert calls[0]["timeout"] == 120

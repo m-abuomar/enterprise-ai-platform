@@ -27,19 +27,26 @@ from __future__ import annotations
 import ollama
 
 from eai.embeddings.base import EMBEDDING_PROVIDERS, EmbeddingProvider
-from eai.settings import DeploymentSettings
+from eai.settings import DEFAULT_MODEL_TIMEOUT, DeploymentSettings
 
 # nomic-embed-text's known output size — confirmed in 1.2.2 via both
 # a live API call and Ollama's own /api/tags metadata
 _NOMIC_EMBED_TEXT_DIMENSION = 768
+# Texts per request, so the timeout applies to a small batch and not to a whole corpus.
+_BATCH_SIZE = 64
 
 
 @EMBEDDING_PROVIDERS.register("ollama")
 class OllamaEmbeddings(EmbeddingProvider):
-    def __init__(self, model_name: str = "nomic-embed-text", host: str | None = None):
+    def __init__(
+        self,
+        model_name: str = "nomic-embed-text",
+        host: str | None = None,
+        timeout: float = DEFAULT_MODEL_TIMEOUT,
+    ):
         self.model_name = model_name
         resolved_host = host or DeploymentSettings().ollama_host
-        self._client = ollama.Client(host=resolved_host)
+        self._client = ollama.Client(host=resolved_host, timeout=timeout)
         self._dimension = (
             _NOMIC_EMBED_TEXT_DIMENSION
             if model_name == "nomic-embed-text"
@@ -58,7 +65,7 @@ class OllamaEmbeddings(EmbeddingProvider):
         return self._dimension
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Single request via /api/embed — genuinely batched, not a
+        """One /api/embed request per _BATCH_SIZE texts — genuinely batched, not a
         loop over the single-prompt /api/embeddings endpoint (see
         module docstring for the 1.2.4 change from the earlier
         loop-based version).
@@ -71,11 +78,15 @@ class OllamaEmbeddings(EmbeddingProvider):
         skip-and-log, which would need the caller to separately notice
         something got silently skipped.
         """
-        try:
-            response = self._client.embed(model=self.model_name, input=texts)
-        except Exception as e:
-            raise RuntimeError(
-                f"Ollama embedding call failed (model={self.model_name!r}, "
-                f"batch_size={len(texts)}): {e}"
-            ) from e
-        return response["embeddings"]
+        embeddings: list[list[float]] = []
+        for start in range(0, len(texts), _BATCH_SIZE):
+            batch = texts[start : start + _BATCH_SIZE]
+            try:
+                response = self._client.embed(model=self.model_name, input=batch)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Ollama embedding call failed (model={self.model_name!r}, "
+                    f"batch_size={len(batch)}): {e}"
+                ) from e
+            embeddings.extend(response["embeddings"])
+        return embeddings
