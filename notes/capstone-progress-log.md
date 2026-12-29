@@ -673,7 +673,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 - **3.2.2 (Lab)**: prototype in `labs/agents/multi_agent_prototype.py`. The design is confirmed, with a fixed response format for the planner. Results and open points are in `notes/multi-agent-overview.md`. PR #226, CI 1034 passed, 7 skipped, 1 xfailed in 554.11 s.
 - **3.2.3 (Build)**: the planner and the retriever in `src/eai/agents/multi_agent.py`, tested with a fake model. PR #227, CI 1048 passed, 7 skipped, 1 xfailed in 384.26 s.
 - **3.2.4 (Build)**: the executor, `make multi-agent-ask` and `agent.max_queries`; tested with a fake model. PR #229, CI 1059 passed, 7 skipped, 1 xfailed in 319.81 s.
-- **3.2.5 (Test)**: the multi-agent graph searches the question first, then the planner's queries; golden set results are in `notes/multi-agent-overview.md`. PR #231, CI 1061 passed, 7 skipped, 1 xfailed in 471.36 s.
+- **3.2.5 (Test)**: the multi-agent graph searches the question first, then the planner's queries; golden set results are in `notes/multi-agent-overview.md`. PR #231, CI 1061 passed, 7 skipped, 1 xfailed in 471.36 s. PR #232, CI 1075 passed, 7 skipped, 1 xfailed in 391.16 s.
 
 ## Workflow patterns established (apply going forward)
 
