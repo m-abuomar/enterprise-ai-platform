@@ -68,6 +68,22 @@ def test_empty_search_result_raises():
         ask(1, lambda query: "")
 
 
+def test_answer_that_only_names_a_source_raises(monkeypatch):
+    async def reply(self, *, messages, stream, options, **kwargs):
+        if any(c.type == "function_result" for m in messages for c in m.contents):
+            content = Content.from_text("dev-environment.md")
+        else:
+            content = Content.from_function_call(
+                call_id="call-1", name="search_docs", arguments={"query": "q"}
+            )
+        return ChatResponse(messages=[Message(role="assistant", contents=[content])])
+
+    monkeypatch.setattr(FakeClient, "_inner_get_response", reply)
+
+    with pytest.raises(AgentError, match="only names its sources"):
+        ask(1)
+
+
 def test_one_empty_search_of_two_is_accepted():
     passages = iter(["", "passage"])
 

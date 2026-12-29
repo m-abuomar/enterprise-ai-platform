@@ -15,6 +15,8 @@ from typing import TypedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from eai.text import answer_problem
+
 DOC_TYPES = ("primary", "meta")
 
 
@@ -139,6 +141,8 @@ def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskR
             doc_type="" if doc_type is None else doc_type,
             config=config,
         )
+        if problem := answer_problem(result["answer"]):
+            raise ToolError(problem)
         return {
             "answer": result["answer"],
             "sources": list(result["sources"]),

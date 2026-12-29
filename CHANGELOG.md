@@ -295,6 +295,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- The single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query` report an answer that is empty or only names source files as an error instead of returning it (3.2.5)
 - The multi-agent graph searches the question itself before the planner's queries, so the question's passages lead the prompt; `agent.max_queries` now counts the question, and at 1 the planner makes no model call (3.2.5)
 - An `ask` given up while waiting for a worker thread no longer leaves every later `ask` refused (2.6.7)
 - The VM's LLM is now `@cf/ibm-granite/granite-4.0-h-micro`: Cloudflare retired `@cf/meta/llama-3.2-3b-instruct`, so calls returned HTTP 410. An existing `~/eai/.env` must be edited by hand (2.6.7)

@@ -500,7 +500,8 @@ make multi-agent-ask QUESTION="Git commands leave files owned by root"
 It uses the same provider, model and retrieval settings as `make agent-ask`, with two model calls
 per question. `agent.max_queries` in `config.yml` limits the searches, the question included
 (1 to 3); at 1 the planner makes no model call. An
-invalid plan, a failed model request or search, no passages or an empty answer end in an error.
+invalid plan, a failed model request or search, no passages, an empty
+answer or one that only names source files end in an error.
 Answers are not yet evaluated for correctness. The design is in `notes/multi-agent-overview.md`.
 
 ## RAG Evaluation (Story 1.6)
