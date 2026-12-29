@@ -19,7 +19,7 @@ from agent_framework import (
 )
 from pydantic import BaseModel, Field, ValidationError, create_model
 
-from eai.agents.search_agent import AgentError, Retrieve
+from eai.agents.search_agent import CUT_OFF, AgentError, Retrieve, model_options
 from eai.chunking.base import Chunk
 from eai.llm.base import build_grounded_prompt
 from eai.settings import PromptConfig
@@ -93,12 +93,15 @@ def parse_plan(text: str, plan_model: type[BaseModel]) -> tuple[str, ...]:
 async def _run_model(agent: Agent, prompt: str) -> AgentResponse:
     """One model call; a failed request becomes an AgentError on one line."""
     try:
-        return await agent.run(prompt)
+        response = await agent.run(prompt)
     except Exception as error:
         # A timeout has a type but often no message.
         cause = error.__cause__ or error
         detail = f": {one_line(cause)}" if str(cause) else ""
         raise AgentError(f"The model request failed ({type(cause).__name__}){detail}") from error
+    if response.finish_reason == "length":
+        raise AgentError(CUT_OFF)
+    return response
 
 
 class Planner(Executor):
@@ -107,7 +110,13 @@ class Planner(Executor):
     max_queries counts the question; at 1 the model is not called.
     """
 
-    def __init__(self, client: BaseChatClient, temperature: float, max_queries: int):
+    def __init__(
+        self,
+        client: BaseChatClient,
+        temperature: float,
+        max_queries: int,
+        max_tokens: int | None = None,
+    ):
         super().__init__(id="planner")
         self._agent = None
         planned = max_queries - 1
@@ -116,7 +125,10 @@ class Planner(Executor):
             self._agent = Agent(
                 client,
                 planner_instructions(planned),
-                default_options={"temperature": temperature, "response_format": self._plan_format},
+                default_options={
+                    **model_options(temperature, max_tokens),
+                    "response_format": self._plan_format,
+                },
             )
 
     @handler
@@ -154,11 +166,17 @@ class Retriever(Executor):
 class Answerer(Executor):
     """The executor role: answers from the retrieved passages with the llm.prompt template."""
 
-    def __init__(self, client: BaseChatClient, temperature: float, prompt: PromptConfig):
+    def __init__(
+        self,
+        client: BaseChatClient,
+        temperature: float,
+        prompt: PromptConfig,
+        max_tokens: int | None = None,
+    ):
         super().__init__(id="executor")
         self._prompt = prompt
         # No instructions: the template carries them, as for the plain query and the MCP ask.
-        self._agent = Agent(client, default_options={"temperature": temperature})
+        self._agent = Agent(client, default_options=model_options(temperature, max_tokens))
 
     @handler
     async def answer(self, research: Research, ctx: WorkflowContext[None, str]) -> None:
@@ -186,11 +204,12 @@ async def ask_multi_agent(
     temperature: float = 0,
     *,
     max_queries: int,
+    max_tokens: int | None = None,
 ) -> str:
     """Returns the answer of the three roles, or raises AgentError."""
-    planner = Planner(client, temperature, max_queries)
+    planner = Planner(client, temperature, max_queries, max_tokens)
     retriever = Retriever(retrieve)
-    answerer = Answerer(client, temperature, prompt)
+    answerer = Answerer(client, temperature, prompt, max_tokens)
     # A new workflow for each question, so nothing is carried over.
     workflow = (
         WorkflowBuilder(

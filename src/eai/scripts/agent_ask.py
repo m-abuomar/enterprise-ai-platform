@@ -4,7 +4,7 @@ import argparse
 import asyncio
 import sys
 
-from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
+from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search, output_limit
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.text import one_line
@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> None:
                 build_search(adapter, config),
                 config.llm.temperature,
                 max_tool_rounds=config.agent.max_tool_rounds,
+                max_tokens=output_limit(config),
             )
         )
     except AgentError as error:

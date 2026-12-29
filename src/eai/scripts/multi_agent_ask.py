@@ -5,7 +5,7 @@ import asyncio
 import sys
 
 from eai.agents.multi_agent import ask_multi_agent
-from eai.agents.search_agent import AgentError, build_client, build_retrieve
+from eai.agents.search_agent import AgentError, build_client, build_retrieve, output_limit
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.text import one_line
@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> None:
                 config.llm.prompt,
                 config.llm.temperature,
                 max_queries=config.agent.max_queries,
+                max_tokens=output_limit(config),
             )
         )
     except AgentError as error:
