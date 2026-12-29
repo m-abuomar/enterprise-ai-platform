@@ -4,11 +4,10 @@ from collections.abc import Callable
 
 from agent_framework import BaseChatClient
 
-from eai.agents.cloudflare_tool_calls import add_missing_content, fix_tool_arguments
+from eai.agents.clients.base import AGENT_CLIENTS
 from eai.chunking.base import Chunk
-from eai.llm.providers.cloudflare import API_BASE, MAX_TOKENS
 from eai.rag.query import retrieve_chunks
-from eai.settings import AppConfig, DeploymentSettings
+from eai.settings import AppConfig
 from eai.vector_db.base import VectorDBAdapter
 
 Retrieve = Callable[[str], list[Chunk]]
@@ -21,7 +20,8 @@ class AgentError(RuntimeError):
 
 def output_limit(config: AppConfig) -> int | None:
     """The most tokens one reply may have; None leaves the provider's default."""
-    return MAX_TOKENS if config.llm.provider == "cloudflare" else None
+    provider = AGENT_CLIENTS.get(config.llm.provider)
+    return provider().output_limit(config) if provider else None
 
 
 def model_options(temperature: float, max_tokens: int | None) -> dict:
@@ -51,31 +51,7 @@ def build_retrieve(adapter: VectorDBAdapter, config: AppConfig) -> Retrieve:
 
 
 def build_client(config: AppConfig) -> BaseChatClient:
-    llm = config.llm
-    model = config.agent.model_name or llm.model_name
-    if llm.provider == "ollama":
-        from agent_framework.ollama import OllamaChatClient
-        from ollama import AsyncClient
-
-        host = DeploymentSettings().ollama_host
-        return OllamaChatClient(model=model, client=AsyncClient(host, timeout=llm.timeout))
-    if llm.provider == "cloudflare":
-        from agent_framework.openai import OpenAIChatCompletionClient
-        from openai import AsyncOpenAI
-
-        settings = DeploymentSettings()
-        account_id = settings.cloudflare_account_id
-        api_token = settings.cloudflare_api_token
-        if not account_id or not api_token:
-            raise AgentError("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.")
-        return OpenAIChatCompletionClient(
-            model=model,
-            async_client=AsyncOpenAI(
-                api_key=api_token,
-                base_url=f"{API_BASE}/accounts/{account_id}/ai/v1",
-                timeout=llm.timeout,
-            ),
-            message_preparer=add_missing_content,
-            response_parser=fix_tool_arguments,
-        )
-    raise AgentError(f"The agent does not support the LLM provider {llm.provider!r}.")
+    provider = AGENT_CLIENTS.get(config.llm.provider)
+    if not provider:
+        raise AgentError(f"The agent does not support the LLM provider {config.llm.provider!r}.")
+    return provider().build(config, config.agent.model_name or config.llm.model_name)

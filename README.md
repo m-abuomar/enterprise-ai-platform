@@ -882,6 +882,11 @@ enterprise-ai-platform/
 ├── src/
 │   └── eai/                    # production package — import as `eai.*`, see
 │       │                       # "Why eai, not src.eai" above
+│       ├── agents/
+│       │   ├── common.py           # AgentError, output limit, retrieval and client for both agents
+│       │   ├── search_agent.py     # the single agent with a search tool
+│       │   ├── multi_agent.py      # planner, retriever and executor graph
+│       │   └── clients/            # base.py (registry), providers/ (ollama.py, cloudflare.py)
 │       ├── settings/           # package; import from `eai.settings`
 │       │   ├── deployment.py       # DeploymentSettings (.env)
 │       │   ├── sections.py         # the nine section models
@@ -913,7 +918,7 @@ enterprise-ai-platform/
 │       │       └── transport/            # how the client reaches the server (2.3.7)
 │       │           ├── base.py           # Connection base class, registry (MCP_CONNECTIONS, get_connection)
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
-│       ├── registry.py             # Registry helper behind the six registries (one `register` name)
+│       ├── registry.py             # Registry helper behind the seven registries (one `register` name)
 │       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
 │       ├── rag/
 │       │   ├── ingestion.py    # run_pipeline(): load -> chunk -> embed -> store -> retrieve
