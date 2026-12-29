@@ -121,3 +121,11 @@ def test_a_wrong_row_count_returns_1_after_dropping_the_probe_table(pg, capsys):
 
     assert conn.statements[-1] == "DROP TABLE healthcheck;"
     assert "read/write check failed" in capsys.readouterr().out
+
+
+def test_a_multi_line_error_is_printed_on_one_line(pg, capsys):
+    pg(error=ConnectionError("first\n  second"))
+
+    assert check_pgvector.main() == 1
+
+    assert "— first second\n" in capsys.readouterr().out

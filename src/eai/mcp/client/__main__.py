@@ -30,6 +30,7 @@ from eai.mcp.client.consumer import (
     exception_leaves,
 )
 from eai.mcp.client.transport.base import DEFAULT_START_TIMEOUT, get_connection
+from eai.text import one_line
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -168,7 +169,9 @@ def main(argv: list[str] | None = None, connection_getter=get_connection) -> int
         return exc.exit_code
     except Exception as exc:
         # Not mapped by a transport module: name the exceptions at the bottom of any group.
-        text = "; ".join(f"{type(leaf).__name__}: {leaf}" for leaf in exception_leaves(exc))
+        text = "; ".join(
+            f"{type(leaf).__name__}: {one_line(leaf)}" for leaf in exception_leaves(exc)
+        )
         print(f"Error: {text}", file=sys.stderr)
         return 4
     print(output, end="")

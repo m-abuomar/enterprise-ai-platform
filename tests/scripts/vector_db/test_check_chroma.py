@@ -103,3 +103,11 @@ def test_a_wrong_document_count_returns_1(chroma, capsys):
 
     assert "read/write check failed" in capsys.readouterr().out
     assert client.deleted == ["healthcheck"]  # the probe collection is still cleaned up
+
+
+def test_a_multi_line_error_is_printed_on_one_line(chroma, capsys):
+    chroma(FakeClient(heartbeat_error=ConnectionError("first\n  second")))
+
+    assert check_chroma.main() == 1
+
+    assert "— first second\n" in capsys.readouterr().out

@@ -2,6 +2,7 @@ import pytest
 
 from eai.scripts.rag import rag_query
 from eai.settings import AppConfig
+from eai.vector_db import connect
 
 
 class FakeAdapter:
@@ -27,8 +28,8 @@ def pipeline(monkeypatch):
         seen["connected_at_call"] = adapter.connected
         return {"answer": "The answer.", "sources": ["a.md", "b.md", "a.md"], "contexts": []}
 
-    monkeypatch.setattr(rag_query, "get_embedding_provider_from_config", lambda config: "embedder")
-    monkeypatch.setattr(rag_query, "get_adapter", get_adapter)
+    monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: "embedder")
+    monkeypatch.setattr(connect, "get_adapter", get_adapter)
     monkeypatch.setattr(rag_query, "get_llm_provider_from_config", lambda config: "llm")
     monkeypatch.setattr(rag_query, "answer_question", answer_question)
     return seen
@@ -128,3 +129,18 @@ def test_a_cloudflare_failure_is_one_error_line(pipeline, monkeypatch):
 
     with pytest.raises(SystemExit, match="^Error: the answer was cut off$"):
         rag_query.main(["--question", "q"], config=BASE)
+
+
+def test_a_stopped_database_is_a_one_line_error(pipeline, monkeypatch):
+    def refuse():
+        raise ValueError("Could not\n connect")
+
+    monkeypatch.setattr(pipeline["adapter"], "connect", refuse)
+
+    with pytest.raises(SystemExit) as info:
+        rag_query.main(["--question", "q"], config=BASE)
+
+    assert str(info.value) == (
+        "Error: could not connect to the chroma vector database (ValueError: Could not connect)"
+    )
+    assert pipeline["calls"] == []

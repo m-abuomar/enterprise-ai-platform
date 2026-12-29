@@ -100,7 +100,7 @@ async def ask_agent(
     except ChatClientException as error:
         # The framework wraps the client's error; a timeout has a type but often no message.
         cause = error.__cause__ or error
-        detail = f": {cause}" if str(cause) else ""
+        detail = f": {one_line(cause)}" if str(cause) else ""
         raise AgentError(f"The model request failed ({type(cause).__name__}){detail}") from error
 
     _check_run(response, results, max_tool_rounds)

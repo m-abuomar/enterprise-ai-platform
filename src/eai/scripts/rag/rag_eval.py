@@ -132,6 +132,7 @@ def connect(config: AppConfig):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
     from eai.llm.base import get_llm_provider_from_config
     from eai.rag.query import answer_question
+    from eai.text import one_line
     from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
     try:
@@ -140,7 +141,8 @@ def connect(config: AppConfig):
         cause = error.__cause__
         raise EvaluationError(
             f"cannot connect to the {config.vector_db!r} vector database "
-            f"({type(cause).__name__}: {cause}). Is the stack running? Start it with `make up`."
+            f"({type(cause).__name__}: {one_line(cause)}). "
+            "Is the stack running? Start it with `make up`."
         ) from cause
     llm_provider = get_llm_provider_from_config(config)
 

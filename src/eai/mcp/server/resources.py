@@ -21,6 +21,7 @@ from mcp import MCPError
 from mcp.server.mcpserver.exceptions import ResourceError
 
 from eai.mcp.server.tools import DOC_TYPES
+from eai.text import one_line
 
 INVALID_PARAMS = -32602
 MIME_TYPE = "application/json"
@@ -73,7 +74,7 @@ def resource_errors() -> Iterator[None]:
     except NotImplementedError as exc:
         raise ResourceError("this backend does not support the operation") from exc
     except Exception as exc:
-        raise ResourceError(f"{type(exc).__name__}: {exc}") from exc
+        raise ResourceError(f"{type(exc).__name__}: {one_line(exc)}") from exc
 
 
 def list_sources(context, doc_type: str | None = None) -> str:

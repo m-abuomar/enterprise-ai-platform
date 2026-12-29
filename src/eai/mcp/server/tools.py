@@ -15,7 +15,7 @@ from typing import TypedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from eai.text import answer_problem
+from eai.text import answer_problem, one_line
 
 DOC_TYPES = ("primary", "meta")
 
@@ -87,7 +87,7 @@ def tool_errors() -> Iterator[None]:
     except NotImplementedError as exc:
         raise ToolError("this backend does not support the operation") from exc
     except Exception as exc:
-        raise ToolError(f"{type(exc).__name__}: {exc}") from exc
+        raise ToolError(f"{type(exc).__name__}: {one_line(exc)}") from exc
 
 
 def run_search(context, query: str, k: int | None, doc_type: str | None) -> list[Hit]:

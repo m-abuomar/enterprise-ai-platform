@@ -674,7 +674,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 - **3.2.3 (Build)**: the planner and the retriever in `src/eai/agents/multi_agent.py`, tested with a fake model. PR #227, CI 1048 passed, 7 skipped, 1 xfailed in 384.26 s.
 - **3.2.4 (Build)**: the executor, `make multi-agent-ask` and `agent.max_queries`; tested with a fake model. PR #229, CI 1059 passed, 7 skipped, 1 xfailed in 319.81 s.
 - **3.2.5 (Test)**: the multi-agent graph searches the question first, then the planner's queries; golden set results are in `notes/multi-agent-overview.md`. PR #231, CI 1061 passed, 7 skipped, 1 xfailed in 471.36 s. PR #232, CI 1075 passed, 7 skipped, 1 xfailed in 391.16 s. PR #233, CI 1106 passed, 7 skipped, 1 xfailed in 388.95 s. Failure checks, the comparison with the single agent and the VM run are recorded there; each open defect is listed with a reason. PR #234, CI 1106 passed, 7 skipped, 1 xfailed in 634.41 s.
-- **3.2.6 (Refactor)**: review, refactor and documentation. The agents share `eai.agents.common` and one database connect helper, and the ask scripts are in `scripts/agents/`. PR #235, CI 1126 passed, 7 skipped, 1 xfailed in 578.97 s.
+- **3.2.6 (Refactor)**: review, refactor and documentation. The agents share `eai.agents.common` and one database connect helper, and the ask scripts are in `scripts/agents/`. PR #235, CI 1126 passed, 7 skipped, 1 xfailed in 578.97 s. The agent model clients are plugins in `eai.agents.clients.providers`: PR #236, CI 1136 passed, 7 skipped, 1 xfailed in 443.68 s.
 
 ## Workflow patterns established (apply going forward)
 

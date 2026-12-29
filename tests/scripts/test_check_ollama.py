@@ -70,3 +70,11 @@ def test_connection_errors_and_timeouts_return_1(urlopen, capsys, error):
     assert check_ollama.main() == 1
 
     assert "not reachable" in capsys.readouterr().out
+
+
+def test_a_multi_line_error_is_printed_on_one_line(urlopen, capsys):
+    urlopen(TimeoutError("first\n  second"))
+
+    assert check_ollama.main() == 1
+
+    assert "first second\n" in capsys.readouterr().out

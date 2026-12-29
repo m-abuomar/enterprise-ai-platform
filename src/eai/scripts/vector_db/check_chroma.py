@@ -5,6 +5,8 @@ import sys
 
 import chromadb
 
+from eai.text import one_line
+
 
 def main() -> int:
     host = os.environ.get("CHROMA_HOST", "chroma")
@@ -14,7 +16,7 @@ def main() -> int:
         client = chromadb.HttpClient(host=host, port=port)
         client.heartbeat()
     except Exception as e:
-        print(f"❌ Could not reach Chroma at {host}:{port} — {e}")
+        print(f"❌ Could not reach Chroma at {host}:{port} — {one_line(e)}")
         return 1
 
     try:
@@ -24,7 +26,7 @@ def main() -> int:
         client.delete_collection("healthcheck")
         assert count == 1
     except Exception as e:
-        print(f"❌ Chroma reachable but read/write check failed — {e}")
+        print(f"❌ Chroma reachable but read/write check failed — {one_line(e)}")
         return 1
 
     print(f"✅ Chroma reachable and functional at {host}:{port}")
