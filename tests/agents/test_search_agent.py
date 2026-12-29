@@ -84,6 +84,52 @@ def test_answer_that_only_names_a_source_raises(monkeypatch):
         ask(1)
 
 
+def test_a_cut_off_answer_raises(monkeypatch):
+    original = FakeClient._inner_get_response
+
+    async def cut(self, **kwargs):
+        response = await original(self, **kwargs)
+        if response.messages[0].contents[0].type == "text":
+            response.finish_reason = "length"
+        return response
+
+    monkeypatch.setattr(FakeClient, "_inner_get_response", cut)
+
+    with pytest.raises(AgentError, match="cut off"):
+        ask(1)
+
+
+@pytest.mark.parametrize(("provider", "limit"), [("cloudflare", 512), ("ollama", None)])
+def test_output_limit_is_set_for_cloudflare_only(provider, limit):
+    config = AppConfig.model_validate({"llm": {"provider": provider}})
+
+    assert search_agent.output_limit(config) == limit
+
+
+@pytest.mark.parametrize("max_tokens", [None, 512])
+def test_the_output_limit_reaches_every_model_call(monkeypatch, max_tokens):
+    original = FakeClient._inner_get_response
+    seen = []
+
+    async def record(self, **kwargs):
+        seen.append(kwargs["options"].get("max_tokens"))
+        return await original(self, **kwargs)
+
+    monkeypatch.setattr(FakeClient, "_inner_get_response", record)
+
+    asyncio.run(
+        ask_agent(
+            "question",
+            FakeClient(1),
+            lambda query: "passage",
+            max_tool_rounds=3,
+            max_tokens=max_tokens,
+        )
+    )
+
+    assert seen == [max_tokens] * 2
+
+
 def test_one_empty_search_of_two_is_accepted():
     passages = iter(["", "passage"])
 

@@ -14,6 +14,8 @@ from eai.llm.base import LLM_PROVIDERS, LLMProvider
 from eai.settings import DeploymentSettings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
+# The limit for one answer. Without one, Workers AI stops granite micro at 256 tokens.
+MAX_TOKENS = 512
 
 
 class CloudflareError(RuntimeError):
@@ -38,7 +40,7 @@ class CloudflareProvider(LLMProvider):
         account_id: str | None = None,
         api_token: str | None = None,
         timeout: float = 60,
-        max_tokens: int = 512,
+        max_tokens: int = MAX_TOKENS,
     ):
         if not account_id or not api_token:
             settings = DeploymentSettings()
@@ -92,8 +94,13 @@ class CloudflareProvider(LLMProvider):
 
         result = payload.get("result") or {}
         try:
-            return result["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError):
+            choice = result["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise CloudflareError(
+                    f"the answer was cut off at the output limit of {self.max_tokens} tokens"
+                )
+            return choice["message"]["content"]
+        except (KeyError, IndexError, TypeError, AttributeError):
             if isinstance(result.get("response"), str):
                 return result["response"]
         raise CloudflareError("unexpected response shape from Workers AI (no message content)")

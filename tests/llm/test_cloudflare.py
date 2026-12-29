@@ -115,6 +115,15 @@ def test_falls_back_to_the_response_field_when_choices_are_absent(monkeypatch):
     assert make().generate("p") == "older shape"
 
 
+def test_a_cut_off_answer_raises(monkeypatch):
+    payload = ok_payload("Half an")
+    payload["result"]["choices"][0]["finish_reason"] = "length"
+    respond_with(monkeypatch, payload)
+
+    with pytest.raises(cf.CloudflareError, match="cut off at the output limit of 512 tokens"):
+        make().generate("p")
+
+
 def test_unexpected_response_shape_raises(monkeypatch):
     respond_with(monkeypatch, {"result": {"something": "else"}, "success": True})
 

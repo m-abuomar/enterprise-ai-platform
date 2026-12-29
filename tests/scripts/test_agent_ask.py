@@ -21,3 +21,29 @@ def test_a_stopped_database_is_reported_as_one_error_line(monkeypatch):
         "Error: could not connect to the chroma vector database "
         "(ValueError: Could not connect to a Chroma server. Are you sure it is running?)"
     )
+
+
+@pytest.mark.parametrize(("provider", "limit"), [("cloudflare", 512), ("ollama", None)])
+def test_the_answer_is_printed_and_the_output_limit_passed_on(monkeypatch, capsys, provider, limit):
+    config = AppConfig.model_validate({"llm": {"provider": provider}})
+    seen = {}
+
+    class Adapter:
+        def connect(self):
+            pass
+
+    async def ask(*args, **kwargs):
+        seen.update(kwargs)
+        return "answer"
+
+    monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: config)
+    monkeypatch.setattr(agent_ask, "get_embedding_provider_from_config", lambda config: None)
+    monkeypatch.setattr(agent_ask, "get_adapter", lambda *args, **kwargs: Adapter())
+    monkeypatch.setattr(agent_ask, "build_client", lambda config: None)
+    monkeypatch.setattr(agent_ask, "build_search", lambda adapter, config: None)
+    monkeypatch.setattr(agent_ask, "ask_agent", ask)
+
+    agent_ask.main(["--question", "q"])
+
+    assert capsys.readouterr().out == "answer\n"
+    assert seen["max_tokens"] == limit

@@ -16,7 +16,7 @@ from agent_framework.exceptions import ChatClientException
 from eai.agents.cloudflare_tool_calls import add_missing_content, fix_tool_arguments
 from eai.chunking.base import Chunk
 from eai.llm.base import format_context
-from eai.llm.providers.cloudflare import API_BASE
+from eai.llm.providers.cloudflare import API_BASE, MAX_TOKENS
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig, DeploymentSettings
 from eai.text import answer_problem, one_line
@@ -31,10 +31,24 @@ TOOL_DESCRIPTION = "Search the project's documents and return the most relevant 
 
 Search = Callable[[str], str]
 Retrieve = Callable[[str], list[Chunk]]
+CUT_OFF = "The model's answer was cut off at the output limit."
 
 
 class AgentError(RuntimeError):
     """The agent run produced no answer that can be trusted."""
+
+
+def output_limit(config: AppConfig) -> int | None:
+    """The most tokens one reply may have; None leaves the provider's default."""
+    return MAX_TOKENS if config.llm.provider == "cloudflare" else None
+
+
+def model_options(temperature: float, max_tokens: int | None) -> dict:
+    """The options of every agent; max_tokens is only sent when there is a limit."""
+    options = {"temperature": temperature}
+    if max_tokens:
+        options["max_tokens"] = max_tokens
+    return options
 
 
 def build_retrieve(adapter: VectorDBAdapter, config: AppConfig) -> Retrieve:
@@ -120,6 +134,8 @@ def _check_run(response: AgentResponse, results: list[str], max_tool_rounds: int
         )
     if not response.text.strip():
         raise AgentError("The agent returned an empty answer.")
+    if response.finish_reason == "length":
+        raise AgentError(CUT_OFF)
     if problem := answer_problem(response.text):
         raise AgentError(problem)
 
@@ -131,6 +147,7 @@ async def ask_agent(
     temperature: float = 0,
     *,
     max_tool_rounds: int,
+    max_tokens: int | None = None,
 ):
     """Returns the agent's answer, or raises AgentError."""
 
@@ -147,7 +164,7 @@ async def ask_agent(
         client,
         INSTRUCTIONS,
         tools=[search_docs],
-        default_options={"temperature": temperature},
+        default_options=model_options(temperature, max_tokens),
     )
     try:
         response = await agent.run(question)

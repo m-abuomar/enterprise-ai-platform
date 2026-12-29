@@ -165,3 +165,9 @@ real run, and 2 planned queries without the question). An answer that is empty, 
 (`eai.text.answer_problem`): `AgentError` in the graph and the single agent, a tool error from the
 MCP `ask` tool and one `Error:` line from `make rag-query`. `make rag-eval` is unchanged, so such
 an answer counts as a failed case.
+
+Cut-off answers: confirmed on 2026-12-29 with Granite micro. The agents sent no output limit, so
+Workers AI stopped at 256 tokens with `finish_reason=length`, and the run passed. The agents now
+send 512 (`MAX_TOKENS`, the plain query's limit), and `length` is an error in the graph, the single
+agent and the Cloudflare provider. Ollama gets no limit; the agents check its `length` too, the
+plain query does not.

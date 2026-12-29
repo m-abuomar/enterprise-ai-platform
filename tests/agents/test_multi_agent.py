@@ -138,6 +138,37 @@ def test_query_limit_outside_1_to_3_is_rejected(value):
         AgentConfig(max_queries=value)
 
 
+class CutOffClient(FakeClient):
+    """The reply at position `cut` stops at the output limit."""
+
+    def __init__(self, cut: int, *replies: str):
+        super().__init__(*replies)
+        self.cut = cut
+
+    async def _inner_get_response(self, **kwargs):
+        response = await super()._inner_get_response(**kwargs)
+        if len(self.requests) == self.cut:
+            response.finish_reason = "length"
+        return response
+
+
+@pytest.mark.parametrize("cut", [1, 2], ids=["planner", "executor"])
+def test_a_cut_off_reply_raises(cut):
+    with pytest.raises(AgentError, match="cut off"):
+        ask(CutOffClient(cut, PLAN, "Half an"))
+
+
+@pytest.mark.parametrize("max_tokens", [None, 512])
+def test_the_output_limit_reaches_every_model_call(max_tokens):
+    client = FakeClient(PLAN, "answer")
+
+    asyncio.run(
+        ask_multi_agent("q", client, found, PromptConfig(), max_queries=3, max_tokens=max_tokens)
+    )
+
+    assert [options.get("max_tokens") for _, options in client.requests] == [max_tokens] * 2
+
+
 @pytest.mark.parametrize("answer", ["", "  \n "])
 def test_empty_answer_raises(answer):
     with pytest.raises(AgentError, match="empty answer"):

@@ -295,6 +295,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- A Cloudflare answer cut off at the output limit is an error instead of a success, in the single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query`; the agents now allow 512 tokens, as the plain query does, not the 256 default of Workers AI (3.2.5)
 - The single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query` report an answer that is empty or only names source files as an error instead of returning it (3.2.5)
 - The multi-agent graph searches the question itself before the planner's queries, so the question's passages lead the prompt; `agent.max_queries` now counts the question, and at 1 the planner makes no model call (3.2.5)
 - An `ask` given up while waiting for a worker thread no longer leaves every later `ask` refused (2.6.7)

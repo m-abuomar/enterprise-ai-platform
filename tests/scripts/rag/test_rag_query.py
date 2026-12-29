@@ -118,3 +118,13 @@ def test_unusable_answer_exits_with_an_error(pipeline, monkeypatch, capsys, answ
         rag_query.main(["--question", "q"], config=BASE)
 
     assert capsys.readouterr().out == ""
+
+
+def test_a_cloudflare_failure_is_one_error_line(pipeline, monkeypatch):
+    def failing(*args, **kwargs):
+        raise rag_query.CloudflareError("the answer was cut off")
+
+    monkeypatch.setattr(rag_query, "answer_question", failing)
+
+    with pytest.raises(SystemExit, match="^Error: the answer was cut off$"):
+        rag_query.main(["--question", "q"], config=BASE)

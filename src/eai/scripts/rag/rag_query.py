@@ -13,6 +13,7 @@ from collections import Counter
 
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
+from eai.llm.providers.cloudflare import CloudflareError
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
@@ -65,9 +66,12 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
     adapter.connect()
     llm_provider = get_llm_provider_from_config(config)
 
-    result = answer_question(
-        adapter, llm_provider, args.question, k=args.k, doc_type=args.doc_type, config=config
-    )
+    try:
+        result = answer_question(
+            adapter, llm_provider, args.question, k=args.k, doc_type=args.doc_type, config=config
+        )
+    except CloudflareError as error:
+        sys.exit(f"Error: {error}")
     if problem := answer_problem(result["answer"]):
         sys.exit(f"Error: {problem}")
     print(result["answer"])
