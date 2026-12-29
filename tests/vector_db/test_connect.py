@@ -46,7 +46,8 @@ def test_a_failed_connection_is_one_line_and_keeps_the_cause(monkeypatch):
         connect.connect_from_config(AppConfig())
 
     assert str(excinfo.value) == (
-        "could not connect to the chroma vector database (ValueError: Could not connect)"
+        "could not connect to the chroma vector database (ValueError: Could not connect). "
+        "Is the stack running? Start it with `make up`."
     )
     assert excinfo.value.__cause__ is cause
 

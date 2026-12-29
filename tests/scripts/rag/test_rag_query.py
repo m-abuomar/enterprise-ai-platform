@@ -141,6 +141,7 @@ def test_a_stopped_database_is_a_one_line_error(pipeline, monkeypatch):
         rag_query.main(["--question", "q"], config=BASE)
 
     assert str(info.value) == (
-        "Error: could not connect to the chroma vector database (ValueError: Could not connect)"
+        "Error: could not connect to the chroma vector database (ValueError: Could not connect). "
+        "Is the stack running? Start it with `make up`."
     )
     assert pipeline["calls"] == []

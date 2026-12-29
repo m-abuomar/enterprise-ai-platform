@@ -20,7 +20,8 @@ def test_a_stopped_database_is_reported_as_one_error_line(monkeypatch):
 
     assert excinfo.value.code == (
         "Error: could not connect to the chroma vector database "
-        "(ValueError: Could not connect to a Chroma server. Are you sure it is running?)"
+        "(ValueError: Could not connect to a Chroma server. Are you sure it is running?). "
+        "Is the stack running? Start it with `make up`."
     )
 
 
