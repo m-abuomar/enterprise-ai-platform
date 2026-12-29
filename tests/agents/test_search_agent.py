@@ -237,3 +237,12 @@ def test_search_keeps_other_braces_in_the_source_format(monkeypatch):
     config.llm.prompt.source_format = '{"file": "{source}"} {text}'
 
     assert build_search(None, config)("q") == '{"file": "doc.md"} passage {a}'
+
+
+def test_a_failed_model_request_is_reported_on_one_line():
+    class Refused(FakeClient):
+        async def _inner_get_response(self, **kwargs):
+            raise ChatClientException("request failed") from OSError("connection\n  refused")
+
+    with pytest.raises(AgentError, match=r"\(OSError\): connection refused$"):
+        asyncio.run(ask_agent("question", Refused(0), lambda query: "", max_tool_rounds=3))

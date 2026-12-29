@@ -248,3 +248,11 @@ def test_ctrl_c_is_not_swallowed():
 
     with pytest.raises(KeyboardInterrupt):
         main(ARGS, connection_getter=getter)
+
+
+def test_an_unmapped_error_is_printed_on_one_line(capsys):
+    getter = fake_connection_getter(error=ValueError("first\n  second"))
+
+    assert main(ARGS + URL_ARGS, connection_getter=getter) == 4
+
+    assert capsys.readouterr().err == "Error: ValueError: first second\n"

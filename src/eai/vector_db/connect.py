@@ -21,6 +21,7 @@ def connect_from_config(config: AppConfig) -> VectorDBAdapter:
         # Each backend raises its own type (Chroma raises ValueError), some over several lines.
         raise VectorDBConnectionError(
             f"could not connect to the {config.vector_db} vector database "
-            f"({type(error).__name__}: {one_line(error)})"
+            f"({type(error).__name__}: {one_line(error)}). "
+            "Is the stack running? Start it with `make up`."
         ) from error
     return adapter

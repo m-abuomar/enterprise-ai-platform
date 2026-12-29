@@ -5,6 +5,8 @@ import sys
 
 import psycopg2
 
+from eai.text import one_line
+
 
 def main() -> int:
     host = os.environ.get("PGVECTOR_HOST", "pgvector")
@@ -18,7 +20,7 @@ def main() -> int:
         conn.autocommit = True
         cur = conn.cursor()
     except Exception as e:
-        print(f"❌ Could not reach pgvector at {host}:{port} — {e}")
+        print(f"❌ Could not reach pgvector at {host}:{port} — {one_line(e)}")
         return 1
 
     try:
@@ -32,7 +34,7 @@ def main() -> int:
         cur.execute("DROP TABLE healthcheck;")
         assert count == 1
     except Exception as e:
-        print(f"❌ pgvector reachable but read/write check failed — {e}")
+        print(f"❌ pgvector reachable but read/write check failed — {one_line(e)}")
         return 1
     finally:
         cur.close()

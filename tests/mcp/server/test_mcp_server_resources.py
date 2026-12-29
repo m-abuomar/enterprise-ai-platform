@@ -286,6 +286,14 @@ def test_other_backend_failures_name_the_type_and_message(call):
     assert "RuntimeError: boom" in str(info.value)
 
 
+def test_a_backend_message_is_put_on_one_line():
+    with pytest.raises(ResourceError) as info:
+        with resources.resource_errors():
+            raise RuntimeError("first\n  second")
+
+    assert str(info.value) == "RuntimeError: first second"
+
+
 def test_an_mcp_error_from_the_backend_is_not_wrapped():
     adapter = FakeAdapter(CHUNKS, error=MCPError(code=-32602, message="from below"))
 

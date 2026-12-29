@@ -135,6 +135,14 @@ def test_tool_errors_names_the_type_of_any_other_failure():
             raise RuntimeError("boom")
 
 
+def test_tool_errors_puts_the_message_on_one_line():
+    with pytest.raises(ToolError) as caught:
+        with tools.tool_errors():
+            raise RuntimeError("first\n  second")
+
+    assert str(caught.value) == "RuntimeError: first second"
+
+
 # ---- run_search --------------------------------------------------------------------
 
 

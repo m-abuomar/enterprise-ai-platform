@@ -11,14 +11,13 @@ import argparse
 import sys
 from collections import Counter
 
-from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.llm.providers.cloudflare import CloudflareError
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
-from eai.text import answer_problem
-from eai.vector_db.base import get_adapter
+from eai.text import answer_problem, one_line
+from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
 RETRIEVAL_MODES = ["vector", "keyword", "hybrid", "all"]
 
@@ -61,9 +60,10 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
     config = apply_config_overrides(
         config or AppConfig.load(), mode=args.mode, reranker=args.reranker
     )
-    embedder = get_embedding_provider_from_config(config)
-    adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
-    adapter.connect()
+    try:
+        adapter = connect_from_config(config)
+    except VectorDBConnectionError as error:
+        sys.exit(f"Error: {error}")
     llm_provider = get_llm_provider_from_config(config)
 
     try:
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
             adapter, llm_provider, args.question, k=args.k, doc_type=args.doc_type, config=config
         )
     except CloudflareError as error:
-        sys.exit(f"Error: {error}")
+        sys.exit(f"Error: {one_line(error)}")
     if problem := answer_problem(result["answer"]):
         sys.exit(f"Error: {problem}")
     print(result["answer"])

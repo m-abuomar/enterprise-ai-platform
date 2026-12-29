@@ -9,6 +9,8 @@ import sys
 import urllib.error
 import urllib.request
 
+from eai.text import one_line
+
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 
 
@@ -24,7 +26,7 @@ def main() -> int:
             print(f"❌ Ollama responded with unexpected status {response.status}")
             return 1
     except (urllib.error.URLError, TimeoutError) as e:
-        print(f"❌ Ollama not reachable at {host}: {e}")
+        print(f"❌ Ollama not reachable at {host}: {one_line(e)}")
         return 1
 
 

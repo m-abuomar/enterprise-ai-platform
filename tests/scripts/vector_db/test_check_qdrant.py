@@ -111,3 +111,11 @@ def test_a_wrong_point_count_returns_1_but_still_cleans_up(qdrant, capsys):
 
     assert "read/write check failed" in capsys.readouterr().out
     assert client.log[-1] == ("delete", "healthcheck")
+
+
+def test_a_multi_line_error_is_printed_on_one_line(qdrant, capsys):
+    qdrant(FakeQdrant(unreachable=ConnectionError("first\n  second")))
+
+    assert check_qdrant.main() == 1
+
+    assert "— first second\n" in capsys.readouterr().out

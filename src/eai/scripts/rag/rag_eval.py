@@ -137,11 +137,7 @@ def connect(config: AppConfig):
     try:
         adapter = connect_from_config(config)
     except VectorDBConnectionError as error:
-        cause = error.__cause__
-        raise EvaluationError(
-            f"cannot connect to the {config.vector_db!r} vector database "
-            f"({type(cause).__name__}: {cause}). Is the stack running? Start it with `make up`."
-        ) from cause
+        raise EvaluationError(str(error)) from error.__cause__
     llm_provider = get_llm_provider_from_config(config)
 
     def answer_for(run_config: AppConfig) -> Callable[[str], Any]:

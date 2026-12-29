@@ -6,6 +6,8 @@ import sys
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
+from eai.text import one_line
+
 
 def main() -> int:
     host = os.environ.get("QDRANT_HOST", "qdrant")
@@ -15,7 +17,7 @@ def main() -> int:
         client = QdrantClient(host=host, port=port)
         client.get_collections()
     except Exception as e:
-        print(f"❌ Could not reach Qdrant at {host}:{port} — {e}")
+        print(f"❌ Could not reach Qdrant at {host}:{port} — {one_line(e)}")
         return 1
 
     try:
@@ -34,7 +36,7 @@ def main() -> int:
         client.delete_collection(collection_name=collection_name)
         assert count == 1
     except Exception as e:
-        print(f"❌ Qdrant reachable but read/write check failed — {e}")
+        print(f"❌ Qdrant reachable but read/write check failed — {one_line(e)}")
         return 1
 
     print(f"✅ Qdrant reachable and functional at {host}:{port}")
