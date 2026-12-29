@@ -23,7 +23,7 @@ from eai.agents.search_agent import AgentError, Retrieve
 from eai.chunking.base import Chunk
 from eai.llm.base import build_grounded_prompt
 from eai.settings import PromptConfig
-from eai.text import one_line
+from eai.text import answer_problem, one_line
 
 _MAX_SUPERSTEPS = 3  # one each for the planner, the retriever and the executor
 
@@ -173,6 +173,8 @@ class Answerer(Executor):
         text = response.text.strip()
         if not text:
             raise AgentError("The executor returned an empty answer.")
+        if problem := answer_problem(text):
+            raise AgentError(problem)
         await ctx.yield_output(text)
 
 

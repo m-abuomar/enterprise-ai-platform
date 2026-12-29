@@ -19,7 +19,7 @@ from eai.llm.base import format_context
 from eai.llm.providers.cloudflare import API_BASE
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig, DeploymentSettings
-from eai.text import one_line
+from eai.text import answer_problem, one_line
 from eai.vector_db.base import VectorDBAdapter
 
 INSTRUCTIONS = (
@@ -120,6 +120,8 @@ def _check_run(response: AgentResponse, results: list[str], max_tool_rounds: int
         )
     if not response.text.strip():
         raise AgentError("The agent returned an empty answer.")
+    if problem := answer_problem(response.text):
+        raise AgentError(problem)
 
 
 async def ask_agent(

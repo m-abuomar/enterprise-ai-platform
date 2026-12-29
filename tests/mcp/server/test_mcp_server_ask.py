@@ -205,6 +205,17 @@ def test_ask_value_error_from_the_pipeline_is_readable():
     assert "ValueError: retrieval mode 'all' needs the reranker" in str(info.value)
 
 
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [("  \n", "empty answer"), ("dev-environment.md", "only names its sources")],
+)
+def test_ask_with_an_unusable_answer_is_a_tool_error(answer, message):
+    pipeline = FakePipeline(result={**RESULT, "answer": answer})
+
+    with pytest.raises(ToolError, match=message):
+        tools.run_ask(make_context(pipeline=pipeline), "why?", None, None)
+
+
 class FailingSetupContext:
     """A context whose set-up failed: reading config raises, as PendingContext does."""
 

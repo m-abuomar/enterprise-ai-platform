@@ -107,3 +107,14 @@ def test_the_configured_max_results_is_passed_to_the_adapter(pipeline):
     rag_query.main(["--question", "q"], config=config)
 
     assert pipeline["max_results"] == 7
+
+
+@pytest.mark.parametrize("answer", ["", "[Source: a.md]"])
+def test_unusable_answer_exits_with_an_error(pipeline, monkeypatch, capsys, answer):
+    result = {"answer": answer, "sources": ["a.md"], "contexts": []}
+    monkeypatch.setattr(rag_query, "answer_question", lambda *args, **kwargs: result)
+
+    with pytest.raises(SystemExit, match="^Error: "):
+        rag_query.main(["--question", "q"], config=BASE)
+
+    assert capsys.readouterr().out == ""

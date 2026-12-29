@@ -145,6 +145,28 @@ def test_empty_answer_raises(answer):
 
 
 @pytest.mark.parametrize(
+    "answer",
+    [
+        "dev-environment.md",
+        "[Source: dev-environment.md]",
+        "(Source: a.md)",
+        "Sources: a.md, notes/b.txt and c.PDF.",
+    ],
+)
+def test_answer_that_only_names_sources_raises(answer):
+    with pytest.raises(AgentError, match="only names its sources"):
+        run(answer=answer)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["Python 3.13 (a.md).", "No. [a.md]", "3.13", "host.docker.internal", "The source file"],
+)
+def test_short_answer_with_content_is_accepted(answer):
+    assert run(answer=answer) == answer
+
+
+@pytest.mark.parametrize(
     "replies", [(TimeoutError(),), (PLAN, TimeoutError())], ids=["planner", "executor"]
 )
 def test_failed_model_request_raises(replies):

@@ -8,6 +8,7 @@ optional --k/--doc-type/--mode/--reranker overrides for ad-hoc testing
 """
 
 import argparse
+import sys
 from collections import Counter
 
 from eai.embeddings.base import get_embedding_provider_from_config
@@ -15,6 +16,7 @@ from eai.llm.base import get_llm_provider_from_config
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
+from eai.text import answer_problem
 from eai.vector_db.base import get_adapter
 
 RETRIEVAL_MODES = ["vector", "keyword", "hybrid", "all"]
@@ -66,6 +68,8 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
     result = answer_question(
         adapter, llm_provider, args.question, k=args.k, doc_type=args.doc_type, config=config
     )
+    if problem := answer_problem(result["answer"]):
+        sys.exit(f"Error: {problem}")
     print(result["answer"])
     # Collapse repeated sources (several chunks often come from one file).
     counts = Counter(result["sources"])
