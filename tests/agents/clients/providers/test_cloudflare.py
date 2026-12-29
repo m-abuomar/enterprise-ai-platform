@@ -9,7 +9,6 @@ from agent_framework import Content, Message
 
 from eai.agents.clients.providers.cloudflare import CloudflareAgentClient
 from eai.agents.common import AgentError
-from eai.llm.providers.cloudflare import MAX_TOKENS
 from eai.settings import AppConfig
 
 ONCE = '{"query": "q"}'
@@ -39,7 +38,9 @@ def test_a_missing_credential_raises(monkeypatch, missing):
 
 
 def test_has_an_output_limit():
-    assert CloudflareAgentClient().output_limit(AppConfig()) == MAX_TOKENS
+    config = AppConfig.model_validate({"llm": {"max_tokens": 64}})
+
+    assert CloudflareAgentClient().output_limit(config) == 64
 
 
 # The tool call workarounds, through the built client with a fake HTTP transport.

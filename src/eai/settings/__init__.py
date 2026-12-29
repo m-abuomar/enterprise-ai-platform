@@ -35,6 +35,7 @@ from eai.settings.deployment import DeploymentSettings
 from eai.settings.sections import (
     DEFAULT_CONTEXT_SEPARATOR,
     DEFAULT_MAX_RESULTS,
+    DEFAULT_MAX_TOKENS,
     DEFAULT_PROMPT_TEMPLATE,
     DEFAULT_SOURCE_FORMAT,
     AgentConfig,
@@ -53,6 +54,7 @@ __all__ = [
     "DEFAULT_CONFIG_PATH",
     "DEFAULT_CONTEXT_SEPARATOR",
     "DEFAULT_MAX_RESULTS",
+    "DEFAULT_MAX_TOKENS",
     "DEFAULT_PROMPT_TEMPLATE",
     "DEFAULT_SOURCE_FORMAT",
     "LLM_MODEL_NAME_ENV",

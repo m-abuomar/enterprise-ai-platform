@@ -168,7 +168,7 @@ an answer counts as a failed case.
 
 Cut-off answers: confirmed on 2026-12-29 with Granite micro. The agents sent no output limit, so
 Workers AI stopped at 256 tokens with `finish_reason=length`, and the run passed. The agents now
-send 512 (`MAX_TOKENS`, the plain query's limit), and `length` is an error in the graph, the single
+send `llm.max_tokens` (default 512, the plain query's limit), and `length` is an error in the graph, the single
 agent and the Cloudflare provider. Ollama gets no limit; the agents check its `length` too, the
 plain query does not.
 

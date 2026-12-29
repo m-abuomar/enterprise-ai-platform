@@ -19,6 +19,7 @@ llm:
   temperature: 0.0
   keep_alive: 0  # 0 = unload the model after each call; "10m" keeps it loaded (about 2GB of RAM)
   timeout: 120  # seconds one model call may take (the Ollama client has no limit without it)
+  max_tokens: 512  # most tokens in one reply; cloudflare only (ollama keeps its own limit)
   prompt:
     # The grounded prompt sent to the model. `make rag-eval` measures it, so re-run the
     # evaluation after any edit. template needs {context} and {question}. The "Cite the source

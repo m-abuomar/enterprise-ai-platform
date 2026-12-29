@@ -11,7 +11,9 @@ from eai.settings import AppConfig
 from eai.vector_db.base import VectorDBAdapter
 
 Retrieve = Callable[[str], list[Chunk]]
-CUT_OFF = "The model's answer was cut off at the output limit."
+CUT_OFF = (
+    "The model's answer was cut off at the output limit (llm.max_tokens sets it for cloudflare)."
+)
 
 
 class AgentError(RuntimeError):

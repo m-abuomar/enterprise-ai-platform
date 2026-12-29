@@ -158,3 +158,17 @@ def test_a_raised_max_results_allows_larger_values():
         {"retrieval": {"top_k": 60, "max_results": 60}, "hybrid_search": {"candidate_depth": 55}}
     )
     assert (config.retrieval.top_k, config.hybrid_search.candidate_depth) == (60, 55)
+
+
+def test_max_tokens_defaults_to_512():
+    assert AppConfig().llm.max_tokens == 512
+
+
+def test_config_yml_sets_max_tokens_to_512():
+    assert "max_tokens: 512" in DEFAULT_CONFIG_PATH.read_text()
+    assert AppConfig.load().llm.max_tokens == 512
+
+
+def test_max_tokens_below_one_is_rejected():
+    with pytest.raises(ValidationError):
+        AppConfig.model_validate({"llm": {"max_tokens": 0}})
