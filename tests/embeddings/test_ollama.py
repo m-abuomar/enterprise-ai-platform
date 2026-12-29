@@ -53,3 +53,24 @@ def test_ollama_embeddings_wraps_failure(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Ollama embedding call failed"):
         provider.embed(["a"])
+
+
+def test_ollama_embeddings_client_has_the_default_timeout(monkeypatch):
+    client_class = MagicMock()
+    monkeypatch.setattr(ollama_module.ollama, "Client", client_class)
+
+    ollama_module.OllamaEmbeddings(host="http://fake-host:11434")
+
+    assert client_class.call_args.kwargs["timeout"] == 120
+
+
+def test_ollama_embeddings_sends_a_large_input_in_batches(monkeypatch):
+    fake_client = MagicMock()
+    fake_client.embed.side_effect = lambda model, input: {"embeddings": [[t] for t in input]}
+    monkeypatch.setattr(ollama_module.ollama, "Client", MagicMock(return_value=fake_client))
+    texts = [str(n) for n in range(130)]
+
+    result = ollama_module.OllamaEmbeddings(host="http://fake-host:11434").embed(texts)
+
+    assert result == [[t] for t in texts]
+    assert [len(c.kwargs["input"]) for c in fake_client.embed.call_args_list] == [64, 64, 2]

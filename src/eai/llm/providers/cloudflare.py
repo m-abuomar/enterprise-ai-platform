@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 from eai.llm.base import LLM_PROVIDERS, LLMProvider
-from eai.settings import DEFAULT_MAX_TOKENS, DeploymentSettings
+from eai.settings import DEFAULT_MAX_TOKENS, DEFAULT_MODEL_TIMEOUT, DeploymentSettings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
 
@@ -37,7 +37,7 @@ class CloudflareProvider(LLMProvider):
         keep_alive: int | str = 0,  # accepted for interface parity with ollama; ignored
         account_id: str | None = None,
         api_token: str | None = None,
-        timeout: float = 60,
+        timeout: float = DEFAULT_MODEL_TIMEOUT,
         max_tokens: int = DEFAULT_MAX_TOKENS,
     ):
         if not account_id or not api_token:
