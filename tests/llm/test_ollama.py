@@ -82,3 +82,16 @@ def test_llm_config_timeout_reaches_the_ollama_client(monkeypatch):
     get_llm_provider_from_config(config)
 
     assert client_class.call_args.kwargs["timeout"] == 33
+
+
+def test_llm_config_max_tokens_is_not_sent_to_ollama(monkeypatch):
+    import eai.llm.providers.ollama as ollama_provider_module
+
+    client = MagicMock()
+    client.chat.return_value = {"message": {"content": "an answer"}}
+    monkeypatch.setattr(ollama_provider_module.ollama, "Client", MagicMock(return_value=client))
+    config = AppConfig.model_validate({"llm": {"provider": "ollama", "max_tokens": 64}})
+
+    get_llm_provider_from_config(config).generate("p")
+
+    assert client.chat.call_args.kwargs["options"] == {"temperature": 0.0}

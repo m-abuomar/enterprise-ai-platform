@@ -13,7 +13,7 @@ from openai import AsyncOpenAI
 
 from eai.agents.clients.base import AGENT_CLIENTS, AgentClientProvider
 from eai.agents.common import AgentError
-from eai.llm.providers.cloudflare import API_BASE, MAX_TOKENS
+from eai.llm.providers.cloudflare import API_BASE
 from eai.settings import AppConfig, DeploymentSettings
 
 
@@ -69,4 +69,4 @@ class CloudflareAgentClient(AgentClientProvider):
         )
 
     def output_limit(self, config: AppConfig) -> int | None:
-        return MAX_TOKENS
+        return config.llm.max_tokens

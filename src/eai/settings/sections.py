@@ -65,6 +65,10 @@ class PromptConfig(BaseModel):
         return value
 
 
+# The limit for one answer. Without one, Workers AI stops granite micro at 256 tokens.
+DEFAULT_MAX_TOKENS = 512
+
+
 class LLMConfig(BaseModel):
     provider: str = "ollama"
     model_name: str = "llama3.2"
@@ -73,6 +77,8 @@ class LLMConfig(BaseModel):
     # Seconds one model call may take. The Ollama client has no limit without it, and
     # the Cloudflare provider applies it to each blocking socket operation.
     timeout: float = Field(default=120, gt=0)
+    # The most tokens one reply may have. Sent to Cloudflare only; Ollama keeps its own limit.
+    max_tokens: int = Field(default=DEFAULT_MAX_TOKENS, gt=0)
     prompt: PromptConfig = Field(default_factory=PromptConfig)
 
 

@@ -120,7 +120,9 @@ def test_a_cut_off_answer_raises(monkeypatch):
     payload["result"]["choices"][0]["finish_reason"] = "length"
     respond_with(monkeypatch, payload)
 
-    with pytest.raises(cf.CloudflareError, match="cut off at the output limit of 512 tokens"):
+    with pytest.raises(
+        cf.CloudflareError, match=r"cut off at the output limit of 512 tokens \(llm.max_tokens\)"
+    ):
         make().generate("p")
 
 
@@ -224,6 +226,14 @@ def test_built_from_config_with_the_standard_keyword_arguments(calls, monkeypatc
     provider = get_llm_provider_from_config(config)
 
     assert provider.generate("p") == "an answer"
+
+
+def test_llm_config_max_tokens_reaches_the_cloudflare_provider(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    config = AppConfig.model_validate({"llm": {"provider": "cloudflare", "max_tokens": 64}})
+
+    assert get_llm_provider_from_config(config).max_tokens == 64
 
 
 def test_llm_config_timeout_reaches_the_cloudflare_provider(monkeypatch):

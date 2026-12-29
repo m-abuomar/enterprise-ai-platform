@@ -13,6 +13,7 @@ class OllamaProvider(LLMProvider):
         host: str | None = None,
         keep_alive: int | str = 0,
         timeout: float | None = None,
+        max_tokens: int | None = None,  # accepted for parity with cloudflare; ignored
     ):
         self.model = model
         self.temperature = temperature

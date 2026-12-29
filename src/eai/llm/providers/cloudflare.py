@@ -11,11 +11,9 @@ import urllib.error
 import urllib.request
 
 from eai.llm.base import LLM_PROVIDERS, LLMProvider
-from eai.settings import DeploymentSettings
+from eai.settings import DEFAULT_MAX_TOKENS, DeploymentSettings
 
 API_BASE = "https://api.cloudflare.com/client/v4"
-# The limit for one answer. Without one, Workers AI stops granite micro at 256 tokens.
-MAX_TOKENS = 512
 
 
 class CloudflareError(RuntimeError):
@@ -40,7 +38,7 @@ class CloudflareProvider(LLMProvider):
         account_id: str | None = None,
         api_token: str | None = None,
         timeout: float = 60,
-        max_tokens: int = MAX_TOKENS,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
     ):
         if not account_id or not api_token:
             settings = DeploymentSettings()
@@ -97,7 +95,8 @@ class CloudflareProvider(LLMProvider):
             choice = result["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise CloudflareError(
-                    f"the answer was cut off at the output limit of {self.max_tokens} tokens"
+                    "the answer was cut off at the output limit of "
+                    f"{self.max_tokens} tokens (llm.max_tokens)"
                 )
             return choice["message"]["content"]
         except (KeyError, IndexError, TypeError, AttributeError):
