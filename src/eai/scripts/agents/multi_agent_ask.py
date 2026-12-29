@@ -4,12 +4,10 @@ import argparse
 import asyncio
 import sys
 
+from eai.agents.common import AgentError, build_client, build_retrieve, output_limit
 from eai.agents.multi_agent import ask_multi_agent
-from eai.agents.search_agent import AgentError, build_client, build_retrieve, output_limit
-from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
-from eai.text import one_line
-from eai.vector_db.base import get_adapter
+from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -18,17 +16,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     config = AppConfig.load()
-    embedder = get_embedding_provider_from_config(config)
-    adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
     try:
-        adapter.connect()
-    except Exception as error:
-        # Each backend raises its own type (Chroma raises ValueError), some over several lines.
-        detail = one_line(error)
-        sys.exit(
-            f"Error: could not connect to the {config.vector_db} vector database "
-            f"({type(error).__name__}: {detail})"
-        )
+        adapter = connect_from_config(config)
+    except VectorDBConnectionError as error:
+        sys.exit(f"Error: {error}")
     try:
         answer = asyncio.run(
             ask_multi_agent(

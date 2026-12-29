@@ -5,8 +5,8 @@ import asyncio
 import pytest
 from agent_framework import BaseChatClient, ChatResponse, Message
 
+from eai.agents.common import AgentError
 from eai.agents.multi_agent import ask_multi_agent
-from eai.agents.search_agent import AgentError
 from eai.chunking.base import Chunk
 from eai.settings import AgentConfig, PromptConfig
 

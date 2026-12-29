@@ -923,6 +923,7 @@ enterprise-ai-platform/
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
 │           ├── fill_model_cache.py # download the models; --check reports missing folders
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
+│           ├── agents/             # agent_ask.py, multi_agent_ask.py
 │           ├── rag/                # rag_query.py, rag_eval.py
 │           └── vector_db/          # check_chroma.py, check_qdrant.py, check_pgvector.py,
 │                                   # check_persistence.py, reset_vector_db.py, compare_vector_dbs.py

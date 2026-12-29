@@ -2,7 +2,6 @@ import json
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import ValidationError
 
 from eai.evaluation.golden_set import REPO_ROOT, GoldenCase
 from eai.evaluation.results import (
@@ -18,7 +17,6 @@ from eai.evaluation.results import (
 )
 from eai.evaluation.runner import EvaluationError, run_evaluation
 from eai.settings import AppConfig
-from eai.settings.overrides import apply_config_overrides
 
 GOOD = {"answer": "It is alpha.", "sources": ["a.md"], "contexts": ["alpha text"]}
 BAD = {"answer": "No idea.", "sources": ["a.md"], "contexts": ["alpha text"]}
@@ -223,41 +221,3 @@ def test_write_results_creates_missing_directories(tmp_path):
 
     assert written == target
     assert json.loads(target.read_text()) == {"a": 1}
-
-
-# --- apply_config_overrides ------------------------------------------------------------------
-
-
-def test_apply_config_overrides_replaces_only_what_is_given_and_leaves_the_original_alone():
-    base = make_config(retrieval={"mode": "vector", "top_k": 7}, reranker={"enabled": True})
-
-    changed = apply_config_overrides(
-        base, mode="hybrid", reranker=False, keep_alive="10m", k=3, repeats=2, dataset="x.yaml"
-    )
-
-    assert changed.retrieval.mode.value == "hybrid"
-    assert changed.retrieval.top_k == 7
-    assert changed.reranker.enabled is False
-    assert changed.llm.keep_alive == "10m"
-    assert (changed.evaluation.k, changed.evaluation.repeats) == (3, 2)
-    assert changed.evaluation.dataset == "x.yaml"
-    assert base.retrieval.mode.value == "vector"
-    assert base.reranker.enabled is True
-    assert base.llm.keep_alive == 0
-
-
-def test_apply_config_overrides_accepts_falsy_values_and_no_arguments_changes_nothing():
-    base = make_config(llm={"keep_alive": "10m"}, reranker={"enabled": True})
-
-    changed = apply_config_overrides(base, keep_alive=0, reranker=False)
-
-    assert changed.llm.keep_alive == 0
-    assert changed.reranker.enabled is False
-    assert apply_config_overrides(base) == base
-
-
-def test_apply_config_overrides_validates_like_a_config_value():
-    with pytest.raises(ValidationError):
-        apply_config_overrides(make_config(), k=0)
-    with pytest.raises(ValidationError):
-        apply_config_overrides(make_config(), mode="fuzzy")

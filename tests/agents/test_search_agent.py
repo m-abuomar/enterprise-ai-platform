@@ -12,8 +12,9 @@ from agent_framework import (
 )
 from agent_framework.exceptions import ChatClientException
 
-from eai.agents import search_agent
-from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
+from eai.agents import common
+from eai.agents.common import AgentError, build_client
+from eai.agents.search_agent import ask_agent, build_search
 from eai.chunking.base import Chunk
 from eai.settings import AgentConfig, AppConfig
 
@@ -99,13 +100,6 @@ def test_a_cut_off_answer_raises(monkeypatch):
         ask(1)
 
 
-@pytest.mark.parametrize(("provider", "limit"), [("cloudflare", 512), ("ollama", None)])
-def test_output_limit_is_set_for_cloudflare_only(provider, limit):
-    config = AppConfig.model_validate({"llm": {"provider": provider}})
-
-    assert search_agent.output_limit(config) == limit
-
-
 @pytest.mark.parametrize("max_tokens", [None, 512])
 def test_the_output_limit_reaches_every_model_call(monkeypatch, max_tokens):
     original = FakeClient._inner_get_response
@@ -150,17 +144,6 @@ def test_step_limit_is_configurable():
 def test_step_limit_below_two_is_rejected():
     with pytest.raises(ValueError):
         AgentConfig(max_tool_rounds=1)
-
-
-@pytest.mark.parametrize(
-    "agent_model, expected", [(None, "llm-model"), ("agent-model", "agent-model")]
-)
-def test_model_name(agent_model, expected):
-    config = AppConfig()
-    config.llm.model_name = "llm-model"
-    config.agent.model_name = agent_model
-
-    assert build_client(config).model == expected
 
 
 class TimingOutClient(FakeClient):
@@ -247,30 +230,9 @@ def test_answer_without_searching_raises():
         ask(0)
 
 
-def test_unknown_provider_raises():
-    config = AppConfig()
-    config.llm.provider = "other"
-
-    with pytest.raises(AgentError, match="other"):
-        build_client(config)
-
-
-@pytest.mark.parametrize(
-    "provider, class_name",
-    [("ollama", "OllamaChatClient"), ("cloudflare", "OpenAIChatCompletionClient")],
-)
-def test_builds_the_client_for_each_provider(monkeypatch, provider, class_name):
-    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
-    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
-    config = AppConfig()
-    config.llm.provider = provider
-
-    assert type(build_client(config)).__name__ == class_name
-
-
 def test_search_keeps_other_braces_in_the_source_format(monkeypatch):
     chunk = Chunk(id="1", text="passage {a}", source_id="doc.md", chunk_index=0, metadata={})
-    monkeypatch.setattr(search_agent, "retrieve_chunks", lambda *args: [chunk])
+    monkeypatch.setattr(common, "retrieve_chunks", lambda *args: [chunk])
     config = AppConfig()
     config.llm.prompt.source_format = '{"file": "{source}"} {text}'
 

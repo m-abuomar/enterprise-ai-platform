@@ -130,23 +130,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def connect(config: AppConfig):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
-    from eai.embeddings.base import get_embedding_provider_from_config
     from eai.llm.base import get_llm_provider_from_config
     from eai.rag.query import answer_question
-    from eai.vector_db.base import get_adapter
+    from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
-    adapter = get_adapter(
-        config.vector_db,
-        get_embedding_provider_from_config(config),
-        max_results=config.retrieval.max_results,
-    )
     try:
-        adapter.connect()
-    except Exception as exc:  # each adapter fails differently (Chroma raises ValueError)
+        adapter = connect_from_config(config)
+    except VectorDBConnectionError as error:
+        cause = error.__cause__
         raise EvaluationError(
             f"cannot connect to the {config.vector_db!r} vector database "
-            f"({type(exc).__name__}: {exc}). Is the stack running? Start it with `make up`."
-        ) from exc
+            f"({type(cause).__name__}: {cause}). Is the stack running? Start it with `make up`."
+        ) from cause
     llm_provider = get_llm_provider_from_config(config)
 
     def answer_for(run_config: AppConfig) -> Callable[[str], Any]:

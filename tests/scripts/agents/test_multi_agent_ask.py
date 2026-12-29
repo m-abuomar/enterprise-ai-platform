@@ -1,8 +1,9 @@
 import pytest
 
-from eai.agents.search_agent import AgentError
-from eai.scripts import multi_agent_ask
+from eai.agents.common import AgentError
+from eai.scripts.agents import multi_agent_ask
 from eai.settings import AppConfig
+from eai.vector_db import connect
 
 
 class Adapter:
@@ -21,8 +22,8 @@ def patch(monkeypatch, adapter, outcome="answer"):
         return outcome
 
     monkeypatch.setattr(multi_agent_ask.AppConfig, "load", lambda: AppConfig())
-    monkeypatch.setattr(multi_agent_ask, "get_embedding_provider_from_config", lambda config: None)
-    monkeypatch.setattr(multi_agent_ask, "get_adapter", lambda *args, **kwargs: adapter)
+    monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
+    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: adapter)
     monkeypatch.setattr(multi_agent_ask, "build_client", lambda config: None)
     monkeypatch.setattr(multi_agent_ask, "build_retrieve", lambda adapter, config: None)
     monkeypatch.setattr(multi_agent_ask, "ask_multi_agent", ask)

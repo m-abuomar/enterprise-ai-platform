@@ -1,7 +1,8 @@
 import pytest
 
-from eai.scripts import agent_ask
+from eai.scripts.agents import agent_ask
 from eai.settings import AppConfig
+from eai.vector_db import connect
 
 
 class UnreachableAdapter:
@@ -11,8 +12,8 @@ class UnreachableAdapter:
 
 def test_a_stopped_database_is_reported_as_one_error_line(monkeypatch):
     monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: AppConfig())
-    monkeypatch.setattr(agent_ask, "get_embedding_provider_from_config", lambda config: "embedder")
-    monkeypatch.setattr(agent_ask, "get_adapter", lambda *args, **kwargs: UnreachableAdapter())
+    monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: "embedder")
+    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: UnreachableAdapter())
 
     with pytest.raises(SystemExit) as excinfo:
         agent_ask.main(["--question", "q"])
@@ -37,8 +38,8 @@ def test_the_answer_is_printed_and_the_output_limit_passed_on(monkeypatch, capsy
         return "answer"
 
     monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: config)
-    monkeypatch.setattr(agent_ask, "get_embedding_provider_from_config", lambda config: None)
-    monkeypatch.setattr(agent_ask, "get_adapter", lambda *args, **kwargs: Adapter())
+    monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
+    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: Adapter())
     monkeypatch.setattr(agent_ask, "build_client", lambda config: None)
     monkeypatch.setattr(agent_ask, "build_search", lambda adapter, config: None)
     monkeypatch.setattr(agent_ask, "ask_agent", ask)

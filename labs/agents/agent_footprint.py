@@ -11,7 +11,8 @@ import sys
 import time
 from pathlib import Path
 
-from eai.agents.search_agent import AgentError, ask_agent, build_client, build_search
+from eai.agents.common import AgentError, build_client
+from eai.agents.search_agent import ask_agent, build_search
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.rag.query import answer_question

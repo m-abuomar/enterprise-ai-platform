@@ -7,7 +7,8 @@ import asyncio
 
 import pytest
 
-from eai.agents.search_agent import ask_agent, build_client
+from eai.agents.common import build_client
+from eai.agents.search_agent import ask_agent
 from eai.settings import AppConfig
 from tests.support.ollama_model import require_ollama_model
 
