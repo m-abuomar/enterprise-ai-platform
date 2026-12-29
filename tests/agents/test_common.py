@@ -53,11 +53,8 @@ def test_max_tokens_is_only_sent_when_there_is_a_limit(max_tokens, expected):
     assert model_options(0, max_tokens) == expected
 
 
-def test_cloudflare_without_credentials_raises(monkeypatch):
-    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "")
-    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "")
+def test_an_unknown_provider_has_no_output_limit():
     config = AppConfig()
-    config.llm.provider = "cloudflare"
+    config.llm.provider = "other"
 
-    with pytest.raises(AgentError, match="CLOUDFLARE_ACCOUNT_ID"):
-        build_client(config)
+    assert output_limit(config) is None

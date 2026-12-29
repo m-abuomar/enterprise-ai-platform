@@ -3,7 +3,7 @@
 import pytest
 from agent_framework import Content
 
-from eai.agents.cloudflare_tool_calls import (
+from eai.agents.clients.cloudflare_tool_calls import (
     add_missing_content,
     decode_arguments,
     encode_once,

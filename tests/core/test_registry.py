@@ -180,6 +180,7 @@ REGISTRIES = [
     ("eai.embeddings.base", "EMBEDDING_PROVIDERS", "Embedding provider"),
     ("eai.vector_db.base", "VECTOR_DB_ADAPTERS", "Vector DB adapter"),
     ("eai.llm.base", "LLM_PROVIDERS", "LLM provider"),
+    ("eai.agents.clients.base", "AGENT_CLIENTS", "Agent client"),
     ("eai.loaders.base", "DOCUMENT_LOADERS", "Document loader"),
     ("eai.mcp.client.transport.base", "MCP_CONNECTIONS", "Connection"),
 ]

@@ -1,8 +1,9 @@
 """One small registry shared by the plugin families (2.5.4).
 
 Chunking strategies, embedding providers, vector DB adapters, LLM providers, MCP client
-connections and document loaders each keep their own Registry instance and register with the
-same decorator: `@SOME_REGISTRY.register("name")`. Document loaders register through
+connections, agent clients and document loaders each keep their own Registry instance and
+register with the same decorator: `@SOME_REGISTRY.register("name")`. Document loaders register
+through
 `add(extension, instance)` instead, because one loader serves several extensions.
 
 A name can be registered only once: a second registration raises ValueError.
