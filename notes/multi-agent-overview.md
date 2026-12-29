@@ -171,3 +171,78 @@ Workers AI stopped at 256 tokens with `finish_reason=length`, and the run passed
 send 512 (`MAX_TOKENS`, the plain query's limit), and `length` is an error in the graph, the single
 agent and the Cloudflare provider. Ollama gets no limit; the agents check its `length` too, the
 plain query does not.
+
+### Broken on purpose (llama3.2, local, 2026-12-29)
+
+`make multi-agent-ask` or its module, after PR #231. Each gave one `Error:` line, a non-zero exit
+and no traceback.
+
+| Failure | How | Result |
+|---|---|---|
+| Database stopped | `docker compose stop chroma` | could not connect to the chroma vector database |
+| Model unreachable | `OLLAMA_HOST` set to a closed port | the model request failed (`ConnectionError`) |
+| Empty index | temporary empty collection | the search returned nothing |
+| Unknown provider | `EAI_LLM_PROVIDER=nosuch` | the agent does not support the provider |
+
+A bad plan was not forced with a real model; the fake-model tests cover it.
+
+### Against the single agent (local, 2026-12-29)
+
+One run each, after PR #231 and before #232 and #233. Time is inside a fresh app container; memory
+is that container's cgroup peak and does not include Ollama.
+
+| | Single agent | Graph |
+|---|---|---|
+| llama3.2, time | 55 to 74 s | 55 to 57 s |
+| Granite micro, time | 29 to 38 s | 33 to 37 s |
+| Peak memory, both models | 581 to 624 MiB | 594 to 627 MiB |
+
+Questions: "Git commands leave files owned by root", "Should I create a venv inside the Dev
+Container?" and "What is the difference between supervised and unsupervised learning?".
+
+- llama3.2 single agent left out the `chown` command; the graph and Granite micro gave it.
+- Granite micro's supervised answer was cut off in both (fixed in #233).
+- Granite micro answered "Files owned by root" through the graph; in the 3.2.2 lab it did not.
+
+### VM (Granite micro, 2026-12-29)
+
+`main` after PR #233 deployed; smoke test passed (1848 chunks, index not refreshed). One question,
+"Git commands leave files owned by root", one run each, with the MCP server running. Each run is a
+new app container, so the time includes its start and model loading.
+
+| | Plain query | Single agent | Graph |
+|---|---|---|---|
+| Wall time | 168 s | 208 s | 227 s |
+| Peak RAM | 498 MiB | 535 MiB | 541 MiB |
+| Peak swap | 375 MiB | 371 MiB | 402 MiB |
+| OOM kills | 0 | 0 | 0 |
+| `chown` command in the answer | no | yes | yes |
+
+The MCP `ask` tool was not called on the VM.
+
+### Not fixed, with reasons
+
+- `why-rag-exists` fails the golden keyphrases in every query variant: cause not looked into.
+- The plain query on the VM left out the `chown` command: one run, answer quality, not looked into.
+- Passages from several queries are not ranked again against the question: no golden case showed a
+  gain from it.
+- Agent and graph answers are not evaluated for correctness: needs the graph in `rag-eval` (3.2.6).
+- Ollama disconnected on 2 planner calls in one lab run: cause unknown, not seen in these runs.
+- A stopped database still gives a traceback in `rag_query`: error handling is 3.2.6.
+- Configuration load and embedding setup are outside the `try` in the ask commands, so a failure
+  there would show a traceback (from reading the code, not tried): 3.2.6.
+- The plain query with Ollama does not check for a cut-off answer: the agents set no limit for
+  Ollama either, and no cut-off was seen.
+
+## Leads for 3.2.6
+
+- One helper to build and connect the adapter in `agent_ask`, `multi_agent_ask`, `rag_query` and
+  `rag_eval`; keep the `make up` hint of `rag_eval`.
+- Use `one_line` for errors in `rag_eval` connect, the MCP client's final error and the MCP server
+  tools and resources (clients see the change), optionally the `check_*` scripts.
+- Move `agent_ask.py` and `multi_agent_ask.py` to `src/eai/scripts/agents/`; update the Makefile
+  and move their tests.
+- Make the output limit a setting, `llm.max_tokens` (Cloudflare only, default 512), and name it in
+  the cut-off error.
+- A live test of the graph with a real model and a fake search.
+- Run the golden set through the graph with `rag-eval`; the graph has to return its passages.
