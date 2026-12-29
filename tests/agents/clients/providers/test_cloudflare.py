@@ -1,15 +1,13 @@
 """Tests for src/eai/agents/clients/providers/cloudflare.py."""
 
-import pytest
-from agent_framework import Content
+import asyncio
+import json
 
-from eai.agents.clients.providers.cloudflare import (
-    CloudflareAgentClient,
-    add_missing_content,
-    decode_arguments,
-    encode_once,
-    fix_tool_arguments,
-)
+import httpx
+import pytest
+from agent_framework import Content, Message
+
+from eai.agents.clients.providers.cloudflare import CloudflareAgentClient
 from eai.agents.common import AgentError
 from eai.llm.providers.cloudflare import MAX_TOKENS
 from eai.settings import AppConfig
@@ -44,38 +42,83 @@ def test_has_an_output_limit():
     assert CloudflareAgentClient().output_limit(AppConfig()) == MAX_TOKENS
 
 
-# The tool call workarounds, without a model.
+# The tool call workarounds, through the built client with a fake HTTP transport.
+
+
+def exchange(monkeypatch, messages, arguments=ONCE):
+    """Send messages with the built client; the model answers with one tool call.
+
+    Returns the request body that was sent and the response the client gave back.
+    """
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
+    client = CloudflareAgentClient().build(AppConfig(), "a-model")
+    sent = []
+
+    def handle(request):
+        sent.append(json.loads(request.content))
+        call = {
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": "search_docs", "arguments": arguments},
+        }
+        message = {"role": "assistant", "content": None, "tool_calls": [call]}
+        return httpx.Response(
+            200,
+            json={
+                "id": "1",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "a-model",
+                "choices": [{"index": 0, "finish_reason": "tool_calls", "message": message}],
+            },
+        )
+
+    client.client = client.client.with_options(
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    )
+
+    async def send():
+        return await client.get_response(messages)
+
+    response = asyncio.run(send())
+    return sent[0], response
+
+
+def tool_call_arguments(response):
+    return [
+        content.arguments
+        for message in response.messages
+        for content in message.contents
+        if content.type == "function_call"
+    ]
 
 
 @pytest.mark.parametrize("arguments", [{"query": "q"}, ONCE, TWICE])
-def test_arguments_are_decoded_and_encoded_once(arguments):
-    assert decode_arguments(arguments) == {"query": "q"}
-    assert encode_once(arguments) == ONCE
+def test_tool_arguments_in_a_response_are_encoded_once(monkeypatch, arguments):
+    _, response = exchange(monkeypatch, [Message("user", ["question"])], arguments)
+
+    assert tool_call_arguments(response) == [ONCE]
 
 
 @pytest.mark.parametrize("arguments", ['{"query": ', "plain text"])
-def test_arguments_that_are_not_json_are_kept(arguments):
-    assert decode_arguments(arguments) == arguments
-    assert encode_once(arguments) == arguments
+def test_tool_arguments_that_are_not_json_are_kept(monkeypatch, arguments):
+    _, response = exchange(monkeypatch, [Message("user", ["question"])], arguments)
+
+    assert tool_call_arguments(response) == [arguments]
 
 
-def test_missing_content_is_added_to_assistant_tool_calls_only():
-    prepared = [
-        {"role": "assistant", "tool_calls": []},
-        {"role": "assistant", "tool_calls": [], "content": "text"},
-        {"role": "user"},
+def test_a_request_has_content_on_an_assistant_tool_call(monkeypatch):
+    call = Content.from_function_call(call_id="call-1", name="search_docs", arguments=ONCE)
+    result = Content.from_function_result(call_id="call-1", result="found")
+    history = [
+        Message("user", ["question"]),
+        Message("assistant", [call]),
+        Message("tool", [result]),
     ]
 
-    result = add_missing_content(None, prepared)
+    body, _ = exchange(monkeypatch, history)
 
-    assert [item.get("content") for item in result] == ["", "text", None]
-
-
-def test_function_call_arguments_are_fixed():
-    call = Content.from_function_call(call_id="call-1", name="search_docs", arguments=TWICE)
-    text = Content.from_text(TWICE)
-
-    fix_tool_arguments(None, [call, text])
-
-    assert call.arguments == ONCE
-    assert text.text == TWICE
+    assistant = next(item for item in body["messages"] if item["role"] == "assistant")
+    assert assistant["tool_calls"]
+    assert assistant["content"] == ""
