@@ -32,6 +32,7 @@ from eai.evaluation.results import (
     write_results,
 )
 from eai.evaluation.runner import CaseResult, EvaluationError, precheck_index
+from eai.scripts.setup_errors import SetupError, setup_step
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
 
@@ -135,10 +136,12 @@ def connect(config: AppConfig):
     from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
     try:
-        adapter = connect_from_config(config)
-    except VectorDBConnectionError as error:
+        with setup_step("set up the search"):
+            adapter = connect_from_config(config)
+        with setup_step("set up the model"):
+            llm_provider = get_llm_provider_from_config(config)
+    except (SetupError, VectorDBConnectionError) as error:
         raise EvaluationError(str(error)) from error.__cause__
-    llm_provider = get_llm_provider_from_config(config)
 
     def answer_for(run_config: AppConfig) -> Callable[[str], Any]:
         return lambda question: answer_question(adapter, llm_provider, question, config=run_config)
@@ -163,15 +166,20 @@ def main(
     if args.output is not None and args.no_output:
         parser.error("--output and --no-output cannot be combined")
 
-    config = apply_config_overrides(
-        config or AppConfig.load(),
-        keep_alive=args.keep_alive,
-        k=args.k,
-        top_k=args.top_k,
-        candidate_depth=args.candidate_depth,
-        repeats=args.repeats,
-        dataset=args.dataset,
-    )
+    try:
+        with setup_step("load the configuration"):
+            config = apply_config_overrides(
+                config or AppConfig.load(),
+                keep_alive=args.keep_alive,
+                k=args.k,
+                top_k=args.top_k,
+                candidate_depth=args.candidate_depth,
+                repeats=args.repeats,
+                dataset=args.dataset,
+            )
+    except SetupError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     started_at = datetime.now(UTC)
     try:
         combinations, skipped = resolve_combinations(
