@@ -7,6 +7,7 @@ clear message if the index is empty.
 
     make rag-eval                          # production config, one run
     make rag-eval ARGS="--compare"         # every valid mode x reranker combination
+    make rag-eval ARGS="--pipeline graph"  # the multi-agent graph; "agent" is the single agent
     make rag-eval ARGS="--repeats 3 --strict --output eval/baselines/baseline.json"
 """
 
@@ -16,11 +17,13 @@ import argparse
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from eai.evaluation.config_runner import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
+from eai.evaluation.pipelines import PIPELINES
 from eai.evaluation.results import (
     ALL_MODES,
     ComboRun,
@@ -57,6 +60,13 @@ def _positive_int(value: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Evaluate the RAG pipeline on the golden set (judge-free metrics)."
+    )
+    parser.add_argument(
+        "--pipeline",
+        choices=list(PIPELINES),
+        default="plain",
+        help="What answers the questions: the plain query (default), the single agent or "
+        "the multi-agent graph.",
     )
     parser.add_argument(
         "--mode",
@@ -129,22 +139,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def connect(config: AppConfig):
+def connect(config: AppConfig, pipeline: str = "plain"):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
-    from eai.llm.base import get_llm_provider_from_config
-    from eai.rag.query import answer_question
     from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
     try:
         with setup_step("set up the search"):
             adapter = connect_from_config(config)
         with setup_step("set up the model"):
-            llm_provider = get_llm_provider_from_config(config)
+            answer_for = PIPELINES[pipeline](adapter, config)
     except (SetupError, VectorDBConnectionError) as error:
         raise EvaluationError(str(error)) from error.__cause__
-
-    def answer_for(run_config: AppConfig) -> Callable[[str], Any]:
-        return lambda question: answer_question(adapter, llm_provider, question, config=run_config)
 
     return adapter, answer_for
 
@@ -187,7 +192,7 @@ def main(
         )
         dataset = resolve_dataset_path(config)
         cases = load_golden_set(dataset)
-        adapter, answer_for = (connect_fn or connect)(config)
+        adapter, answer_for = (connect_fn or partial(connect, pipeline=args.pipeline))(config)
         precheck_index(adapter, cases[0].question, doc_type=config.retrieval.doc_type)
 
         runs: list[ComboRun] = []
@@ -207,7 +212,10 @@ def main(
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    print(f"\n{len(cases)} cases, {repeats} run(s) per combination, dataset {dataset}\n")
+    print(
+        f"\n{len(cases)} cases, {repeats} run(s) per combination, pipeline {args.pipeline}, "
+        f"dataset {dataset}\n"
+    )
     print(format_summary(runs))
     print()
     print(format_case_matrix(runs))
@@ -224,6 +232,7 @@ def main(
             repeats=repeats,
             runs=runs,
             skipped=skipped,
+            pipeline=args.pipeline,
             started_at=started_at,
             finished_at=finished_at,
         )

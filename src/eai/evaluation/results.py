@@ -227,6 +227,7 @@ def build_payload(
     skipped: list[tuple[str, str]],
     started_at: datetime,
     finished_at: datetime,
+    pipeline: str = "plain",
 ) -> dict[str, Any]:
     """A JSON-ready record of one evaluation session (config, settings, every answer)."""
     return {
@@ -234,6 +235,7 @@ def build_payload(
         "started_at": started_at.isoformat(),
         "finished_at": finished_at.isoformat(),
         "dataset": _display_path(dataset),
+        "pipeline": pipeline,
         "k": k,
         "repeats": repeats,
         "config": config.model_dump(mode="json"),
