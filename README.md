@@ -565,6 +565,13 @@ reranking matters most: with it `vector`, `hybrid` and `all` pass 7 of 7 scored 
 questions are in
 [`notes/rag-evaluation-overview.md`](notes/rag-evaluation-overview.md).
 
+**Agent baselines** (`eval/baselines/agent.json` and `graph.json`, recorded on 2026-12-30 with
+llama3.2, 3 runs, k=5). Agent: 5 pass, 2 fail (`self-attention`, `venv-in-dev-container`), 2 xfail,
+keyphrase 0.76, MRR 0.93; `venv-in-dev-container` and `extra-hosts-host-gateway` differed between
+runs. Graph: 6 pass, 1 fail (`why-rag-exists`), 1 xfail, 1 xpass, keyphrase 0.86, MRR 0.81, no
+flaky cases. Both had Hit@5 and Recall@5 1.00. The graph searches the question first, so at k=5
+its retrieval scores cover only that search.
+
 Evaluation currently needs Chroma (`doc_type` filtering and keyword/hybrid
 retrieval are Chroma-only).
 

@@ -1,0 +1,669 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-30T11:17:52.422084+00:00",
+  "finished_at": "2026-12-30T11:29:32.053306+00:00",
+  "dataset": "eval/golden_set.yaml",
+  "pipeline": "agent",
+  "k": 5,
+  "repeats": 3,
+  "config": {
+    "vector_db": "chroma",
+    "chunking": {
+      "strategy": "recursive",
+      "chunk_size": 500,
+      "chunk_overlap": 50
+    },
+    "embedding": {
+      "provider": "sentence_transformers",
+      "model_name": null
+    },
+    "llm": {
+      "provider": "ollama",
+      "model_name": "llama3.2",
+      "temperature": 0.0,
+      "keep_alive": "2m",
+      "timeout": 120.0,
+      "max_tokens": 512,
+      "prompt": {
+        "template": "You are answering questions using only the provided context.\nCite the source filename for any claim you make. If the context doesn't\ncontain the answer, say so — do not guess.\n\nContext:\n{context}\n\nQuestion: {question}\nAnswer:",
+        "source_format": "[Source: {source}]\n{text}",
+        "context_separator": "\n\n"
+      }
+    },
+    "agent": {
+      "model_name": null,
+      "max_tool_rounds": 3,
+      "max_queries": 3
+    },
+    "retrieval": {
+      "top_k": 5,
+      "doc_type": "primary",
+      "mode": "vector",
+      "max_results": 50
+    },
+    "hybrid_search": {
+      "rrf_k": 60,
+      "candidate_depth": 50
+    },
+    "reranker": {
+      "enabled": true,
+      "model_name": "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    },
+    "evaluation": {
+      "dataset": "eval/golden_set.yaml",
+      "repeats": 3,
+      "k": null
+    }
+  },
+  "skipped": [],
+  "runs": [
+    {
+      "combination": {
+        "mode": "vector",
+        "reranker": true,
+        "label": "vector/rerank"
+      },
+      "ok": false,
+      "counts": {
+        "pass": 5,
+        "fail": 2,
+        "xfail": 2,
+        "xpass": 0,
+        "error": 0
+      },
+      "summary": {
+        "cases": 7.0,
+        "keyphrase_pass_rate": 0.7619047619047619,
+        "abstain_rate": 0.0,
+        "hit_rate": 1.0,
+        "mean_recall": 1.0,
+        "mrr": 0.9285714285714286
+      },
+      "inconsistent_cases": [
+        "extra-hosts-host-gateway",
+        "venv-in-dev-container"
+      ],
+      "repeats": [
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xpass",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need an `extra_hosts host-gateway` in your `docker-compose.yml` file to allow the container to reach the host's Ollama service. This is necessary because by default, containers running on Docker Desktop for Mac/Windows or WSL2 do not have access to the host's network interface.\n\nWhen you use Docker Compose, it creates a private subnet for your container and assigns an IP address from that subnet. However, this IP address is not reachable from outside the container. To resolve this issue, you need to specify an `extra_hosts` entry in your `docker-compose.yml` file, which maps the host's network interface (`host.docker.internal`) to the gateway IP address.\n\nFor example:\n```yaml\nversion: '3'\nservices:\n  app:\n    ...\n    extra_hosts:\n      - \"host.docker.internal:host-gateway\"\n```\nBy adding this `extra_hosts` entry, you are telling Docker Compose to map the host's network interface (`host.docker.internal`) to the gateway IP address. This allows the container to reach the host's Ollama service and other external resources.\n\nNote that this is not necessary when using a non-Docker environment, such as running Python scripts directly on your host machine. In that case, you can create a virtual environment (venv) outside of Docker and use it to run your application.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "When running Git commands inside a container, such as a Dev Container, files under `.git` can be left owned by the root user on the host system. This can cause issues with later host-side Git operations.\n\nTo avoid this issue, it is recommended to run Git operations from the host terminal instead of from inside the container. If you must run Git commands from within the container, you can use `sudo chown -R $(whoami):$(whoami) .git` to fix the ownership of the `.git` directory.\n\nAdditionally, when using a containerized environment, it's essential to consider the implications of running commands with elevated privileges. In this case, since the container runs as root, it can lead to issues like file ownership and permissions.\n\nTo mitigate these issues, you can follow best practices such as:\n\n* Running Git operations from the host terminal\n* Using `sudo chown -R $(whoami):$(whoami) .git` to fix file ownership\n* Creating a local `.venv` at the repo root using `make venv`\n* Implementing container resilience and restart policies\n\nBy following these best practices, you can minimize the risks associated with running Git commands inside a container.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "It is recommended not to create a venv inside the Dev Container, as it provides redundant isolation and can cause issues with dependencies and file ownership. Instead, consider using a plain venv outside of the container, or follow the guidelines for creating a .venv at the repo root. \n\nSource: dev-environment.md",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The main difference between supervised and unsupervised learning is that supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers. In contrast, unsupervised learning gets no labels at all and has to find structure on its own by grouping similar points together.\n\nSupervised learning is like having a teacher who provides feedback on your work, whereas unsupervised learning is like trying to figure things out on your own without any guidance. Supervised learning is typically used for tasks such as classification, regression, and anomaly detection, where the goal is to make accurate predictions based on labeled data.\n\nUnsupervised learning, on the other hand, is often used for exploratory data analysis, clustering, and dimensionality reduction, where the goal is to identify patterns or structure in the data without any prior knowledge of what to look for.\n\nIn the context of large language models like LLMs (Large Language Models), the underlying training is closer to unsupervised/self-supervised learning at massive scale, but is then refined further with more targeted supervised/human-feedback steps.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "RAG (Retrieval-Augmented Generation) exists because we cannot retrain a Large Language Model (LLM). Since it's not feasible to retrain an LLM to know our own documents, RAG retrieves relevant text at request time and uses it as context to generate output. This approach allows the already-trained model to reason over content it never saw during training.\n\nThe underlying training of a large language model is closer to unsupervised/self-supervised learning at massive scale, where the model learns patterns in text without explicit human-labeled \"correct\" answers. However, by the time we use a model like llama3.1, none of that training is something we do ourselves.\n\nIn contrast to classical machine learning, LLM inference is non-deterministic, meaning the output varies depending on the temperature used. There's no single \"correct\" output to check predictions against, unlike with a labeled classifier. RAG exists to address this limitation and provide a way to generate output from an LLM in a more flexible and adaptable manner.\n\nSource: ml-fundamentals.md",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "Self-attention in transformers works by allowing the model to weigh the relevance of every token in the input sequence for each position, regardless of their distance from each other. This mechanism enables the model to capture long-range relationships and context within the input text.\n\nIn a transformer, self-attention is used to compute the weighted sum of the values of all tokens in the input sequence, where the weights are determined by the similarity between the token at the current position and all other tokens. The output is then used as the input to another layer, which applies a linear transformation and feeds it through a softmax function.\n\nThe self-attention mechanism is computed using three main components:\n\n1. Query (Q): This represents the current position in the sequence.\n2. Key (K): This represents the values of all tokens in the sequence.\n3. Value (V): This represents the values of all tokens in the sequence.\n\nThe attention weights are computed as follows:\n\nattention_weights = softmax(Q * K^T / sqrt(d))\n\nwhere d is the dimensionality of the key and value vectors, and Q^T is the transpose of the query vector.\n\nThe output of the self-attention mechanism is then computed by taking a weighted sum of the value vectors:\n\noutput = attention_weights * V\n\nThis process is repeated for each position in the sequence, allowing the model to capture context from all parts of the input text.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The OCI compute instance is provisioned as a VM.Standard.E2.1.Micro shape.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.5
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape provisioned for the OCI instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The Python version used for local development is not explicitly stated in the provided documentation. However, it is recommended to use venv (no Docker) for contributors not using Docker, which creates a local .venv at the repo root with make venv.\n\nFor those using Docker Compose and Dev Containers, the container itself provides isolation, and dependencies are installed directly into the container's Python at build time. \n\nTherefore, the answer to the original question is that there isn't a specific Python version mentioned in the documentation for local development.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        },
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xfail",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need an `extra_hosts host-gateway` in your `docker-compose.yml` file to allow the container to reach the host's Ollama service. This is necessary because by default, containers do not have access to the host's network interface, and Docker Desktop for Mac/Windows may or may not automatically resolve this issue.\n\nIn particular, if you are using Docker Desktop on Windows Subsystem for Linux 2 (WSL2), you need to explicitly add an `extra_hosts` entry in your `docker-compose.yml` file to ensure that the container can reach the host's Ollama service.\n\nIt's worth noting that if you're not using Docker, you can create a local virtual environment (`venv`) at the repository root using `make venv`, which keeps the two paths independent and avoids stale interactions.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "When running Git commands inside a container, such as a Dev Container, files under `.git` can be left owned by the root user on the host system. This can cause issues with later host-side Git operations.\n\nTo avoid this issue, it is recommended to run Git operations from the host terminal instead of from inside the container. If you must run Git commands from within the container, you can use `sudo chown -R $(whoami):$(whoami) .git` to fix the ownership of the `.git` directory.\n\nAdditionally, when using a containerized environment, it's essential to consider the implications of running commands with elevated privileges. In this case, since the container runs as root, it can lead to issues like file ownership and permissions.\n\nTo mitigate these issues, you can follow best practices such as:\n\n* Running Git operations from the host terminal\n* Using `sudo chown -R $(whoami):$(whoami) .git` to fix file ownership\n* Creating a local `.venv` at the repo root using `make venv`\n* Implementing container resilience and restart policies\n\nBy following these best practices, you can minimize the risks associated with running Git commands inside a container.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "It is recommended not to create a venv inside the Dev Container. Instead, you can use the container itself as an isolation strategy and install dependencies directly into the container's Python at build time. If you prefer to use a local .venv, create it outside of the container and keep the two paths independent to avoid stale interactions.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The main difference between supervised and unsupervised learning is that supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers. In contrast, unsupervised learning gets no labels at all and has to find structure on its own by grouping similar points together.\n\nSupervised learning is like having a teacher who provides feedback on your work, whereas unsupervised learning is like trying to figure out what's going on in the world without any guidance or feedback. In supervised learning, success is measurable because there's ground truth to check against, such as accuracy and confusion matrix. In contrast, unsupervised learning doesn't have a \"correct answer\" to grade against during training.\n\nThis difference is also relevant when it comes to large language models (LLMs), which are typically trained using unsupervised/self-supervised learning at massive scale before being refined further with more targeted supervised/human-feedback steps.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "RAG (Retrieval-Augmented Generation) exists because we cannot retrain a Large Language Model (LLM). Since it's not feasible to retrain an LLM to know our own documents, RAG retrieves relevant text at request time and uses it as context to generate output, allowing the already-trained model to reason over content it never saw during training. This approach is necessary because we cannot practically retrain an LLM to adapt to new data.\n\nIn contrast to classical machine learning methods, where a single accuracy number can be evaluated, RAG evaluation is more complex and involves checking whether the right information was retrieved and used. The underlying training of a large language model is also different from classical machine learning, as it learns patterns in text without explicit human-labeled \"correct\" answers for most of its training.\n\nThe inference process of an LLM, such as llama3.1, differs from classical machine learning methods in that it is non-deterministic, meaning the output varies depending on the temperature used. There is no single \"correct\" output to check against, making RAG evaluation more challenging.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "Self-attention in transformers works by allowing the model to weigh relevant context for each position in the sequence, regardless of its distance from other tokens. This mechanism enables the model to process long-range relationships and understand the nuances of language.\n\nIn a transformer, self-attention is used to compute the importance of every token in the input sequence for a given position. The attention weights are calculated using a softmax function, which ensures that the weights add up to 1. The attention weights are then used to compute the weighted sum of the values from all tokens, which produces the output for that position.\n\nThe self-attention mechanism is typically followed by a feed-forward network (FFN) in the transformer architecture. The FFN applies a transformation to the output of the self-attention mechanism, which helps to capture more complex patterns and relationships in the input data.\n\nOverall, the self-attention mechanism is a key component of the transformer architecture, allowing it to effectively process sequential data and capture long-range dependencies.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The OCI compute instance is provisioned as a VM.Standard.E2.1.Micro shape.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.5
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape provisioned for the OCI instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The Python version used for local development is not explicitly stated in the provided documentation. However, it is recommended to use venv (no Docker) for contributors not using Docker, which creates a local .venv at the repo root with make venv.\n\nFor those using Docker Compose and Dev Containers, the container itself provides isolation, and dependencies are installed directly into the container's Python at build time. \n\nTherefore, the answer to the original question is that there isn't a specific Python version mentioned in the documentation for local development.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        },
+        {
+          "cases": [
+            {
+              "id": "extra-hosts-host-gateway",
+              "status": "xfail",
+              "known_failing": "llama3.2 answers correctly but paraphrases the entry ('an explicit extra_hosts entry') and never writes the literal host-gateway, although retrieval ranks the chunk with the literal entry first (hit 1.0, recall 1.0). Failed 8 of 8 runs on the current 634-chunk index. Prompt wordings that asked for exact identifiers fixed this case but regressed others (git-files-owned-by-root, why-rag-exists, self-attention), so none was kept (Story 1.7.5). Expected to keep failing until the model or prompt changes.",
+              "answer": "You need an `extra_hosts host-gateway` in your `docker-compose.yml` file to allow the container to reach the host's Ollama service. This is necessary because by default, containers do not have access to the host's network interface, and Docker Desktop for Mac/Windows may or may not automatically resolve this issue.\n\nIn particular, if you are using Docker Desktop on Windows Subsystem for Linux 2 (WSL2), you need to explicitly add an `extra_hosts` entry in your `docker-compose.yml` file to ensure that the container can reach the host's Ollama service.\n\nIt's worth noting that if you're not using Docker, you can create a local virtual environment (`venv`) at the repository root using `make venv`, which keeps the two paths independent and avoids stale interactions.",
+              "sources": [
+                "dev-environment.md",
+                "oci-compute.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "git-files-owned-by-root",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "When running Git commands inside a container, such as a Dev Container, files under `.git` can be left owned by the root user on the host system. This can cause issues with later host-side Git operations.\n\nTo avoid this issue, it is recommended to run Git operations from the host terminal instead of from inside the container. If you must run Git commands from within the container, you can use `sudo chown -R $(whoami):$(whoami) .git` to fix the ownership of the `.git` directory.\n\nAdditionally, when using a containerized environment, it's essential to consider the implications of running commands with elevated privileges. In this case, since the container runs as root, it can lead to issues like file ownership and permissions.\n\nTo mitigate these issues, you can follow best practices such as:\n\n* Running Git operations from the host terminal\n* Using `sudo chown -R $(whoami):$(whoami) .git` to fix file ownership\n* Creating a local `.venv` at the repo root using `make venv`\n* Implementing container resilience and restart policies\n\nBy following these best practices, you can minimize the risks associated with running Git commands inside a container.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "azure-foundations.md",
+                "azure-foundations.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "venv-in-dev-container",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "It is recommended not to create a venv inside the Dev Container. Instead, you can use the container itself as an isolation strategy and install dependencies directly into the container's Python at build time. If you prefer to use a local .venv, create it outside of the container and keep the two paths independent to avoid stale interactions.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "supervised-vs-unsupervised",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The main difference between supervised and unsupervised learning is that supervised learning trains on labeled data, where the model sees both inputs and correct answers, and adjusts itself to minimize the gap between its predictions and those known answers. In contrast, unsupervised learning gets no labels at all and has to find structure on its own by grouping similar points together.\n\nSupervised learning is like having a teacher who provides feedback on your work, whereas unsupervised learning is like trying to figure out what's going on in the world without any guidance or feedback. In supervised learning, success is measurable because there's ground truth to check against, such as accuracy and confusion matrix. In contrast, unsupervised learning doesn't have a \"correct answer\" to grade against during training.\n\nThis difference is also relevant when it comes to large language models (LLMs), which are typically trained using unsupervised/self-supervised learning at massive scale before being refined further with more targeted supervised/human-feedback steps.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "azure-foundations.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "why-rag-exists",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "RAG (Retrieval-Augmented Generation) exists because we cannot retrain a Large Language Model (LLM). Since it's not feasible to retrain an LLM to know our own documents, RAG retrieves relevant text at request time and uses it as context to generate output, allowing the already-trained model to reason over content it never saw during training. This approach is necessary because we cannot practically retrain an LLM to adapt to new data.\n\nIn contrast to classical machine learning methods, where a single accuracy number can be evaluated, RAG evaluation is more complex and involves checking whether the right information was retrieved and used. The underlying training of a large language model is also different from classical machine learning, as it learns patterns in text without explicit human-labeled \"correct\" answers for most of its training.\n\nThe inference process of an LLM, such as llama3.1, differs from classical machine learning methods in that it is non-deterministic, meaning the output varies depending on the temperature used. There is no single \"correct\" output to check against, making RAG evaluation more challenging.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "ml-fundamentals.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "self-attention",
+              "status": "fail",
+              "known_failing": null,
+              "answer": "Self-attention in transformers works by allowing the model to weigh relevant context for each position in the sequence, regardless of its distance from other tokens. This mechanism enables the model to process long-range relationships and understand the nuances of language.\n\nIn a transformer, self-attention is used to compute the importance of every token in the input sequence for a given position. The attention weights are calculated using a softmax function, which ensures that the weights add up to 1. The attention weights are then used to compute the weighted sum of the values from all tokens, which produces the output for that position.\n\nThe self-attention mechanism is typically followed by a feed-forward network (FFN) in the transformer architecture. The FFN applies a transformation to the output of the self-attention mechanism, which helps to capture more complex patterns and relationships in the input data.\n\nOverall, the self-attention mechanism is a key component of the transformer architecture, allowing it to effectively process sequential data and capture long-range dependencies.",
+              "sources": [
+                "ml-fundamentals.md",
+                "ml-fundamentals.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The OCI compute instance is provisioned as a VM.Standard.E2.1.Micro shape.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 0.5
+              },
+              "error": null
+            },
+            {
+              "id": "oci-compute-shape-generation-wording",
+              "status": "pass",
+              "known_failing": null,
+              "answer": "The compute shape provisioned for the OCI instance is VM.Standard.E2.1.Micro.",
+              "sources": [
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md",
+                "oci-compute.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": true,
+                "abstained": false,
+                "hit": 1.0,
+                "recall": 1.0,
+                "reciprocal_rank": 1.0
+              },
+              "error": null
+            },
+            {
+              "id": "python-version-local-dev",
+              "status": "xfail",
+              "known_failing": "The only mention is in capstone-progress-log.md, which infer_doc_type() tags as meta, so the production doc_type=primary filter excludes it by design (confirmed in 1.6.6). Expected to keep failing until the answer is documented in a primary document.",
+              "answer": "The Python version used for local development is not explicitly stated in the provided documentation. However, it is recommended to use venv (no Docker) for contributors not using Docker, which creates a local .venv at the repo root with make venv.\n\nFor those using Docker Compose and Dev Containers, the container itself provides isolation, and dependencies are installed directly into the container's Python at build time. \n\nTherefore, the answer to the original question is that there isn't a specific Python version mentioned in the documentation for local development.",
+              "sources": [
+                "dev-environment.md",
+                "dev-environment.md",
+                "ml-fundamentals.md",
+                "dev-environment.md",
+                "dev-environment.md"
+              ],
+              "metrics": {
+                "keyphrase_pass": false,
+                "abstained": false,
+                "hit": 0.0,
+                "recall": 0.0,
+                "reciprocal_rank": 0.0
+              },
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
