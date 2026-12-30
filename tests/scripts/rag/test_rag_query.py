@@ -131,6 +131,20 @@ def test_a_cloudflare_failure_is_one_error_line(pipeline, monkeypatch):
         rag_query.main(["--question", "q"], config=BASE)
 
 
+def test_any_other_failure_of_the_query_is_one_error_line(pipeline, monkeypatch):
+    def failing(*args, **kwargs):
+        raise ConnectionError("Failed to connect\n  to Ollama")
+
+    monkeypatch.setattr(rag_query, "answer_question", failing)
+
+    with pytest.raises(SystemExit) as info:
+        rag_query.main(["--question", "q"], config=BASE)
+
+    assert info.value.code == (
+        "Error: the query failed (ConnectionError: Failed to connect to Ollama)"
+    )
+
+
 def test_a_stopped_database_is_a_one_line_error(pipeline, monkeypatch):
     def refuse():
         raise ValueError("Could not\n connect")
