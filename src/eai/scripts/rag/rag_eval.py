@@ -23,6 +23,7 @@ from typing import Any
 
 from eai.evaluation.config_runner import evaluate, resolve_dataset_path
 from eai.evaluation.golden_set import GoldenSetError, load_golden_set
+from eai.evaluation.pipelines import PIPELINES
 from eai.evaluation.results import (
     ALL_MODES,
     ComboRun,
@@ -34,7 +35,6 @@ from eai.evaluation.results import (
     write_results,
 )
 from eai.evaluation.runner import CaseResult, EvaluationError, precheck_index
-from eai.scripts.rag.eval_pipelines import PIPELINES
 from eai.scripts.setup_errors import SetupError, setup_step
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides

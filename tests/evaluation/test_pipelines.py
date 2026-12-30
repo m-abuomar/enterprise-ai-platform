@@ -1,10 +1,11 @@
-"""The answer paths of rag_eval, with fake agents and a fake retrieval."""
+"""The answer paths of eai.evaluation.pipelines, with fake agents and a fake retrieval."""
 
 import pytest
 
 from eai.agents import common, multi_agent, search_agent
 from eai.chunking.base import Chunk
-from eai.scripts.rag import eval_pipelines, rag_eval
+from eai.evaluation import pipelines
+from eai.scripts.rag import rag_eval
 from eai.settings import AppConfig
 
 
@@ -43,7 +44,7 @@ def agents(monkeypatch):
 def test_an_agent_returns_its_answer_and_each_passage_once(agents, name):
     config = AppConfig.model_validate({"retrieval": {"top_k": 2}})
 
-    answer = eval_pipelines.PIPELINES[name](None, config)(config)
+    answer = pipelines.PIPELINES[name](None, config)(config)
 
     assert answer("q") == {
         "answer": f"from the {name}",
@@ -63,7 +64,7 @@ def test_a_model_that_cannot_be_built_fails_at_set_up(monkeypatch, name):
     monkeypatch.setattr(common, "build_client", refuse)
 
     with pytest.raises(common.AgentError, match="no client"):
-        eval_pipelines.PIPELINES[name](None, AppConfig())
+        pipelines.PIPELINES[name](None, AppConfig())
 
 
 @pytest.mark.parametrize("pipeline", ["plain", "agent", "graph"])
