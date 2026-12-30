@@ -23,7 +23,7 @@ help:
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  agent-ask     - Ask the agent a question; it calls the search itself (usage: make agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
 	@echo "  multi-agent-ask - Ask the planner, retriever and executor (usage: make multi-agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
-	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"])"
+	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"] or [ARGS=\"--pipeline plain|agent|graph\"])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  persistence-check - Prove the Chroma volume survives a container recreate"
 	@echo "  reset-db      - Reset a vector DB (usage: make reset-db DB=chroma)"

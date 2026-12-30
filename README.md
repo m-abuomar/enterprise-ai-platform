@@ -516,6 +516,7 @@ an indexed collection and stops with a clear message if the index is empty.
 ```bash
 make rag-eval                                  # production config, one run
 make rag-eval ARGS="--compare"                 # every valid mode x reranker combination
+make rag-eval ARGS="--pipeline graph"          # the multi-agent graph; "agent" is the single agent
 make rag-eval ARGS="--k 3 --no-output"         # score at a different cutoff, write no file
 make rag-eval ARGS="--top-k 3 --no-output"     # retrieve and answer with 3 chunks; the cutoff follows
 for n in 3 5 8; do make rag-eval ARGS="--top-k $n --tag topk$n"; done   # one result file per depth (slow)

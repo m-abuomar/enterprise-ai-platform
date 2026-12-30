@@ -13,7 +13,7 @@ from collections.abc import Callable
 from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
 
-from eai.agents.common import CUT_OFF, AgentError, build_retrieve, model_options
+from eai.agents.common import CUT_OFF, AgentError, Retrieve, build_retrieve, model_options
 from eai.llm.answer_check import answer_problem
 from eai.llm.base import format_context
 from eai.settings import AppConfig
@@ -30,8 +30,11 @@ TOOL_DESCRIPTION = "Search the project's documents and return the most relevant 
 Search = Callable[[str], str]
 
 
-def build_search(adapter: VectorDBAdapter, config: AppConfig) -> Search:
-    retrieve = build_retrieve(adapter, config)
+def build_search(
+    adapter: VectorDBAdapter, config: AppConfig, retrieve: Retrieve | None = None
+) -> Search:
+    """The search tool's function; rag_eval passes a retrieve that records the passages."""
+    retrieve = retrieve or build_retrieve(adapter, config)
 
     def search(query: str) -> str:
         chunks = retrieve(query)

@@ -1,0 +1,85 @@
+"""The answer paths of rag_eval, with fake agents and a fake retrieval."""
+
+import pytest
+
+from eai.agents import common, multi_agent, search_agent
+from eai.chunking.base import Chunk
+from eai.scripts.rag import eval_pipelines, rag_eval
+from eai.settings import AppConfig
+
+
+def chunk(text: str) -> Chunk:
+    return Chunk(id=text, text=text, source_id=f"{text}.md", chunk_index=0)
+
+
+@pytest.fixture
+def agents(monkeypatch):
+    """Both agents run two searches that share a passage; records the run's settings."""
+    seen = {}
+    passages = {"first": [chunk("a"), chunk("b")], "second": [chunk("b"), chunk("c")]}
+
+    def build_retrieve(adapter, config):
+        seen["top_k"] = config.retrieval.top_k
+        return passages.__getitem__
+
+    async def graph(question, client, retrieve, prompt, temperature, **kwargs):
+        retrieve("first")
+        retrieve("second")
+        return "from the graph"
+
+    async def agent(question, client, search, temperature, **kwargs):
+        search("first")
+        search("second")
+        return "from the agent"
+
+    monkeypatch.setattr(common, "build_client", lambda config: None)
+    monkeypatch.setattr(common, "build_retrieve", build_retrieve)
+    monkeypatch.setattr(multi_agent, "ask_multi_agent", graph)
+    monkeypatch.setattr(search_agent, "ask_agent", agent)
+    return seen
+
+
+@pytest.mark.parametrize("name", ["agent", "graph"])
+def test_an_agent_returns_its_answer_and_each_passage_once(agents, name):
+    config = AppConfig.model_validate({"retrieval": {"top_k": 2}})
+
+    answer = eval_pipelines.PIPELINES[name](None, config)(config)
+
+    assert answer("q") == {
+        "answer": f"from the {name}",
+        "sources": ["a.md", "b.md", "c.md"],
+        "contexts": ["a", "b", "c"],
+    }
+    assert agents["top_k"] == 2
+    # Nothing is carried over to the next question.
+    assert answer("q")["contexts"] == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("name", ["agent", "graph"])
+def test_a_model_that_cannot_be_built_fails_at_set_up(monkeypatch, name):
+    def refuse(config):
+        raise common.AgentError("no client")
+
+    monkeypatch.setattr(common, "build_client", refuse)
+
+    with pytest.raises(common.AgentError, match="no client"):
+        eval_pipelines.PIPELINES[name](None, AppConfig())
+
+
+@pytest.mark.parametrize("pipeline", ["plain", "agent", "graph"])
+def test_the_pipeline_flag_reaches_the_connection(monkeypatch, pipeline):
+    seen = {}
+
+    def connect(config, pipeline):
+        seen["pipeline"] = pipeline
+        raise rag_eval.EvaluationError("stop here")
+
+    monkeypatch.setattr(rag_eval, "connect", connect)
+
+    assert rag_eval.main(["--pipeline", pipeline, "--no-output"], config=AppConfig()) == 2
+    assert seen["pipeline"] == pipeline
+
+
+def test_an_unknown_pipeline_is_rejected():
+    with pytest.raises(SystemExit):
+        rag_eval.build_parser().parse_args(["--pipeline", "other"])

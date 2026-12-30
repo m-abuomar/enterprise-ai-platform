@@ -148,6 +148,18 @@ def test_default_run_uses_config_and_writes_a_result_file(tmp_path, capsys):
     assert payload["repeats"] == 1
 
 
+def test_the_result_file_records_the_pipeline(tmp_path):
+    output = tmp_path / "result.json"
+
+    main(
+        ["--pipeline", "graph", "--output", str(output)],
+        connect_fn=make_connect(always(GOOD)),
+        config=make_config(tmp_path),
+    )
+
+    assert json.loads(output.read_text())["pipeline"] == "graph"
+
+
 def test_compare_shows_the_reranker_difference_and_the_skip(tmp_path, capsys):
     config = make_config(tmp_path)
 
