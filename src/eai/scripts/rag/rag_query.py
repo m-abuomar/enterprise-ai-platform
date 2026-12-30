@@ -15,6 +15,7 @@ from eai.llm.answer_check import answer_problem
 from eai.llm.base import get_llm_provider_from_config
 from eai.llm.providers.cloudflare import CloudflareError
 from eai.rag.query import answer_question
+from eai.scripts.setup_errors import SetupError, setup_step
 from eai.settings import AppConfig
 from eai.settings.overrides import apply_config_overrides
 from eai.text import one_line
@@ -58,14 +59,17 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
     args = build_parser().parse_args(argv)
 
     # Overrides are validated like config.yml values (see apply_config_overrides).
-    config = apply_config_overrides(
-        config or AppConfig.load(), mode=args.mode, reranker=args.reranker
-    )
     try:
-        adapter = connect_from_config(config)
-    except VectorDBConnectionError as error:
+        with setup_step("load the configuration"):
+            config = apply_config_overrides(
+                config or AppConfig.load(), mode=args.mode, reranker=args.reranker
+            )
+        with setup_step("set up the search"):
+            adapter = connect_from_config(config)
+        with setup_step("set up the model"):
+            llm_provider = get_llm_provider_from_config(config)
+    except (SetupError, VectorDBConnectionError) as error:
         sys.exit(f"Error: {error}")
-    llm_provider = get_llm_provider_from_config(config)
 
     try:
         result = answer_question(

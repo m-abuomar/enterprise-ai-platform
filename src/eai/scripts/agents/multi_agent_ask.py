@@ -6,6 +6,7 @@ import sys
 
 from eai.agents.common import AgentError, build_client, build_retrieve, output_limit
 from eai.agents.multi_agent import ask_multi_agent
+from eai.scripts.setup_errors import SetupError, setup_step
 from eai.settings import AppConfig
 from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
@@ -15,10 +16,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--question", required=True)
     args = parser.parse_args(argv)
 
-    config = AppConfig.load()
     try:
-        adapter = connect_from_config(config)
-    except VectorDBConnectionError as error:
+        with setup_step("load the configuration"):
+            config = AppConfig.load()
+        with setup_step("set up the search"):
+            adapter = connect_from_config(config)
+    except (SetupError, VectorDBConnectionError) as error:
         sys.exit(f"Error: {error}")
     try:
         answer = asyncio.run(
