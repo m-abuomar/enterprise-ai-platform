@@ -77,6 +77,9 @@ def main(argv: list[str] | None = None, *, config: AppConfig | None = None) -> N
         )
     except CloudflareError as error:
         sys.exit(f"Error: {one_line(error)}")
+    except Exception as error:
+        # Ollama stopped or without the model, a reranker that will not load, a failed search.
+        sys.exit(f"Error: the query failed ({type(error).__name__}: {one_line(error)})")
     if problem := answer_problem(result["answer"]):
         sys.exit(f"Error: {problem}")
     print(result["answer"])
