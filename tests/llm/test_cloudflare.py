@@ -252,3 +252,14 @@ def test_cloudflare_provider_has_the_default_timeout(calls):
     make().generate("p")
 
     assert calls[0]["timeout"] == 120
+
+
+def test_an_http_error_without_json_still_reports_the_status(monkeypatch):
+    def fake_urlopen(request, timeout=None):
+        body = io.BytesIO(b"<html>Bad gateway</html>")
+        raise urllib.error.HTTPError(request.full_url, 502, "Bad Gateway", {}, body)
+
+    monkeypatch.setattr(cf.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(cf.CloudflareError, match="^Workers AI returned HTTP 502: $"):
+        make().generate("p")
