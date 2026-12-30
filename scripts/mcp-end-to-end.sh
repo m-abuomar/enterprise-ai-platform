@@ -17,8 +17,8 @@ QUESTION="${MCP_E2E_QUESTION:-What does the Docker restart policy do?}"
 START_TIMEOUT=150
 SKIP_ASK=0
 
-COUNT='from tests.mcp_test_helpers import real_server_processes; print(len(real_server_processes()))'
-KILL='import os, signal; from tests.mcp_test_helpers import real_server_processes; [os.kill(int(p), signal.SIGTERM) for p, _ in real_server_processes()]'
+COUNT='from tests.mcp.server.real_server_helpers import real_server_processes; print(len(real_server_processes()))'
+KILL='import os, signal; from tests.mcp.server.real_server_helpers import real_server_processes; [os.kill(int(p), signal.SIGTERM) for p, _ in real_server_processes()]'
 LISTEN="import socket, sys; s = socket.socket(); s.settimeout(1); sys.exit(0 if s.connect_ex(('127.0.0.1', $PORT)) == 0 else 1)"
 
 RESULTS=()

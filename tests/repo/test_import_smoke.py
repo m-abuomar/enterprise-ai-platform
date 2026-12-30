@@ -7,10 +7,11 @@ Background (1.6.2): requirements.txt pinned langchain-community 0.4.2, which sil
 import ast
 import importlib
 import pkgutil
+import re
 import sys
 
 import eai.scripts
-from tests.support.paths import SRC
+from tests.support.paths import REPO_ROOT, SRC
 
 # Third-party modules that src/ imports only optionally. Add a name here deliberately,
 # with a reason, never to silence an unexplained failure.
@@ -91,3 +92,27 @@ def test_mcp_sdk_is_importable():
 
     assert hasattr(mcp, "Client")
     assert hasattr(server, "MCPServer")
+
+
+# Python inside the shell scripts: CI does not run the scripts, so a moved module goes unseen.
+_SHELL_FROM_IMPORT = re.compile(r"\bfrom ((?:eai|tests|labs)(?:\.\w+)*) import (\w+(?:, *\w+)*)")
+_SHELL_MODULE = re.compile(r"(?:\bimport |\bpython3? -m )((?:eai|tests|labs)(?:\.\w+)+)")
+
+
+def test_every_project_import_in_the_shell_scripts_resolves():
+    checked, failures = 0, []
+    for path in sorted((REPO_ROOT / "scripts").glob("*.sh")):
+        text = path.read_text(encoding="utf-8")
+        wanted = [(module, names.split(",")) for module, names in _SHELL_FROM_IMPORT.findall(text)]
+        wanted += [(module, []) for module in _SHELL_MODULE.findall(text)]
+        for module, names in wanted:
+            checked += 1
+            try:
+                imported = importlib.import_module(module)
+                for name in names:
+                    getattr(imported, name.strip())
+            except Exception as exc:
+                failures.append(f"{path.name}: {module}: {type(exc).__name__}: {exc}")
+
+    assert checked, "found no project imports: has the pattern or the folder changed?"
+    assert not failures, failures
