@@ -14,9 +14,10 @@ from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
 
 from eai.agents.common import CUT_OFF, AgentError, build_retrieve, model_options
+from eai.llm.answer_check import answer_problem
 from eai.llm.base import format_context
 from eai.settings import AppConfig
-from eai.text import answer_problem, one_line
+from eai.text import one_line
 from eai.vector_db.base import VectorDBAdapter
 
 INSTRUCTIONS = (

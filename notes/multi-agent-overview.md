@@ -162,7 +162,7 @@ Tried before the change on 2026-12-29 (llama3.2), 9 golden set cases, 2 runs eac
 An answer that was only a file name passed every run check (seen twice with llama3.2: the first
 real run, and 2 planned queries without the question). An answer that is empty, or names files
 (`.md`, `.txt`, `.pdf`, `.docx`) and nothing else but words such as "source", is now an error
-(`eai.text.answer_problem`): `AgentError` in the graph and the single agent, a tool error from the
+(`eai.llm.answer_check.answer_problem`): `AgentError` in the graph and the single agent, a tool error from the
 MCP `ask` tool and one `Error:` line from `make rag-query`. `make rag-eval` is unchanged, so such
 an answer counts as a failed case.
 

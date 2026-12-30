@@ -246,3 +246,18 @@ def test_a_failed_model_request_is_reported_on_one_line():
 
     with pytest.raises(AgentError, match=r"\(OSError\): connection refused$"):
         asyncio.run(ask_agent("question", Refused(0), lambda query: "", max_tool_rounds=3))
+
+
+def test_an_empty_answer_raises(monkeypatch):
+    original = FakeClient._inner_get_response
+
+    async def blank(self, **kwargs):
+        response = await original(self, **kwargs)
+        if response.messages[0].contents[0].type == "text":
+            return ChatResponse(messages=[Message("assistant", [Content.from_text("  ")])])
+        return response
+
+    monkeypatch.setattr(FakeClient, "_inner_get_response", blank)
+
+    with pytest.raises(AgentError, match="returned an empty answer"):
+        ask(1)

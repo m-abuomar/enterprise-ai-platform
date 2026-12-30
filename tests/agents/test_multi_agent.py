@@ -5,6 +5,7 @@ import asyncio
 import pytest
 from agent_framework import BaseChatClient, ChatResponse, Message
 
+from eai.agents import multi_agent
 from eai.agents.common import AgentError
 from eai.agents.multi_agent import ask_multi_agent
 from eai.chunking.base import Chunk
@@ -242,3 +243,38 @@ def test_one_step_without_passages_is_accepted():
     retrieve = lambda query: [chunk(query)] if query == "python version" else []  # noqa: E731
 
     assert run(retrieve=retrieve) == "answer"
+
+
+def test_an_unexpected_failure_in_the_graph_is_one_line(monkeypatch):
+    def broken(*args):
+        raise RuntimeError("bad\n  template")
+
+    monkeypatch.setattr(multi_agent, "build_grounded_prompt", broken)
+
+    with pytest.raises(AgentError, match="^The workflow failed: bad template$"):
+        run()
+
+
+def test_a_graph_without_output_raises(monkeypatch):
+    class NoOutput:
+        """Stands in for the builder and the workflow it builds."""
+
+        def __init__(self, **kwargs):
+            pass
+
+        def add_edge(self, *args):
+            return self
+
+        def build(self):
+            return self
+
+        async def run(self, question):
+            return self
+
+        def get_outputs(self):
+            return []
+
+    monkeypatch.setattr(multi_agent, "WorkflowBuilder", NoOutput)
+
+    with pytest.raises(AgentError, match="produced no answer"):
+        run()

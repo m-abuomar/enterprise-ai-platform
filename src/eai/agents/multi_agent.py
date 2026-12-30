@@ -21,9 +21,10 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from eai.agents.common import CUT_OFF, AgentError, Retrieve, model_options
 from eai.chunking.base import Chunk
+from eai.llm.answer_check import answer_problem
 from eai.llm.base import build_grounded_prompt
 from eai.settings import PromptConfig
-from eai.text import answer_problem, one_line
+from eai.text import one_line
 
 _MAX_SUPERSTEPS = 3  # one each for the planner, the retriever and the executor
 

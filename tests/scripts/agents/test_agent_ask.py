@@ -1,5 +1,6 @@
 import pytest
 
+from eai.agents.common import AgentError
 from eai.scripts.agents import agent_ask
 from eai.settings import AppConfig
 from eai.vector_db import connect
@@ -49,3 +50,24 @@ def test_the_answer_is_printed_and_the_output_limit_passed_on(monkeypatch, capsy
 
     assert capsys.readouterr().out == "answer\n"
     assert seen["max_tokens"] == limit
+
+
+def test_an_agent_error_exits_with_one_line(monkeypatch):
+    class Adapter:
+        def connect(self):
+            pass
+
+    async def ask(*args, **kwargs):
+        raise AgentError("The agent answered without searching.")
+
+    monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: AppConfig())
+    monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
+    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: Adapter())
+    monkeypatch.setattr(agent_ask, "build_client", lambda config: None)
+    monkeypatch.setattr(agent_ask, "build_search", lambda adapter, config: None)
+    monkeypatch.setattr(agent_ask, "ask_agent", ask)
+
+    with pytest.raises(SystemExit) as excinfo:
+        agent_ask.main(["--question", "q"])
+
+    assert excinfo.value.code == "Error: The agent answered without searching."

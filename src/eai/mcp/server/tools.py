@@ -15,7 +15,8 @@ from typing import TypedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from eai.text import answer_problem, one_line
+from eai.llm.answer_check import answer_problem
+from eai.text import one_line
 
 DOC_TYPES = ("primary", "meta")
 
