@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field, ValidationError
 from eai.agents.common import AgentError, build_client
 from eai.agents.search_agent import ask_agent, build_search
 from eai.embeddings.base import get_embedding_provider_from_config
-from eai.llm.base import format_context
+from eai.llm.prompt import format_context
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig
 from eai.text import one_line
