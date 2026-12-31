@@ -197,6 +197,29 @@ class Answerer(Executor):
         await ctx.yield_output(text)
 
 
+def build_workflow(
+    client: BaseChatClient,
+    retrieve: Retrieve,
+    prompt: PromptConfig,
+    temperature: float = 0,
+    *,
+    max_queries: int,
+    max_tokens: int | None = None,
+):
+    """The graph of the three roles; building it calls neither the model nor the search."""
+    planner = Planner(client, temperature, max_queries, max_tokens)
+    retriever = Retriever(retrieve)
+    answerer = Answerer(client, temperature, prompt, max_tokens)
+    return (
+        WorkflowBuilder(
+            start_executor=planner, max_iterations=_MAX_SUPERSTEPS, output_from=[answerer]
+        )
+        .add_edge(planner, retriever)
+        .add_edge(retriever, answerer)
+        .build()
+    )
+
+
 async def ask_multi_agent(
     question: str,
     client: BaseChatClient,
@@ -208,17 +231,14 @@ async def ask_multi_agent(
     max_tokens: int | None = None,
 ) -> str:
     """Returns the answer of the three roles, or raises AgentError."""
-    planner = Planner(client, temperature, max_queries, max_tokens)
-    retriever = Retriever(retrieve)
-    answerer = Answerer(client, temperature, prompt, max_tokens)
     # A new workflow for each question, so nothing is carried over.
-    workflow = (
-        WorkflowBuilder(
-            start_executor=planner, max_iterations=_MAX_SUPERSTEPS, output_from=[answerer]
-        )
-        .add_edge(planner, retriever)
-        .add_edge(retriever, answerer)
-        .build()
+    workflow = build_workflow(
+        client,
+        retrieve,
+        prompt,
+        temperature,
+        max_queries=max_queries,
+        max_tokens=max_tokens,
     )
     try:
         result = await workflow.run(question)

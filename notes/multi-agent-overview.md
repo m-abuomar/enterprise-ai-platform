@@ -309,6 +309,12 @@ The cause is not known. The second run and the baseline runs had none.
 - The generation quality tests cover the plain query only; `rag-eval` covers the agent and the graph.
 - Passages from several queries are still not ranked again against the question.
 
+### VM after the refactor (Granite micro, 2026-12-31)
+
+`main` after PR #247 deployed; the smoke test passed (1848 chunks, index not refreshed). One MCP
+`ask`, "Git commands leave files owned by root", from the laptop through an SSH tunnel: the answer
+gave the `chown` command, in 3 min 18 s (one run).
+
 ## Leads for 3.2.7
 
 ### Split the `base.py` files that mix jobs
