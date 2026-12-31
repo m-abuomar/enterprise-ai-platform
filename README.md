@@ -424,7 +424,7 @@ limitations.
 
 Full retrieve → generate loop, built on the ingestion pipeline above.
 Generation runs through a fifth self-registering plugin kind — LLM
-providers (`eai/llm/base.py` + `eai/llm/providers/`) — with
+providers (`eai/llm/` + `eai/llm/providers/`) — with
 Ollama (the default) and Cloudflare Workers AI as providers.
 
 **Usage:**
@@ -926,6 +926,7 @@ enterprise-ai-platform/
 │       │   └── providers/          # sentence_transformers.py, ollama.py
 │       ├── llm/
 │       │   ├── base.py             # LLMProvider ABC (generate, answer_from_context), registry, get_llm_provider_from_config()
+│       │   ├── prompt.py           # build_grounded_prompt(), format_context()
 │       │   ├── answer_check.py     # rejects an empty answer or one that only names files
 │       │   └── providers/          # ollama.py, cloudflare.py
 │       ├── retrieval/
