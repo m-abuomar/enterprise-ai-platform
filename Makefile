@@ -46,7 +46,7 @@ help:
 	@echo "  deploy-cache-fill - Download both models into the hf-cache volume on the VM (needs internet; offline mode must be off)"
 	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
 	@echo "  deploy-status - Show VM containers, memory, swap and disk"
-	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, memory"
+	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, agents, MCP server if started, memory"
 	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
 	@echo "  deploy-stack  - Bootstrap, send the image and start Chroma on a clean VM"
 	@echo "                  deploy-* targets take VM_NAME=<name> (default: the first VM) or VM_IP=<ip>"
@@ -212,7 +212,7 @@ deploy-up: deploy-sync
 	$(VM_SSH) '$(VM_COMPOSE) up -d --wait chroma'
 
 deploy-mcp-up: deploy-sync
-	$(VM_SSH) '$(VM_COMPOSE) up -d mcp'
+	$(VM_SSH) '$(VM_COMPOSE) up -d --wait mcp'
 
 deploy-mcp-down:
 	$(VM_SSH) '$(VM_COMPOSE) stop mcp'

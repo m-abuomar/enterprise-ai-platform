@@ -3,6 +3,7 @@
 # Quick health check of the production stack on the VM (Story 1.8.4). Run it on the VM:
 #   ssh -i ~/.ssh/oci_capstone_compute ubuntu@<ip> 'bash -s' < scripts/vm-smoke.sh
 # or use: make deploy-smoke. Prints key names and counts only, never secret values.
+# The MCP server is checked only when it has been started.
 # Exits non-zero if any check fails. Costs a fraction of one Neuron (one 16-token LLM call).
 set -uo pipefail
 
@@ -100,11 +101,40 @@ try:
 except Exception as exc:
     print(f"FAIL embedding model: {type(exc).__name__}: {str(exc)[:120]}")
     bad += 1
+try:
+    from eai.scripts.agents.check_agents import check_agents
+
+    print(f"ok   agents build: {check_agents(AppConfig.load())}")
+except Exception as exc:
+    print(f"FAIL agents: {type(exc).__name__}: {str(exc)[:120]}")
+    bad += 1
 sys.exit(1 if bad else 0)
 '
 if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T --no-deps \
   -e SMOKE_COLLECTION="$COLLECTION" -e SMOKE_RERANKER="${SMOKE_RERANKER:-}" -e SMOKE_EMBEDDING="${SMOKE_EMBEDDING:-}" app python -c "$PY" < /dev/null; then
-  fail "index/LLM/reranker/embedding check did not pass"
+  fail "index/LLM/reranker/embedding/agents check did not pass"
+fi
+
+echo "== MCP server =="
+# Not every VM runs it (deploy-stack does not start it), so a missing or stopped one is skipped.
+if ! docker inspect eai-prod-mcp-1 >/dev/null 2>&1; then
+  echo "skip mcp not started (make deploy-mcp-up)"
+else
+  state="$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' eai-prod-mcp-1)"
+  case "$state" in
+    "running healthy")
+      ok "mcp container healthy"
+      # lists the resources through a client inside the container; no model call
+      if out="$(docker compose -f docker-compose.prod.yml exec -T mcp python -m eai.mcp.client \
+        --list-resources --url http://127.0.0.1:3001/mcp 2>&1 < /dev/null)"; then
+        ok "mcp lists its resources"
+      else
+        fail "mcp did not list its resources: $(echo "$out" | tail -n 1 | cut -c1-200)"
+      fi
+      ;;
+    exited* | created*) echo "skip mcp stopped (make deploy-mcp-up)" ;;
+    *) fail "mcp container: $state" ;;
+  esac
 fi
 
 echo "== Host =="

@@ -680,13 +680,13 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-image` | builds the production image, sends it over SSH (about 660 MB; 2m14s to 10m32s measured) and then runs `docker image prune -f` on the VM, because each send otherwise leaves the previous image behind (about 3 GB when few layers are shared) |
 | `make deploy-sync` | copies `docker-compose.prod.yml` to `~/eai`; never touches `.env` |
 | `make deploy-up` | runs `deploy-sync`, then starts Chroma and waits until it is healthy |
-| `make deploy-mcp-up` | runs `deploy-sync`, then starts the MCP server (and Chroma if it is not running); returns before the server can answer: set-up took about 70 s in three measured starts, and the first ask waits for it. A clean VM first needs the image (`deploy-image`), `~/eai/.env` (`vm-env`), the model cache (`deploy-cache-fill`, because the server always starts with `--offline`) and the index (`deploy-index`) |
+| `make deploy-mcp-up` | runs `deploy-sync`, then starts the MCP server (and Chroma if it is not running); returns once the server is healthy, which means set-up has finished (it took about 70 s in three measured starts). A clean VM first needs the image (`deploy-image`), `~/eai/.env` (`vm-env`), the model cache (`deploy-cache-fill`, because the server always starts with `--offline`) and the index (`deploy-index`) |
 | `make deploy-mcp-down` | stops the MCP server; Chroma keeps running. Do not stop or restart it while an ask is running: the client gets `Server disconnected without sending a response` |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
 | `make deploy-cache-fill` | downloads both models into the `hf-cache` volume on the VM, using the names in `config.yml`; needs internet and `HF_HUB_OFFLINE` unset, so run it before `offline-on` |
 | `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
 | `make deploy-status` | shows containers, memory, swap and disk |
-| `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, memory) and exits non-zero on failure |
+| `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, the agents build, memory, and the MCP server if it has been started) and exits non-zero on failure |
 | `make deploy-down` | stops the stack and keeps the data volumes |
 | `make deploy-stack` | runs `deploy-bootstrap`, `deploy-image` and `deploy-up`; it does not create `.env` and does not index |
 | `make vm-launch VM_NAME=<name> [VM_SHAPE=<shape>]` | launches one more instance (default shape `VM.Standard.E2.1.Micro`) in the same subnet and availability domain as the first VM, retrying on "out of capacity" until `MAX_ATTEMPTS=<n>` attempts have failed (default 0 = until Ctrl+C; exit code 3 when the limit stops it), and prints the new IP; refuses a name already in use and suggests the next free one |
@@ -943,7 +943,7 @@ enterprise-ai-platform/
 │           ├── fill_model_cache.py # download the models; --check reports missing folders
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
 │           ├── setup_errors.py     # one-line errors for setup failures of the ask commands
-│           ├── agents/             # agent_ask.py, multi_agent_ask.py
+│           ├── agents/             # agent_ask.py, multi_agent_ask.py, check_agents.py
 │           ├── rag/                # rag_query.py, rag_eval.py
 │           └── vector_db/          # check_chroma.py, check_qdrant.py, check_pgvector.py,
 │                                   # check_persistence.py, reset_vector_db.py, compare_vector_dbs.py

@@ -40,11 +40,11 @@ def test_deploy_mcp_up_syncs_the_files_first():
     assert "deploy-sync" in prerequisites
 
 
-def test_deploy_mcp_up_starts_only_the_mcp_service_without_waiting():
+def test_deploy_mcp_up_starts_only_the_mcp_service_and_waits():
     _, recipe = rule("deploy-mcp-up")
 
-    assert re.search(r"\bup -d mcp\b", recipe)
-    assert "--wait" not in recipe
+    # healthy means set-up has finished (--ready-file), so waiting is worth it
+    assert re.search(r"\bup -d --wait mcp\b", recipe)
 
 
 def test_deploy_mcp_down_stops_only_the_mcp_service():
