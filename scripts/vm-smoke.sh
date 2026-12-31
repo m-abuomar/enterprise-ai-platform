@@ -37,81 +37,9 @@ else
 fi
 
 echo "== Index and LLM path (one app container) =="
-PY='
-import os
-import sys
-
-import chromadb
-
-from eai.llm.base import get_llm_provider_from_config
-from eai.settings import AppConfig, DeploymentSettings
-
-bad = 0
-settings = DeploymentSettings()
-name = os.environ["SMOKE_COLLECTION"]
-try:
-    client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
-    count = client.get_collection(name).count()
-    if count > 0:
-        print(f"ok   collection {name}: {count} chunks")
-    else:
-        print(f"FAIL collection {name} is empty")
-        bad += 1
-except Exception as exc:
-    print(f"FAIL collection {name}: {type(exc).__name__}: {str(exc)[:120]}")
-    bad += 1
-try:
-    config = AppConfig.load()
-    llm = get_llm_provider_from_config(config)
-    if hasattr(llm, "max_tokens"):
-        llm.max_tokens = 16
-    reply = llm.generate("Reply with the single word OK").strip()
-    if reply:
-        print(f"ok   llm {config.llm.provider} / {config.llm.model_name}: {reply[:40]!r}")
-    else:
-        print("FAIL llm returned an empty reply")
-        bad += 1
-except Exception as exc:
-    print(f"FAIL llm: {type(exc).__name__}: {exc}")
-    bad += 1
-try:
-    import yaml
-    from sentence_transformers import CrossEncoder
-
-    with open("config.yml") as fh:
-        model = os.environ.get("SMOKE_RERANKER") or yaml.safe_load(fh)["reranker"]["model_name"]
-    CrossEncoder(model)
-    print(f"ok   reranker model loads: {model}")
-except Exception as exc:
-    print(f"FAIL reranker model: {type(exc).__name__}: {str(exc)[:120]}")
-    bad += 1
-try:
-    import eai.embeddings.providers.ollama  # noqa: F401
-    import eai.embeddings.providers.sentence_transformers  # noqa: F401
-    from eai.embeddings.base import get_embedding_provider, get_embedding_provider_from_config
-    from eai.settings import AppConfig
-
-    override = os.environ.get("SMOKE_EMBEDDING")
-    if override:
-        emb = get_embedding_provider("sentence_transformers", model_name=override)
-    else:
-        emb = get_embedding_provider_from_config(AppConfig.load())
-    name = getattr(emb, "model_name", "?")
-    print(f"ok   embedding provider builds: {type(emb).__name__} model={name} dim={emb.dimension}")
-except Exception as exc:
-    print(f"FAIL embedding model: {type(exc).__name__}: {str(exc)[:120]}")
-    bad += 1
-try:
-    from eai.scripts.agents.check_agents import check_agents
-
-    print(f"ok   agents build: {check_agents(AppConfig.load())}")
-except Exception as exc:
-    print(f"FAIL agents: {type(exc).__name__}: {str(exc)[:120]}")
-    bad += 1
-sys.exit(1 if bad else 0)
-'
 if ! docker compose -f docker-compose.prod.yml --profile cli run --rm -T --no-deps \
-  -e SMOKE_COLLECTION="$COLLECTION" -e SMOKE_RERANKER="${SMOKE_RERANKER:-}" -e SMOKE_EMBEDDING="${SMOKE_EMBEDDING:-}" app python -c "$PY" < /dev/null; then
+  -e SMOKE_COLLECTION="$COLLECTION" -e SMOKE_RERANKER="${SMOKE_RERANKER:-}" -e SMOKE_EMBEDDING="${SMOKE_EMBEDDING:-}" \
+  app python -m eai.scripts.smoke_checks < /dev/null; then
   fail "index/LLM/reranker/embedding/agents check did not pass"
 fi
 

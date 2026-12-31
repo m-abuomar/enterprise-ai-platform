@@ -1,6 +1,6 @@
 """Builds what the agents need from the configuration, without asking the model anything.
 
-Used by scripts/vm-smoke.sh: it shows that the agent code and its libraries load and that the
+Used by eai.scripts.smoke_checks: it shows that the agent code and its libraries load and that the
 model client can be built with the machine's settings.
 """
 
