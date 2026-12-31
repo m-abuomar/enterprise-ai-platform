@@ -203,6 +203,7 @@ Run the test suite from the host terminal:
 ```bash
 make test        # everything; the live tests need Ollama
 make test-fast   # skips the live tests; no Ollama needed
+make smoke       # quick check of the running local stack: index, model, reranker, embedder, agents
 ```
 Both start all four services first. To run one file, use
 `docker compose exec app pytest tests/<area>/<file>.py`.
@@ -670,7 +671,7 @@ ssh -N -i ~/.ssh/oci_capstone_compute -o IdentitiesOnly=yes -o ExitOnForwardFail
 PYTHONPATH=src python -m eai.mcp.client --question "..." --url http://127.0.0.1:3021/mcp
 ```
 
-`make mcp-ask` runs inside the app container, so it cannot reach a tunnel on the host. For a run from another VM, see "2.6.4 Build results" in `notes/remote-access-overview.md`.
+`make deploy-mcp-ask QUESTION='...'` asks it from your laptop without a tunnel. `make mcp-ask` runs inside the app container, so it cannot reach a tunnel on the host. For a run from another VM, see "2.6.4 Build results" in `notes/remote-access-overview.md`.
 
 Run every `make` command below from a host terminal at the repo root. By default the `deploy-*` targets act on the Terraform-managed first VM: `VM_IP` is read from `terraform output` in `infra/oci`, so the Terraform state must be present. To act on another VM, add `VM_NAME=<instance name>`; the IP is looked up from OCI and never needs to be copied. `VM_IP=<ip>` still overrides both.
 
@@ -684,7 +685,10 @@ Run every `make` command below from a host terminal at the repo root. By default
 | `make deploy-mcp-down` | stops the MCP server; Chroma keeps running. Do not stop or restart it while an ask is running: the client gets `Server disconnected without sending a response` |
 | `make deploy-index` | indexes the documents in the foreground (about 8 minutes measured) |
 | `make deploy-cache-fill` | downloads both models into the `hf-cache` volume on the VM, using the names in `config.yml`; needs internet and `HF_HUB_OFFLINE` unset, so run it before `offline-on` |
-| `make deploy-query QUESTION='...'` | asks one question; the question must not contain double quotes |
+| `make deploy-rag-query QUESTION='...'` | asks one question through the plain query; the question must not contain quotes (the same for the three below) |
+| `make deploy-agent-ask QUESTION='...'` | asks the single agent |
+| `make deploy-multi-agent-ask QUESTION='...'` | asks the planner, retriever and executor |
+| `make deploy-mcp-ask QUESTION='...'` | asks the running MCP server (`deploy-mcp-up` first); no tunnel needed; the server cuts an ask off after 240 s by default |
 | `make deploy-status` | shows containers, memory, swap and disk |
 | `make deploy-smoke` | runs `scripts/vm-smoke.sh` (Chroma, `.env`, index, LLM call, reranker and embedding models load, the agents build, memory, and the MCP server if it has been started) and exits non-zero on failure |
 | `make deploy-down` | stops the stack and keeps the data volumes |
@@ -751,7 +755,7 @@ On the second VM the detached run took about 31 to 33 minutes (started 06:20:51 
 
 **The image send is slow.** Three sends took 4m24s, 5m39s and 10m32s for about 660 MB. The cause of the slower runs was not found. A full `make deploy-stack` on the second VM took 16m43s (the steps were not timed separately).
 
-**`make deploy-smoke` prints `FAIL reranker model` or `FAIL embedding model`.** The message is an `OSError` about huggingface.co: offline mode is on and that model is not in `hf-cache`. On the second VM the same error from a query was cleared by running `make vm-env VM_ACTION=offline-off`, one `make deploy-query`, then `make vm-env VM_ACTION=offline-on`.
+**`make deploy-smoke` prints `FAIL reranker model` or `FAIL embedding model`.** The message is an `OSError` about huggingface.co: offline mode is on and that model is not in `hf-cache`. On the second VM the same error from a query was cleared by running `make vm-env VM_ACTION=offline-off`, one `make deploy-rag-query`, then `make vm-env VM_ACTION=offline-on`.
 
 **`make deploy-smoke` prints `FAIL collection ...`.** The line now ends with the start of the error message; for a collection that does not exist it read `NotFoundError: Collection [...] does not exist` (the bare `ValueError` seen in 1.8.5 was not reproduced). If the message is not enough, run `make deploy-status` and check the Chroma log (`docker logs eai-prod-chroma-1`).
 
@@ -943,6 +947,7 @@ enterprise-ai-platform/
 │           ├── fill_model_cache.py # download the models; --check reports missing folders
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
 │           ├── setup_errors.py     # one-line errors for setup failures of the ask commands
+│           ├── smoke_checks.py     # the checks of make smoke and of the VM smoke test
 │           ├── agents/             # agent_ask.py, multi_agent_ask.py, check_agents.py
 │           ├── rag/                # rag_query.py, rag_eval.py
 │           └── vector_db/          # check_chroma.py, check_qdrant.py, check_pgvector.py,

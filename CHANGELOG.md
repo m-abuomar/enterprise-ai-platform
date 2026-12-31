@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - `make deploy-smoke` also checks that the agents build and, when it has been started, that the MCP server is healthy and lists its resources (3.2.6)
+- `make deploy-agent-ask`, `deploy-multi-agent-ask` and `deploy-mcp-ask` ask on the VM, and `make smoke` checks the local stack with the same checks as the VM smoke test (3.2.6)
 - `make rag-eval ARGS="--pipeline plain|agent|graph"`, with golden set baselines for the agent and the graph (`eval/baselines/agent.json`, `graph.json`) (3.2.6)
 - `llm.max_tokens` in `config.yml` (default 512, used by Cloudflare only) (3.2.6)
 - Agent model clients as plugins in `eai.agents.clients.providers`, and a live test of the multi-agent graph (3.2.6)
@@ -207,6 +208,7 @@ All notable changes to this project will be documented in this file.
 - `agent_ask.py` and `multi_agent_ask.py` moved to `eai.scripts.agents`; the agents share `eai.agents.common` and the four ask commands share one database connect helper (`eai.vector_db.connect`). Make targets are unchanged (3.2.6)
 - Test files follow the `src/eai/` folders and file names (3.2.6)
 - `make deploy-mcp-up` waits until the MCP server is healthy (3.2.6)
+- `make deploy-query` is now `make deploy-rag-query` (3.2.6)
 - The VM's model is `@cf/ibm-granite/granite-4.0-h-micro`, because Cloudflare retired `@cf/meta/llama-3.2-3b-instruct` (HTTP 410). Its golden-set baseline is `eval/baselines/vm-cloudflare-granite40-h-micro.json`: 5 pass, 2 fail, against 6 pass, 1 fail before (2.6.7)
 - `eai.scripts` modules are grouped into `rag/` and `vector_db/`; `persistence_check` is now `check_persistence` and `vector_db_comparison` is `compare_vector_dbs`. Make targets are unchanged (2.6.7)
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)

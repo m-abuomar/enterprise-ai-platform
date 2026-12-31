@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-query deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask multi-agent-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-rag-query deploy-agent-ask deploy-multi-agent-ask deploy-mcp-ask smoke deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask multi-agent-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -19,6 +19,7 @@ help:
 	@echo "  check-qdrant  - Verify Qdrant connectivity"
 	@echo "  check-pgvector - Verify pgvector connectivity"
 	@echo "  measure-chunking - Run the chunking-strategy/batching measurement script"
+	@echo "  smoke         - Health check of the local stack: index, LLM call, reranker, embedder, agents (needs make up)"
 	@echo "  rag-demo      - Run the full load->chunk->embed->store->retrieve pipeline"
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  agent-ask     - Ask the agent a question; it calls the search itself (usage: make agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
@@ -44,7 +45,10 @@ help:
 	@echo "  deploy-mcp-down - Stop the MCP server on the VM (Chroma keeps running)"
 	@echo "  deploy-index  - Index notes/ into Chroma on the VM (takes several minutes)"
 	@echo "  deploy-cache-fill - Download both models into the hf-cache volume on the VM (needs internet; offline mode must be off)"
-	@echo "  deploy-query  - Ask a question on the VM (usage: make deploy-query QUESTION='...')"
+	@echo "  deploy-rag-query - Ask a question on the VM (usage: make deploy-rag-query QUESTION='...')"
+	@echo "  deploy-agent-ask - Ask the agent on the VM (usage: make deploy-agent-ask QUESTION='...')"
+	@echo "  deploy-multi-agent-ask - Ask the planner, retriever and executor on the VM (usage: make deploy-multi-agent-ask QUESTION='...')"
+	@echo "  deploy-mcp-ask - Ask the running MCP server on the VM (usage: make deploy-mcp-ask QUESTION='...'; needs make deploy-mcp-up)"
 	@echo "  deploy-status - Show VM containers, memory, swap and disk"
 	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, agents, MCP server if started, memory"
 	@echo "  deploy-down   - Stop the VM stack (volumes are kept)"
@@ -99,6 +103,9 @@ check-qdrant: up-dbs
 	docker compose exec app python -m eai.scripts.vector_db.check_qdrant
 check-pgvector: up-dbs
 	docker compose exec app python -m eai.scripts.vector_db.check_pgvector
+smoke:
+	@docker compose exec -T -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
+		app python -m eai.scripts.smoke_checks </dev/null
 measure-chunking:
 	docker compose exec app python -m eai.scripts.measure_chunking_and_batching
 rag-demo:
@@ -227,9 +234,22 @@ deploy-index:
 deploy-cache-fill:
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.fill_model_cache'
 
-deploy-query:
-	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+deploy-rag-query:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-rag-query QUESTION="your question" (no quotes inside the question)'; exit 1; fi
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.rag.rag_query --question "$(QUESTION)"'
+
+deploy-agent-ask:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-agent-ask QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.agents.agent_ask --question "$(QUESTION)"'
+
+deploy-multi-agent-ask:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-multi-agent-ask QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)"'
+
+# Runs the client inside the running mcp container, so no tunnel is needed.
+deploy-mcp-ask:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-mcp-ask QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+	$(VM_SSH) '$(VM_COMPOSE) exec -T mcp python -m eai.mcp.client --question "$(QUESTION)" --url http://127.0.0.1:3001/mcp'
 
 deploy-status:
 	$(VM_SSH) '($(VM_COMPOSE) ps); docker stats --no-stream; ($(VM_COMPOSE) exec -T mcp sh -c "cd /sys/fs/cgroup && grep . memory.current memory.peak memory.swap.current memory.events") || echo "mcp cgroup memory not read"; free -m; swapon --show; df -h /'
