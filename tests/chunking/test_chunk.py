@@ -1,0 +1,46 @@
+"""Tests for src/eai/chunking/chunk.py: the Chunk model and its IDs."""
+
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from eai.chunking.chunk import Chunk, make_chunk_id
+
+# --- make_chunk_id ---
+# Replaces the old src.vector_store._chunk_id(source, index) tests —
+# semantics changed from index-based to content-based, so these are
+# reframed around content sensitivity rather than position.
+
+
+def test_make_chunk_id_deterministic():
+    """Same source + same text always produces the same ID."""
+    id1 = make_chunk_id("notes/foo.md", "some content")
+    id2 = make_chunk_id("notes/foo.md", "some content")
+    assert id1 == id2
+
+
+def test_make_chunk_id_differs_by_content():
+    """Same source, different text -> different ID (content change detected)."""
+    id1 = make_chunk_id("notes/foo.md", "original content")
+    id2 = make_chunk_id("notes/foo.md", "edited content")
+    assert id1 != id2
+
+
+def test_make_chunk_id_differs_by_source():
+    """Same text, different source -> different ID."""
+    id1 = make_chunk_id("notes/foo.md", "same content")
+    id2 = make_chunk_id("notes/bar.md", "same content")
+    assert id1 != id2
+
+
+def test_make_chunk_id_format():
+    chunk_id = make_chunk_id("notes/foo.md", "some content")
+    assert chunk_id.startswith("notes/foo.md::")
+    assert len(chunk_id.split("::")[1]) == 16
+
+
+def test_chunk_is_immutable():
+    chunk = Chunk(id="a.md::1", text="text", source_id="a.md", chunk_index=0)
+
+    with pytest.raises(FrozenInstanceError):
+        chunk.text = "mutated"

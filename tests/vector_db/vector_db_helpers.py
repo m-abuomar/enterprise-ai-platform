@@ -1,6 +1,6 @@
 """Fakes shared by the tests of this folder."""
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 
 

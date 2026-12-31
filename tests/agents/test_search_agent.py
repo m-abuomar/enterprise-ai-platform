@@ -15,7 +15,7 @@ from agent_framework.exceptions import ChatClientException
 from eai.agents import common
 from eai.agents.common import AgentError, build_client
 from eai.agents.search_agent import ask_agent, build_search
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.settings import AgentConfig, AppConfig
 
 

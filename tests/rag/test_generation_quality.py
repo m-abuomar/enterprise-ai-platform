@@ -11,7 +11,8 @@ isn't reachable.
 
 import pytest
 
-from eai.chunking.base import Chunk, get_chunking_strategy
+from eai.chunking.base import get_chunking_strategy
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.loaders.folder import load_documents

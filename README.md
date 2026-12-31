@@ -281,7 +281,7 @@ editing it; every results file records the prompt it used.
 ## Why `eai`, not `src.eai`
 
 The production code lives on disk under `src/eai/`, but it's imported
-directly as `eai.*` (e.g. `from eai.chunking.base import Chunk`), not
+directly as `eai.*` (e.g. `from eai.chunking.chunk import Chunk`), not
 `src.eai.*`. This is done via `PYTHONPATH=src` rather than a real packaging
 setup (`pip install -e .`), since this project is a single containerized
 app, never actually distributed as an installable library — that's what a
@@ -919,7 +919,8 @@ enterprise-ai-platform/
 │       │   ├── doc_type.py         # infer_doc_type()
 │       │   └── formats/            # pdf.py, docx.py, markdown.py, text.py
 │       ├── chunking/
-│       │   ├── base.py             # Chunk dataclass, ChunkingStrategy ABC, registry
+│       │   ├── base.py             # ChunkingStrategy ABC, registry
+│       │   ├── chunk.py            # Chunk dataclass, make_chunk_id()
 │       │   └── strategies/         # recursive.py, token.py, semantic.py (dormant)
 │       ├── embeddings/
 │       │   ├── base.py             # EmbeddingProvider ABC, registry

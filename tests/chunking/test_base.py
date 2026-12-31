@@ -2,46 +2,9 @@
 
 import pytest
 
-from eai.chunking.base import (
-    Chunk,
-    get_chunking_strategy,
-    make_chunk_id,
-    validate_chunk_size_overlap,
-)
+from eai.chunking.base import get_chunking_strategy, validate_chunk_size_overlap
+from eai.chunking.chunk import Chunk, make_chunk_id
 from eai.chunking.strategies.recursive import RecursiveChunking
-
-# --- make_chunk_id ---
-# Replaces the old src.vector_store._chunk_id(source, index) tests —
-# semantics changed from index-based to content-based, so these are
-# reframed around content sensitivity rather than position.
-
-
-def test_make_chunk_id_deterministic():
-    """Same source + same text always produces the same ID."""
-    id1 = make_chunk_id("notes/foo.md", "some content")
-    id2 = make_chunk_id("notes/foo.md", "some content")
-    assert id1 == id2
-
-
-def test_make_chunk_id_differs_by_content():
-    """Same source, different text -> different ID (content change detected)."""
-    id1 = make_chunk_id("notes/foo.md", "original content")
-    id2 = make_chunk_id("notes/foo.md", "edited content")
-    assert id1 != id2
-
-
-def test_make_chunk_id_differs_by_source():
-    """Same text, different source -> different ID."""
-    id1 = make_chunk_id("notes/foo.md", "same content")
-    id2 = make_chunk_id("notes/bar.md", "same content")
-    assert id1 != id2
-
-
-def test_make_chunk_id_format():
-    chunk_id = make_chunk_id("notes/foo.md", "some content")
-    assert chunk_id.startswith("notes/foo.md::")
-    assert len(chunk_id.split("::")[1]) == 16
-
 
 # --- validate_chunk_size_overlap ---
 
@@ -93,13 +56,6 @@ def test_chunk_id_matches_make_chunk_id():
     strategy = RecursiveChunking(chunk_size=500, chunk_overlap=50)
     chunks = strategy.chunk("Short content.", source_id="a.md")
     assert chunks[0].id == make_chunk_id("a.md", chunks[0].text)
-
-
-def test_chunk_is_immutable():
-    strategy = RecursiveChunking(chunk_size=500, chunk_overlap=50)
-    chunk = strategy.chunk("Short content.", source_id="a.md")[0]
-    with pytest.raises(Exception):  # dataclasses.FrozenInstanceError
-        chunk.text = "mutated"
 
 
 def test_get_chunking_strategy_unknown_name_raises():

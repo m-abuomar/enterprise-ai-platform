@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from mcp import Client, MCPError
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.mcp.server import app as app_module
 from eai.settings import AppConfig
 

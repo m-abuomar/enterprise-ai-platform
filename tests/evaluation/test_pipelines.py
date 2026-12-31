@@ -3,7 +3,7 @@
 import pytest
 
 from eai.agents import common, multi_agent, search_agent
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.evaluation import pipelines
 from eai.scripts.rag import rag_eval
 from eai.settings import AppConfig

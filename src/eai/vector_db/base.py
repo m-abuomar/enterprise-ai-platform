@@ -17,7 +17,7 @@ for that embedder's dimension.
 
 from __future__ import annotations
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.registry import Registry
 from eai.settings import DEFAULT_MAX_RESULTS

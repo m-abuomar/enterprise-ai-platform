@@ -16,7 +16,7 @@ import time
 
 from mcp import Client, MCPError
 
-from eai.chunking.base import Chunk, make_chunk_id
+from eai.chunking.chunk import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.server import app as app_module
 from eai.mcp.server.context import ServerContext

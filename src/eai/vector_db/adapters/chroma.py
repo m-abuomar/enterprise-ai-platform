@@ -12,7 +12,7 @@ writes tests against this final shape once, not twice.
 
 Connects to the Chroma service set up in Story 0.4.2.
 
-Chunk IDs are content-hash-derived (eai.chunking.base.make_chunk_id via the
+Chunk IDs are content-hash-derived (eai.chunking.chunk.make_chunk_id via the
 Chunk dataclass), not index-based — fixes the stale-duplicate-chunk
 issue from Story 1.1.4: same content re-indexed produces the same ID
 (safe upsert); changed content produces a different ID. See
@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import chromadb
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter

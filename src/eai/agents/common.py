@@ -5,7 +5,7 @@ from collections.abc import Callable
 from agent_framework import BaseChatClient
 
 from eai.agents.clients.base import AGENT_CLIENTS
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig
 from eai.vector_db.base import VectorDBAdapter

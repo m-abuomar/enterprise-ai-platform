@@ -9,7 +9,7 @@ import pytest
 
 from eai.agents.common import build_client
 from eai.agents.multi_agent import ask_multi_agent
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.settings import AppConfig
 from tests.support.ollama_model import require_ollama_model
 
