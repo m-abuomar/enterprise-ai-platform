@@ -216,7 +216,7 @@ share. There is also `support` (`paths.py` with the repo root and the fixtures f
 `tests/` root. Three test
 files require live services and skip cleanly when unreachable:
 `tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
-and `tests/evaluation/test_evaluation_live.py` (Chroma and Ollama). CI runs Chroma but not
+and `tests/evaluation/test_live.py` (Chroma and Ollama). CI runs Chroma but not
 Ollama, so it does not exercise generation-quality or live-evaluation coverage;
 only a local run with Ollama running does. `make test` took 17m31s in the latest full
 run (904 passed, 1 xfailed, 1 xpassed; single run, Story 2.5.5); on the original repo it
@@ -819,7 +819,7 @@ make mcp-resources RESOURCE_URI=eai://sources MCP_URL=http://127.0.0.1:3001/mcp 
 ```
 `--list-resources` prints the resource URIs and the URI templates, one `- URI` line each; `--read-resource URI` prints the server's text as it is (JSON for these resources). Over stdio each run starts its own server and calls no model. `--k`, `--doc-type` and `--show-hits` belong to `--question` and are rejected with a resource option (exit `2`); `--resource-timeout` limits each resource call (default 60 s, an estimate). To call the module directly: `docker compose exec -T app python -m eai.mcp.client --list-resources` or `--read-resource URI`, with `--url URL` for a running server.
 
-**Check it end to end** (Story 2.4). `make mcp-end-to-end` runs the list, read and ask commands above over stdio, then the same three through a streamable HTTP server it starts and stops in the app container, and counts the server processes left. It needs `make up`; `make mcp-end-to-end MCP_E2E_ARGS=--skip-ask` leaves out the two runs that call the model. It exits non-zero if a step fails or a server process is left, and is not part of CI. The checks are light (the answer text is not checked); what each one requires and the timings are in `notes/mcp-integration-overview.md`. The pytest side is `tests/mcp/client/test_mcp_client_cli_end_to_end.py` (13 tests, marked `live`, with a stub model).
+**Check it end to end** (Story 2.4). `make mcp-end-to-end` runs the list, read and ask commands above over stdio, then the same three through a streamable HTTP server it starts and stops in the app container, and counts the server processes left. It needs `make up`; `make mcp-end-to-end MCP_E2E_ARGS=--skip-ask` leaves out the two runs that call the model. It exits non-zero if a step fails or a server process is left, and is not part of CI. The checks are light (the answer text is not checked); what each one requires and the timings are in `notes/mcp-integration-overview.md`. The pytest side is `tests/mcp/client/test_main_end_to_end.py` (13 tests, marked `live`, with a stub model).
 
 Exit codes: `0` success; `1` the server returned a tool error or rejected a resource URI (its message is printed); `2` bad arguments; `3` the server failed to start or closed the connection (its stderr is shown) or, with `--url`, could not be reached; `4` a timeout, an unexpected result or any other exception (one `Error:` line, no traceback). `make` reports any non-zero exit as its own status 2, so run the module directly to see the literal code. The answer goes to stdout and errors to stderr.
 
@@ -829,14 +829,14 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 
 | Area | Files (under `tests/mcp/`) |
 |---|---|
-| Tool and resource logic with fakes | `server/test_mcp_server_tools.py`, `server/test_mcp_server_ask.py`, `server/test_mcp_server_resources.py` |
-| Registration and results through the SDK client (in memory) | `server/test_mcp_server_registration.py`, `server/test_mcp_server_surface.py`, `server/test_mcp_server_package.py` |
-| Real server: same cases in memory, stdio and HTTP (`live`) | `server/test_mcp_server_shared_cases.py` |
-| Real server: raw HTTP requests and header rules (`live`) | `server/test_mcp_server_http_raw.py` |
-| Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `server/test_mcp_server_errors.py` |
+| Tool and resource logic with fakes | `server/test_tools.py`, `server/test_ask.py`, `server/test_resources.py` |
+| Registration and results through the SDK client (in memory) | `server/test_registration.py`, `server/test_surface.py`, `server/test_package.py` |
+| Real server: same cases in memory, stdio and HTTP (`live`) | `server/test_shared_cases.py` |
+| Real server: raw HTTP requests and header rules (`live`) | `server/test_http_raw.py` |
+| Real server: unreachable model, invalid mode, and `ask` over stdio and over HTTP with a stub model or the real model (`live`) | `server/test_errors.py` |
 | The Ollama stub for the `ask` tests | `support/test_ollama_stub.py` (the stub is `support/ollama_stub.py`) |
-| The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_mcp_client_consumer.py`, `client/test_mcp_client_transport_base.py`, `client/test_mcp_client_stdio.py`, `client/test_mcp_client_streamable_http.py`, `client/test_mcp_client_cli.py`, `client/test_mcp_client_consumer_resources.py`, `client/test_mcp_client_cli_resources.py` |
-| The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_mcp_client_resources_real.py`, `client/test_mcp_client_cli_end_to_end.py` |
+| The client: consumer, connection base class and registry, stdio, streamable HTTP, command line | `client/test_consumer.py`, `client/transport/test_base.py`, `client/transport/connections/test_stdio.py`, `client/transport/connections/test_streamable_http.py`, `client/test_main.py`, `client/test_consumer_resources.py`, `client/test_main_resources.py` |
+| The client against the real server: resources through both connections, and the command line end to end (`live`) | `client/test_resources_real.py`, `client/test_main_end_to_end.py` |
 | Module paths and `import mcp` | `test_mcp_package_paths.py` |
 | Shared fixture and helpers | `server/mcp_server_fixture.py`, `support/mcp_test_helpers.py`, `server/real_server_helpers.py`, `hello/hello_helpers.py`, `support/response_decoding.py`, `support/ollama_stub.py`, `../support/paths.py` (shared with the other areas) |
 
