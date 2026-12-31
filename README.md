@@ -920,7 +920,7 @@ enterprise-ai-platform/
 │       │   └── formats/            # pdf.py, docx.py, markdown.py, text.py
 │       ├── chunking/
 │       │   ├── base.py             # ChunkingStrategy ABC, registry
-│       │   ├── chunk.py            # Chunk dataclass, make_chunk_id()
+│       │   ├── chunk.py            # Chunk dataclass (with from_text()), make_chunk_id()
 │       │   └── strategies/         # recursive.py, token.py, semantic.py (dormant)
 │       ├── embeddings/
 │       │   ├── base.py             # EmbeddingProvider ABC, registry

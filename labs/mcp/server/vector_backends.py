@@ -16,7 +16,7 @@ import time
 
 from mcp import Client, MCPError
 
-from eai.chunking.chunk import Chunk, make_chunk_id
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.server import app as app_module
 from eai.mcp.server.context import ServerContext
@@ -40,13 +40,7 @@ def build_chunks() -> list[Chunk]:
     for source, (doc_type, texts) in SOURCES.items():
         for index, text in enumerate(texts):
             chunks.append(
-                Chunk(
-                    id=make_chunk_id(source, text),
-                    text=text,
-                    source_id=source,
-                    chunk_index=index,
-                    metadata={"doc_type": doc_type, "source": source},
-                )
+                Chunk.from_text(text, source, index, {"doc_type": doc_type, "source": source})
             )
     return chunks
 

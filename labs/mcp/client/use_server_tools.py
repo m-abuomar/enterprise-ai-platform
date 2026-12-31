@@ -21,7 +21,7 @@ import chromadb
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from eai.chunking.chunk import Chunk, make_chunk_id
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.mcp.client.consumer import exception_leaves
 from eai.settings import AppConfig, DeploymentSettings
@@ -60,13 +60,7 @@ def build_lab_collection():
     )
     adapter.connect()
     chunks = [
-        Chunk(
-            id=make_chunk_id(source, text),
-            text=text,
-            source_id=source,
-            chunk_index=0,
-            metadata={"doc_type": doc_type},
-        )
+        Chunk.from_text(text, source, metadata={"doc_type": doc_type})
         for source, doc_type, text in CORPUS
     ]
     adapter.upsert(chunks)

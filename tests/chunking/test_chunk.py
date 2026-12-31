@@ -44,3 +44,22 @@ def test_chunk_is_immutable():
 
     with pytest.raises(FrozenInstanceError):
         chunk.text = "mutated"
+
+
+def test_from_text_makes_the_id_from_the_source_and_text():
+    chunk = Chunk.from_text("some content", "notes/foo.md", 2, {"doc_type": "meta"})
+
+    assert chunk == Chunk(
+        id=make_chunk_id("notes/foo.md", "some content"),
+        text="some content",
+        source_id="notes/foo.md",
+        chunk_index=2,
+        metadata={"doc_type": "meta"},
+    )
+
+
+def test_from_text_defaults_to_the_first_chunk_with_no_metadata():
+    chunk = Chunk.from_text("some content", "a.md")
+
+    assert chunk.chunk_index == 0
+    assert chunk.metadata == {}
