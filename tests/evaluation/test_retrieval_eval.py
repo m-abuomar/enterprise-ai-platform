@@ -23,7 +23,7 @@ from eai.evaluation.config_runner import evaluate, resolve_k
 from eai.evaluation.golden_set import load_golden_set
 from eai.evaluation.metrics import normalize_text
 from eai.llm.base import LLMProvider
-from eai.loaders.base import load_documents
+from eai.loaders.folder import load_documents
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter

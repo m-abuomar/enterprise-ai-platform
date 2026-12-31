@@ -113,7 +113,7 @@ class ChromaAdapter(VectorDBAdapter):
 
         doc_type: optional filter on chunk metadata's doc_type field
         ("primary" | "meta", set at ingestion — see
-        loaders/base.py::infer_doc_type()). Pass "primary" to exclude
+        loaders/doc_type.py::infer_doc_type()). Pass "primary" to exclude
         process/meta documentation from generation queries without removing
         it from the index (see notes/rag-v1-retrieval-generation-overview.md,
         1.4.4 Decisions). None (default) searches the full corpus, unchanged

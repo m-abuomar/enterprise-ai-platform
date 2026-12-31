@@ -358,7 +358,7 @@ the core package rather than being plugins — they're the things that
 
 Full end-to-end pipeline: load → chunk → embed → store → retrieve →
 generate. Documents are ingested via a self-registering loader plugin
-architecture (`eai/loaders/base.py` + `eai/loaders/formats/`), supporting
+architecture (`eai/loaders/` + `eai/loaders/formats/`), supporting
 four formats:
 
 | Format | Loader |
@@ -375,7 +375,7 @@ Source files deleted from disk have their previously-indexed chunks
 automatically cleaned up on the next run (`VectorDBAdapter.get_all_known_sources()`).
 
 Every ingested document is also tagged `doc_type` at load time
-(`eai/loaders/base.py::infer_doc_type()`) — process/meta documentation
+(`eai/loaders/doc_type.py::infer_doc_type()`) — process/meta documentation
 (`notes/*-overview.md`, `capstone-progress-log.md`) is tagged `"meta"`,
 everything else `"primary"`. This exists to keep the platform's own
 working notes from polluting retrieval for real questions (see "RAG
@@ -912,7 +912,11 @@ enterprise-ai-platform/
 │       │   ├── connect.py          # build and connect the configured adapter, for the ask commands
 │       │   └── adapters/           # chroma.py, qdrant.py, pgvector.py
 │       ├── loaders/
-│       │   ├── base.py             # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
+│       │   ├── base.py             # DocumentLoader ABC, registry, load_document()
+│       │   ├── document.py         # LoadedDocument
+│       │   ├── folder.py           # load_documents()
+│       │   ├── result.py           # IngestionResult
+│       │   ├── doc_type.py         # infer_doc_type()
 │       │   └── formats/            # pdf.py, docx.py, markdown.py, text.py
 │       ├── chunking/
 │       │   ├── base.py             # Chunk dataclass, ChunkingStrategy ABC, registry

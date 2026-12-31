@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import eai.rag.ingestion as ingestion_module
 from eai.chunking.base import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.loaders.base import LoadedDocument
+from eai.loaders.document import LoadedDocument
 from eai.settings import AppConfig
 
 
