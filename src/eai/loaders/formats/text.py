@@ -2,7 +2,8 @@ from pathlib import Path
 
 from langchain_community.document_loaders import TextLoader
 
-from eai.loaders.base import DocumentLoader, LoadedDocument, register_loader
+from eai.loaders.base import DocumentLoader, register_loader
+from eai.loaders.document import LoadedDocument
 
 
 @register_loader

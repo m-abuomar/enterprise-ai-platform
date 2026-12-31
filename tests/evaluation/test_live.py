@@ -13,7 +13,7 @@ from eai.embeddings.base import get_embedding_provider_from_config
 from eai.evaluation.config_runner import evaluate
 from eai.evaluation.runner import precheck_index
 from eai.llm.base import get_llm_provider_from_config
-from eai.loaders.base import load_documents
+from eai.loaders.folder import load_documents
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter

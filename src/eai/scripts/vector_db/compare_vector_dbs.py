@@ -19,7 +19,7 @@ from pathlib import Path
 
 from eai.chunking.base import Chunk, get_chunking_strategy_from_config
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
-from eai.loaders.base import load_documents
+from eai.loaders.folder import load_documents
 from eai.repo_paths import NOTES_DIR
 from eai.settings import AppConfig
 from eai.vector_db.base import get_all_adapters
