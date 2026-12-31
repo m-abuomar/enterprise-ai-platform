@@ -55,7 +55,7 @@ def _timed(name, fn):
 
 def _to_chunks(result):
     """Rebuild Chunk objects from a Chroma get() result, as get_all_chunks does."""
-    from eai.chunking.base import Chunk
+    from eai.chunking.chunk import Chunk
 
     chunks = []
     for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"]):

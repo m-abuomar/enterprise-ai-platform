@@ -11,7 +11,7 @@ because run_pipeline() does set arithmetic on it.
 from unittest.mock import MagicMock
 
 import eai.rag.ingestion as ingestion_module
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.loaders.document import LoadedDocument
 from eai.settings import AppConfig

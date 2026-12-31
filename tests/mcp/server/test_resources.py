@@ -11,7 +11,7 @@ import pytest
 from mcp import MCPError
 from mcp.server.mcpserver.exceptions import ResourceError
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.mcp.server import resources
 
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 
 
 @lru_cache(maxsize=2)

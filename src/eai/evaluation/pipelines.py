@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from eai.agents.common import Retrieve
-    from eai.chunking.base import Chunk
+    from eai.chunking.chunk import Chunk
     from eai.settings import AppConfig
     from eai.vector_db.base import VectorDBAdapter
 

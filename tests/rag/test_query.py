@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import eai.rag.query as query_module
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.llm.base import LLMProvider
 from eai.settings import AppConfig, LLMConfig, PromptConfig, RetrievalMode
 

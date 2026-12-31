@@ -10,7 +10,7 @@ import sys
 
 from mcp import StdioServerParameters
 
-from eai.chunking.base import Chunk, make_chunk_id
+from eai.chunking.chunk import Chunk, make_chunk_id
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter

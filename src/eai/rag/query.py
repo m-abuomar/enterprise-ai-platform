@@ -9,7 +9,7 @@ Passing k, doc_type and mode all explicitly skips AppConfig.load(); use_reranker
 defaults to False. See notes/advanced-chunking-hybrid-search-overview.md.
 """
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.llm.base import LLMProvider
 from eai.retrieval.hybrid import reciprocal_rank_fusion
 from eai.retrieval.keyword import KeywordSearchIndex

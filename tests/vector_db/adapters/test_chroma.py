@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.adapters import pgvector as pgvector_module
 from eai.vector_db.adapters import qdrant as qdrant_module

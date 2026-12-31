@@ -11,7 +11,8 @@ chunks of files deleted from disk since the last run are removed. See
 notes/rag-v1-ingestion-overview.md and notes/embeddings-chunking-overview.md.
 """
 
-from eai.chunking.base import Chunk, ChunkingStrategy, get_chunking_strategy_from_config
+from eai.chunking.base import ChunkingStrategy, get_chunking_strategy_from_config
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.folder import load_documents
 from eai.repo_paths import NOTES_DIR

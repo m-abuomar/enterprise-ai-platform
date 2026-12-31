@@ -6,7 +6,7 @@ Marked slow since it downloads/runs a real model."""
 
 import pytest
 
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.retrieval.reranking import load_cross_encoder, rerank
 
 pytestmark = pytest.mark.slow

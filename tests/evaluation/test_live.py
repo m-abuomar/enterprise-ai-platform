@@ -8,7 +8,8 @@ conftest.py separately fails the run if capstone_docs changes.
 
 import pytest
 
-from eai.chunking.base import Chunk, get_chunking_strategy
+from eai.chunking.base import get_chunking_strategy
+from eai.chunking.chunk import Chunk
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.evaluation.config_runner import evaluate
 from eai.evaluation.runner import precheck_index

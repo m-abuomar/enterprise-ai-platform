@@ -20,7 +20,7 @@ from agent_framework import (
 from pydantic import BaseModel, Field, ValidationError, create_model
 
 from eai.agents.common import CUT_OFF, AgentError, Retrieve, model_options
-from eai.chunking.base import Chunk
+from eai.chunking.chunk import Chunk
 from eai.llm.answer_check import answer_problem
 from eai.llm.prompt import build_grounded_prompt
 from eai.settings import PromptConfig
