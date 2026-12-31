@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `make rag-eval ARGS="--pipeline plain|agent|graph"`, with golden set baselines for the agent and the graph (`eval/baselines/agent.json`, `graph.json`) (3.2.6)
+- `llm.max_tokens` in `config.yml` (default 512, used by Cloudflare only) (3.2.6)
+- Agent model clients as plugins in `eai.agents.clients.providers`, and a live test of the multi-agent graph (3.2.6)
 - An executor that answers from the retrieved passages, `make multi-agent-ask QUESTION="..."` to run planner, retriever and executor together, and `agent.max_queries` in `config.yml` (3.2.4)
 - A planner and a retriever on a Microsoft Agent Framework graph: a question becomes 1 to 3 search queries and the passages of each, and an invalid plan, a failed model request or search, or no passages at all end in an error (3.2.3)
 - A minimal agent with one search tool on Microsoft Agent Framework, for Ollama and Cloudflare; `make agent-ask QUESTION="..."` and an `agent:` section in `config.yml` for the model and step limit. A failed model request or tool call, a reached step limit, an answer without a search, an empty search result and an empty answer end in an error (3.1.3 to 3.1.5)
@@ -199,6 +202,9 @@ All notable changes to this project will be documented in this file.
 - `notes/remote-access-overview.md` and lab scripts for disconnect, raw call and VM memory measurements (2.6.1, 2.6.2)
 
 ### Changed
+- Every model client has a default timeout of 120 s, and Ollama embeddings are requested in batches of 64 (3.2.6)
+- `agent_ask.py` and `multi_agent_ask.py` moved to `eai.scripts.agents`; the agents share `eai.agents.common` and the four ask commands share one database connect helper (`eai.vector_db.connect`). Make targets are unchanged (3.2.6)
+- Test files follow the `src/eai/` folders and file names (3.2.6)
 - The VM's model is `@cf/ibm-granite/granite-4.0-h-micro`, because Cloudflare retired `@cf/meta/llama-3.2-3b-instruct` (HTTP 410). Its golden-set baseline is `eval/baselines/vm-cloudflare-granite40-h-micro.json`: 5 pass, 2 fail, against 6 pass, 1 fail before (2.6.7)
 - `eai.scripts` modules are grouped into `rag/` and `vector_db/`; `persistence_check` is now `check_persistence` and `vector_db_comparison` is `compare_vector_dbs`. Make targets are unchanged (2.6.7)
 - IAM policy for `capstone-admins` narrowed from broad `manage all-resources` to scoped resource-type-family statements (instance-family, virtual-network-family, object-family, volume-family) plus `read all-resources`, following least-privilege review (0.5.4)
@@ -295,6 +301,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- A stopped database, a setup failure or a failed `make rag-query` is one `Error:` line in the four ask commands instead of a traceback (3.2.6)
+- `make mcp-end-to-end` imports its test helper from the right place again (3.2.6)
 - A Cloudflare answer cut off at the output limit is an error instead of a success, in the single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query`; the agents now allow 512 tokens, as the plain query does, not the 256 default of Workers AI (3.2.5)
 - The single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query` report an answer that is empty or only names source files as an error instead of returning it (3.2.5)
 - The multi-agent graph searches the question itself before the planner's queries, so the question's passages lead the prompt; `agent.max_queries` now counts the question, and at 1 the planner makes no model call (3.2.5)

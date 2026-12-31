@@ -814,3 +814,20 @@ clone.
 **Honest limits.** Agent answers are not yet evaluated for correctness, concurrency and checkpoints are not tested, and on the VM both the agent and the plain query swap heavily.
 
 **Skills demonstrated:** comparing frameworks with working prototypes, handling silent failures in an agent loop, testing with a fake model, and measuring on the deployment target.
+
+## Story 3.2 - A Planner, a Retriever and an Executor, Measured Against Simpler Pipelines
+
+**What was built.** A graph on Microsoft Agent Framework: a planner adds search queries to the question, a retriever runs the project's search, and an executor answers from the passages, with a `make multi-agent-ask` command. The same golden set can now run through the plain query, the single agent or the graph.
+
+**Design from evidence.** With 3 planned queries, llama3.2 answered 9 of 18 golden set attempts with the expected phrases. Searching the question first and adding 2 planned queries gave 14 of 18.
+
+**Results (llama3.2, 3 runs, k=5).** Graph: 6 pass, 1 fail, 1 expected failure, 1 unexpected pass, no flaky cases. Single agent: 5 pass, 2 fail, 2 expected failures, 2 flaky cases. On the small VM one question took 168 s with the plain query, 208 s with the agent and 227 s with the graph (single runs).
+
+**Real findings:**
+- **A passing run can hold a bad answer.** An answer that was only a file name passed every check, so it is now an error.
+- **Cut-off answers looked like success.** Workers AI stopped at 256 tokens with no output limit set.
+- **More queries did not mean better answers.** The order of the passages changed what the model used.
+
+**Honest limits.** The golden set is small (9 cases), agent baselines cover one local model, and passages from several queries are not ranked again.
+
+**Skills demonstrated:** designing a multi-agent workflow, testing it with fake and real models, comparing it with simpler pipelines on one golden set, and refactoring with tests kept passing.

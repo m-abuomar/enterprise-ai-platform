@@ -207,17 +207,18 @@ make test-fast   # skips the live tests; no Ollama needed
 Both start all four services first. To run one file, use
 `docker compose exec app pytest tests/<area>/<file>.py`.
 
-Tests live under `tests/`, one folder per area: `chunking`, `core`, `deploy`, `embeddings`,
-`evaluation`, `llm`, `loaders`, `mcp` (with `client`, `hello`, `server` and `support`), `rag`,
-`repo`, `retrieval`, `scripts` (with `rag` and `vector_db`), `settings` and `vector_db`. There is
-one test file for each source module or plugin, and `test_base.py` covers what a domain's plugins
-share. There is also `support` (`paths.py` with the repo root and the fixtures folder,
+Tests live under `tests/` and follow the folders of `src/eai/`, plugin subfolders included.
+A test file is named after the source file it tests (`test_tools.py` for `tools.py`), with a
+suffix for a scenario (`test_main_end_to_end.py`), and `test_base.py` covers what a domain's
+plugins share. Tests for the modules at the root of `src/eai/` are at the `tests/` root, and
+`deploy` and `repo` check files outside `src/`. There is also `support` (`paths.py` with the repo root and the fixtures folder,
 `production_guard.py` and `test_production_guard.py`). `conftest.py` and `fixtures/` stay at the
-`tests/` root. Three test
-files require live services and skip cleanly when unreachable:
-`tests/retrieval/test_retrieval_quality.py` (Chroma), and `tests/rag/test_generation_quality.py`
-and `tests/evaluation/test_live.py` (Chroma and Ollama). CI runs Chroma but not
-Ollama, so it does not exercise generation-quality or live-evaluation coverage;
+`tests/` root. Some tests
+require live services and skip cleanly when unreachable, for example
+`tests/retrieval/test_retrieval_quality.py` (Chroma), `tests/rag/test_generation_quality.py`
+and `tests/evaluation/test_live.py` (Chroma and Ollama), and `tests/agents/test_search_agent_live.py`
+and `test_multi_agent_live.py` (Ollama). CI runs Chroma but not
+Ollama, so it does not exercise generation-quality, live-evaluation or live-agent coverage;
 only a local run with Ollama running does. `make test` took 17m31s in the latest full
 run (904 passed, 1 xfailed, 1 xpassed; single run, Story 2.5.5); on the original repo it
 took 11m26s (343 passed, 2 xfailed) and about 20 minutes on a clean clone with cold caches.
@@ -252,7 +253,7 @@ different kind of value:
   overlap, embedding provider/model, which vector DB backs the RAG pipeline
   (`vector_db: chroma | qdrant | pgvector`), the LLM provider/model/
   temperature used for generation and the grounded prompt text (`llm:`, including
-  `llm.prompt`), and retrieval tuning
+  `llm.prompt`, `llm.timeout` and `llm.max_tokens`), and retrieval tuning
   (`retrieval.top_k`, `retrieval.doc_type`, `retrieval.mode`) and the optional
   cross-encoder reranker (`reranker.enabled`) — see "RAG Generation" below.
   These are product behavior decisions, not secrets — meant to be reviewed
@@ -261,10 +262,11 @@ different kind of value:
 
 Both are loaded via the `eai/settings/` package: `DeploymentSettings` (reads `.env`)
 and `AppConfig` (reads `config.yml`, falling back to built-in defaults if the
-file is missing). Every entry point (`rag/ingestion.py`,
+file is missing). The entry points (`rag/ingestion.py`,
 `eai/scripts/vector_db/compare_vector_dbs.py`, `eai/scripts/vector_db/reset_vector_db.py`,
 `eai/scripts/rag/rag_query.py`, etc.) reads through these two classes rather
-than calling `os.environ.get()` directly.
+than calling `os.environ.get()` directly. The `check_*` scripts in `eai/scripts/` are the
+exception and read the environment themselves.
 
 The grounded prompt sent to the model is configuration too: `llm.prompt` in `config.yml`
 holds the `template`, the `source_format` of each retrieved chunk and the
@@ -483,8 +485,8 @@ make agent-ask QUESTION="What compute shape did we provision for the OCI instanc
 It uses the provider in `config.yml` (Ollama or Cloudflare) and the same retrieval settings as
 `make rag-query`. The `agent:` section sets its model (`model_name`, unset means
 `llm.model_name`) and step limit (`max_tool_rounds`). A run whose answer cannot be trusted ends
-in an error, for example when the model did not search. Answers are not yet evaluated for
-correctness. The framework choice, tests and measurements are in
+in an error, for example when the model did not search. `make rag-eval ARGS="--pipeline agent"`
+scores its answers on the golden set. The framework choice, tests and measurements are in
 `notes/agent-framework-overview.md`.
 
 ## Multi-agent graph (Story 3.2)
@@ -502,7 +504,8 @@ per question. `agent.max_queries` in `config.yml` limits the searches, the quest
 (1 to 3); at 1 the planner makes no model call. An
 invalid plan, a failed model request or search, no passages, an empty
 answer or one that only names source files end in an error.
-Answers are not yet evaluated for correctness. The design is in `notes/multi-agent-overview.md`.
+`make rag-eval ARGS="--pipeline graph"` scores its answers on the golden set. The design and the
+results are in `notes/multi-agent-overview.md`.
 
 ## RAG Evaluation (Story 1.6)
 
@@ -902,6 +905,7 @@ enterprise-ai-platform/
 │       │   └── overrides.py        # apply_config_overrides
 │       ├── vector_db/
 │       │   ├── base.py             # VectorDBAdapter interface, registry, reconcile_source_chunks
+│       │   ├── connect.py          # build and connect the configured adapter, for the ask commands
 │       │   └── adapters/           # chroma.py, qdrant.py, pgvector.py
 │       ├── loaders/
 │       │   ├── base.py             # DocumentLoader ABC, registry, load_documents(), infer_doc_type()
@@ -914,12 +918,13 @@ enterprise-ai-platform/
 │       │   └── providers/          # sentence_transformers.py, ollama.py
 │       ├── llm/
 │       │   ├── base.py             # LLMProvider ABC (generate, answer_from_context), registry, get_llm_provider_from_config()
+│       │   ├── answer_check.py     # rejects an empty answer or one that only names files
 │       │   └── providers/          # ollama.py, cloudflare.py
 │       ├── retrieval/
 │       │   ├── keyword.py          # BM25 keyword retrieval
 │       │   ├── hybrid.py           # Reciprocal Rank Fusion, RetrievalMode candidate resolution
 │       │   └── reranking.py        # cross-encoder reranker
-│       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6)
+│       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6), pipelines.py (plain, agent, graph)
 │       ├── mcp/
 │       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py
 │       │   └── client/             # MCP client (Story 2.3): consumer.py (the call sequence), __main__.py (the command line)
@@ -928,6 +933,7 @@ enterprise-ai-platform/
 │       │           └── connections/      # stdio.py (StdioConnection), streamable_http.py (HttpConnection)
 │       ├── registry.py             # Registry helper behind the seven registries (one `register` name)
 │       ├── repo_paths.py           # find_repo_root, REPO_ROOT, NOTES_DIR
+│       ├── text.py                 # one_line() for error messages
 │       ├── rag/
 │       │   ├── ingestion.py    # run_pipeline(): load -> chunk -> embed -> store -> retrieve
 │       │   └── query.py        # answer_question(): retrieve -> rerank -> generate
@@ -936,6 +942,7 @@ enterprise-ai-platform/
 │           ├── check_env_sync.py   # pre-commit hook: .env.example <-> docker-compose.yml sync
 │           ├── fill_model_cache.py # download the models; --check reports missing folders
 │           ├── measure_chunking_and_batching.py  # one-off chunking-strategy/batching measurement script
+│           ├── setup_errors.py     # one-line errors for setup failures of the ask commands
 │           ├── agents/             # agent_ask.py, multi_agent_ask.py
 │           ├── rag/                # rag_query.py, rag_eval.py
 │           └── vector_db/          # check_chroma.py, check_qdrant.py, check_pgvector.py,
@@ -952,7 +959,7 @@ enterprise-ai-platform/
 ├── tests/                      # Test suite (mirrors src/eai/'s structure); conftest.py holds
 │                               # the production-data guard
 │   ├── support/                 # shared helpers: paths.py, production_guard.py (and its test)
-│   ├── core/                    # tests for repo_paths.py and registry.py
+│   ├── test_*.py                # tests for the modules at the root of src/eai/
 │   └── fixtures/                # sample_docs/ + generate_sample_docs.py (multi-format test fixtures),
 │                            # retrieval_eval/ (small corpus for the retrieval-only CI check)
 ├── scripts/                    # bash-only infra scripts (not part of the Python package)

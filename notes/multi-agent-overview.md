@@ -246,3 +246,109 @@ The MCP `ask` tool was not called on the VM.
   the cut-off error.
 - A live test of the graph with a real model and a fake search.
 - Run the golden set through the graph with `rag-eval`; the graph has to return its passages.
+
+## Review and refactor (3.2.6)
+
+The sections above record 3.2.1 to 3.2.5 as they were. This one records what changed after them.
+
+### Changed
+
+- Both agents share `eai.agents.common`. The agent model clients are plugins in
+  `eai.agents.clients.providers`.
+- `agent_ask`, `multi_agent_ask`, `rag_query` and `rag_eval` connect to the vector database
+  through one helper (`eai.vector_db.connect`) and report a stopped database on one line. The hint
+  says `make up`, which is the local command; on the VM it is `make deploy-up`.
+- Setup failures and a failed `rag_query` are one `Error:` line.
+- `llm.max_tokens` (default 512, used by Cloudflare only) is a setting. Every model client has one
+  default timeout of 120 s.
+- `rag-eval --pipeline plain|agent|graph` runs the golden set through any of the three.
+- The ask scripts are in `eai.scripts.agents`, and the test files follow the `src` folders and file
+  names.
+
+This closes the output limit, stopped database and setup error points above, and the missing
+evaluation of agent and graph answers.
+
+### Golden set through the three pipelines (llama3.2, local, 2026-12-30)
+
+One run each at k=15, 9 cases.
+
+| Pipeline | Pass | Fail | Xfail | Xpass | Time |
+|---|---|---|---|---|---|
+| Plain query | 7 | 0 | 2 | 0 | 4 min |
+| Single agent | 6 | 1 | 1 | 1 | 5 min |
+| Graph (second run) | 6 | 1 | 1 | 1 | 3.5 min |
+
+The first graph run had 4 errors, "Server disconnected without sending a response", from Ollama.
+The cause is not known. The second run and the baseline runs had none.
+
+### Baselines (llama3.2, local, 2026-12-30)
+
+3 runs each at k=5: `eval/baselines/agent.json` and `graph.json`.
+
+| | Single agent | Graph |
+|---|---|---|
+| Pass, fail, xfail, xpass | 5, 2, 2, 0 | 6, 1, 1, 1 |
+| Keyphrase | 0.76 | 0.86 |
+| MRR | 0.93 | 0.81 |
+| Hit@5 and Recall@5 | 1.00 | 1.00 |
+| Flaky cases | `venv-in-dev-container`, `extra-hosts-host-gateway` | none |
+
+- Agent failures: `self-attention` (0 of 3 runs) and `venv-in-dev-container` (1 of 3, the expected
+  keyphrase is "redundant").
+- Graph failure: `why-rag-exists` (the answer leaves out "request time").
+- The known failing marker on `extra_hosts` stays: it describes the plain query.
+
+### Not fixed, with reasons
+
+- The plain query with Ollama does not check for a cut-off answer: none has been seen.
+- A bad plan was not forced with a real model: it is hard to force, and fake-model tests cover it.
+- The graph's step count (`_MAX_SUPERSTEPS = 3`) stays in code: the graph has a fixed shape.
+- The shell scripts are mostly untested; a test checks the project imports inside them.
+- The `__main__` line of the ask scripts is not covered.
+- There is no real-model agent test on Cloudflare.
+- The generation quality tests cover the plain query only; `rag-eval` covers the agent and the graph.
+- Passages from several queries are still not ranked again against the question.
+
+## Leads for 3.2.7
+
+### Split the `base.py` files that mix jobs
+
+One PR per package, keeping the `base.py` names and splitting the related tests to match. What does
+not fit goes to a later story.
+
+- `loaders` first (the strongest case): document type, folder loading, ingestion summary and
+  `doc_type` rules.
+- `llm`: prompt formatting.
+- `chunking`: `Chunk` and its ID apart from the strategy.
+- Optionally `vector_db`: `reconcile_source_chunks`.
+
+### Bugs (from reading the code)
+
+- `chunking.strategy: semantic` cannot be built from the config: it is passed `chunk_size` and
+  `chunk_overlap`, which it does not accept, and no embedder. Add a config test.
+- The semantic strategy's `embed_query` calls `.tolist()` on a list.
+
+### Share
+
+- One builder for the embedder, adapter and model provider of the MCP `build_context`, `rag_query`
+  and `rag_eval`.
+- `Chunk` is rebuilt from metadata both in `rag/query.py` and in the Chroma adapter.
+- The MCP `tools.py` and `resources.py` each have their own error wrapper and `doc_type` check.
+- The load and chunk loop is repeated in `compare_vector_dbs` and twice in
+  `measure_chunking_and_batching`.
+- One source each for `capstone_docs`, the retrieval modes and the `doc_type` values.
+
+### Consistency
+
+- The `check_*` scripts and `check_persistence` read the environment with their own defaults
+  instead of `DeploymentSettings`.
+- `measure_chunking_and_batching` loads `notes` relative to the current folder, not `NOTES_DIR`.
+- `query()` defaults to `k=5` in Chroma and `k=3` elsewhere.
+- The evaluation modules import `REPO_ROOT` through `golden_set` instead of `repo_paths`.
+
+### Also
+
+- CI: the production image build and the `ruff check` steps.
+- Coverage: `measure_chunking_and_batching` 19%, `compare_vector_dbs` 23%, `check_persistence` 27%.
+- The unexpected pass of a known failing case in generation quality: do not remove the marker on
+  one run.
