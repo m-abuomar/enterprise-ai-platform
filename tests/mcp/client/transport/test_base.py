@@ -49,7 +49,7 @@ ASK_OK = tool_result(
 
 
 class FakeSession:
-    """A copy of the small fake in test_mcp_client_consumer.py, kept separate on purpose."""
+    """A copy of the small fake in test_consumer.py, kept separate on purpose."""
 
     def __init__(self, reply=ASK_OK, list_delay=0.0, error=None):
         self.reply = reply
