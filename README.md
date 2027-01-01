@@ -836,7 +836,7 @@ Tests (all under `tests/`; `make test-fast` skips the `live` ones):
 
 | Area | Files (under `tests/mcp/`) |
 |---|---|
-| Tool and resource logic with fakes | `server/test_tools.py`, `server/test_ask.py`, `server/test_resources.py` |
+| Tool and resource logic with fakes | `server/test_tools.py`, `server/test_ask.py`, `server/test_resources.py`, `server/test_failures.py` |
 | Registration and results through the SDK client (in memory) | `server/test_registration.py`, `server/test_surface.py`, `server/test_package.py` |
 | Real server: same cases in memory, stdio and HTTP (`live`) | `server/test_shared_cases.py` |
 | Real server: raw HTTP requests and header rules (`live`) | `server/test_http_raw.py` |
@@ -985,7 +985,7 @@ enterprise-ai-platform/
 ├── docker-compose.yml          # app, chroma; qdrant + pgvector in the `dbs` profile
 ├── .dockerignore               # keeps infra/, eval/results and other bulk out of the build
 ├── Makefile                    # `make help` lists every target
-├── .github/workflows/dev-env.yml   # CI: build, retrieval-only check, full test suite
+├── .github/workflows/dev-env.yml   # CI: build, ruff, retrieval-only check, full test suite, production image
 ├── .env.example                # Environment variable template (secrets/deployment)
 ├── config.yml                  # Tunable application defaults (version-controlled)
 ├── pyproject.toml              # Ruff + pytest configuration (incl. pythonpath = ["src"])

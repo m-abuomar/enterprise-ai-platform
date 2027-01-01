@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- CI runs `ruff check` and `ruff format --check`, and builds the production image (3.2.7)
 - `make deploy-smoke` also checks that the agents build and, when it has been started, that the MCP server is healthy and lists its resources (3.2.6)
 - `make deploy-agent-ask`, `deploy-multi-agent-ask` and `deploy-mcp-ask` ask on the VM, and `make smoke` checks the local stack with the same checks as the VM smoke test (3.2.6)
 - `make rag-eval ARGS="--pipeline plain|agent|graph"`, with golden set baselines for the agent and the graph (`eval/baselines/agent.json`, `graph.json`) (3.2.6)
@@ -204,6 +205,10 @@ All notable changes to this project will be documented in this file.
 - `notes/remote-access-overview.md` and lab scripts for disconnect, raw call and VM memory measurements (2.6.1, 2.6.2)
 
 ### Changed
+- `query()` on the Qdrant and pgvector adapters and `run_pipeline` return 5 results, not 3, when `k` is not given (3.2.7)
+- The embedding, chunking and LLM plugins and the vector DB adapters are built from `config.yml` with `from_config` (3.2.7)
+- `Chunk`, the loaders, the prompt formatting and `reconcile_source_chunks` moved out of the `base.py` files into their own modules (3.2.7)
+- `check_ollama`, `check_chroma`, `check_qdrant`, `check_pgvector` and `check_persistence` read their settings through `DeploymentSettings`, so `.env` applies to them too (3.2.7)
 - Every model client has a default timeout of 120 s, and Ollama embeddings are requested in batches of 64 (3.2.6)
 - `agent_ask.py` and `multi_agent_ask.py` moved to `eai.scripts.agents`; the agents share `eai.agents.common` and the four ask commands share one database connect helper (`eai.vector_db.connect`). Make targets are unchanged (3.2.6)
 - Test files follow the `src/eai/` folders and file names (3.2.6)
@@ -305,6 +310,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `chunking.strategy: semantic` can be selected in `config.yml`, and its query embedding no longer fails (3.2.7)
+- `measure_chunking_and_batching` loads `notes` from the repo, not from the current folder (3.2.7)
 - A stopped database, a setup failure or a failed `make rag-query` is one `Error:` line in the four ask commands instead of a traceback (3.2.6)
 - `make mcp-end-to-end` imports its test helper from the right place again (3.2.6)
 - A Cloudflare answer cut off at the output limit is an error instead of a success, in the single agent, the multi-agent graph, the MCP `ask` tool and `make rag-query`; the agents now allow 512 tokens, as the plain query does, not the 256 default of Workers AI (3.2.5)

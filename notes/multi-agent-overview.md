@@ -358,3 +358,41 @@ not fit goes to a later story.
 - Coverage: `measure_chunking_and_batching` 19%, `compare_vector_dbs` 23%, `check_persistence` 27%.
 - The unexpected pass of a known failing case in generation quality: do not remove the marker on
   one run.
+
+## Outcomes (3.2.7)
+
+Every open item has one of two outcomes: fixed (with the pull request) or accepted (with the reason).
+
+| Item | Outcome |
+|---|---|
+| Split `loaders/base.py` by job | Fixed, #250 |
+| Move prompt formatting out of `llm/base.py` | Fixed, #251 |
+| Move `Chunk` and its ID out of `chunking/base.py` | Fixed, #252; `Chunk.from_text` added, #253 and #256 |
+| Move `reconcile_source_chunks` out of `vector_db/base.py` | Fixed, #258 |
+| The semantic strategy's `embed_query` fails | Fixed, #254 |
+| The semantic strategy cannot be built from the config | Fixed, #255; the other plugins and the adapters are built the same way, #257 |
+| One builder for the embedder, adapter and model provider | Accepted, no new builder: `connect_from_config` and `from_config` (#257) cover the repeated code, and the MCP set-up keeps its own timed steps |
+| `Chunk` rebuilt from metadata in two places | Fixed, #259 |
+| Two MCP error wrappers and `doc_type` checks | Fixed, #259 |
+| Repeated load and chunk loops | Fixed, #259 |
+| One source for the collection name, retrieval modes and `doc_type` values | Fixed, #260; `labs/mcp/server/prototype.py` keeps its own, as an older lab |
+| Evaluation modules import `REPO_ROOT` through `golden_set` | Fixed, #260 |
+| `measure_chunking_and_batching` loads `notes` from the current folder | Fixed, #261 |
+| `check_*` scripts read the environment themselves | Fixed, #262 |
+| Different `k` defaults | Fixed, #263: 5 everywhere; `compare_vector_dbs` keeps its own 3 |
+| CI: ruff and the production image build | Fixed, #264 |
+| Low coverage in three scripts | Fixed, #265: 19% to 96% (`measure_chunking_and_batching`), 23% to 94% (`compare_vector_dbs`), 27% to 93% (`check_persistence`) |
+| Unexpected pass of a known failing generation case | Accepted: the marker stays, as one pass does not show it is fixed |
+| PR #249 CI took 2753.96 s | Accepted: the next run on `main` took 540.30 s |
+| VM index not refreshed since the 3.2.6 deployment | Accepted: the smoke test and one `ask` passed on the existing 1848 chunks |
+
+The items under "Not fixed, with reasons" for 3.2.5 and 3.2.6 stay accepted. The placeholder
+pgvector password and authentication in front of the MCP server were assigned to the security
+stage by earlier stories and are not Story 3.2 items.
+
+### Check after 3.2.7 (2027-01-01)
+
+`main` after PR #265. Locally `make smoke` passed (1959 chunks, Ollama llama3.2). VM 1 was
+redeployed and `make deploy-smoke` passed (1848 chunks, Cloudflare Granite micro, 651 MB of memory
+available). One MCP `ask`, "Git commands leave files owned by root", gave the `chown` command with
+`dev-environment.md` as a source (one run, not timed).
