@@ -2,7 +2,7 @@
 Live integration test for re-chunking on document edit (1.2.4's
 reconcile_source_chunks), explicitly carried forward as unverified
 end-to-end until this sub-task. The unit tests in
-tests/vector_db/test_base.py already confirm reconcile_source_chunks'
+tests/vector_db/test_reconcile.py already confirm reconcile_source_chunks'
 logic against mocked adapters — this test confirms the real thing
 actually works against a live Chroma instance, with a real deleted
 chunk and a real replacement.
@@ -19,7 +19,7 @@ from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
-from eai.vector_db.base import reconcile_source_chunks
+from eai.vector_db.reconcile import reconcile_source_chunks
 
 TEST_COLLECTION_NAME = "reconciliation_live_test"
 SOURCE_ID = "reconciliation_test_doc.md"
