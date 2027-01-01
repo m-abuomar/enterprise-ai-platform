@@ -31,11 +31,19 @@ jobs:
       - name: Smoke test — dependencies installed
         run: docker compose exec -T app python -c "import ollama, pytest, yaml, pydantic_settings, chromadb, sentence_transformers, qdrant_client, psycopg2, rank_bm25, langchain_experimental; print('deps OK')"
 
+      - name: Ruff — lint and format
+        run: |
+          docker compose exec -T app ruff check .
+          docker compose exec -T app ruff format --check .
+
       - name: Retrieval-only evaluation check (no LLM)
         run: docker compose exec -T app pytest tests/evaluation/test_retrieval_eval.py -v -s
 
       - name: Run test suite
         run: docker compose exec -T app pytest
+
+      - name: Build the production image
+        run: docker build --target production -t eai-app:prod .
 
       - name: Tear down
         if: always()
