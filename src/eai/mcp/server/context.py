@@ -70,7 +70,7 @@ def build_context(config=None) -> ServerContext:
     from eai.rag import query as rag_query
     from eai.settings import AppConfig
     from eai.vector_db.adapters.chroma import DEFAULT_COLLECTION
-    from eai.vector_db.base import get_adapter
+    from eai.vector_db.base import get_adapter_from_config
 
     log.info("setup imports: %.2f s", time.perf_counter() - start)
 
@@ -82,7 +82,7 @@ def build_context(config=None) -> ServerContext:
     collection_name = override or DEFAULT_COLLECTION
     _timed("collection_check", lambda: _check_collection(config, collection_name))
     embedder = _timed("embedder", lambda: get_embedding_provider_from_config(config))
-    adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
+    adapter = get_adapter_from_config(config, embedder)
     if override:
         adapter.collection_name = override  # read by connect()
     _timed("adapter_connect", adapter.connect)

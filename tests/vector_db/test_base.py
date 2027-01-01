@@ -19,12 +19,14 @@ from unittest.mock import MagicMock
 import pytest
 
 from eai.chunking.chunk import Chunk
+from eai.settings import AppConfig
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.adapters import pgvector as pgvector_module
 from eai.vector_db.adapters import qdrant as qdrant_module
 from eai.vector_db.base import (
     VectorDBAdapter,
     get_adapter,
+    get_adapter_from_config,
     get_all_adapters,
     reconcile_source_chunks,
 )
@@ -217,3 +219,18 @@ def test_constructing_a_subclass_directly_still_enforces_the_cap():
     adapter = chroma_module.ChromaAdapter(MagicMock(), max_results=3)
     with pytest.raises(ValueError, match="exceeds max_results"):
         adapter.query("question", k=4)
+
+
+def test_get_adapter_from_config_builds_the_configured_adapter_with_the_given_embedder():
+    config = AppConfig.model_validate(
+        {
+            "vector_db": "qdrant",
+            "retrieval": {"max_results": 7},
+            "hybrid_search": {"candidate_depth": 7},
+        }
+    )
+    embedder = FakeEmbedder()
+
+    adapter = get_adapter_from_config(config, embedder)
+
+    assert (adapter.name, adapter.max_results, adapter.embedder) == ("qdrant", 7, embedder)

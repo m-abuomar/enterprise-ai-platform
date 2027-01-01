@@ -1,14 +1,14 @@
 """Tests for src/eai/rag/ingestion.py (run_pipeline).
 
 Everything is mocked at the names the module imports directly (load_documents,
-get_chunking_strategy_from_config, get_adapter, reconcile_source_chunks,
+get_chunking_strategy_from_config, get_adapter_from_config, reconcile_source_chunks,
 get_embedding_provider_from_config, AppConfig): the module binds them into its own namespace,
 so monkeypatch.setattr targets eai.rag.ingestion's copies. load_documents() returns a
 (documents, IngestionResult) tuple, and every fake adapter sets get_all_known_sources
 because run_pipeline() does set arithmetic on it.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import eai.rag.ingestion as ingestion_module
 from eai.chunking.chunk import Chunk
@@ -75,7 +75,9 @@ def test_run_pipeline_reconciles_once_per_document(monkeypatch):
     )
 
     fake_adapter = make_fake_adapter()
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
 
     reconcile_calls = []
 
@@ -123,7 +125,9 @@ def test_run_pipeline_passes_document_metadata_to_chunking_strategy(monkeypatch)
     )
 
     fake_adapter = make_fake_adapter()
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
     monkeypatch.setattr(
         ingestion_module,
         "reconcile_source_chunks",
@@ -149,7 +153,7 @@ def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(ingestion_module, "get_adapter", fake_get_adapter)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", fake_get_adapter)
 
     from_config_spy = MagicMock(side_effect=AssertionError("should not be called"))
     monkeypatch.setattr(ingestion_module, "get_embedding_provider_from_config", from_config_spy)
@@ -160,7 +164,7 @@ def test_run_pipeline_uses_explicit_embedder_when_passed(monkeypatch):
     )
 
     from_config_spy.assert_not_called()
-    fake_get_adapter.assert_called_once_with("chroma", explicit_embedder, max_results=50)
+    fake_get_adapter.assert_called_once_with(ANY, explicit_embedder)
 
 
 def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch):
@@ -176,7 +180,7 @@ def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch)
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(ingestion_module, "get_adapter", fake_get_adapter)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", fake_get_adapter)
 
     config_embedder = FakeEmbedder()
     monkeypatch.setattr(
@@ -187,7 +191,7 @@ def test_run_pipeline_defaults_embedder_from_config_when_not_passed(monkeypatch)
 
     ingestion_module.run_pipeline(source_dir="notes", test_query="anything")
 
-    fake_get_adapter.assert_called_once_with("chroma", config_embedder, max_results=50)
+    fake_get_adapter.assert_called_once_with(ANY, config_embedder)
 
 
 def test_run_pipeline_uses_configured_vector_db(monkeypatch):
@@ -206,7 +210,7 @@ def test_run_pipeline_uses_configured_vector_db(monkeypatch):
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(ingestion_module, "get_adapter", fake_get_adapter)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", fake_get_adapter)
 
     embedder = FakeEmbedder()
     config = AppConfig(vector_db="qdrant")
@@ -215,7 +219,7 @@ def test_run_pipeline_uses_configured_vector_db(monkeypatch):
         source_dir="notes", test_query="anything", embedder=embedder, config=config
     )
 
-    fake_get_adapter.assert_called_once_with("qdrant", embedder, max_results=50)
+    fake_get_adapter.assert_called_once_with(config, embedder)
 
 
 def test_run_pipeline_config_none_loads_app_config(monkeypatch):
@@ -234,7 +238,7 @@ def test_run_pipeline_config_none_loads_app_config(monkeypatch):
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(ingestion_module, "get_adapter", fake_get_adapter)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", fake_get_adapter)
 
     sentinel_config = AppConfig(vector_db="pgvector")
     fake_load = MagicMock(return_value=sentinel_config)
@@ -246,7 +250,7 @@ def test_run_pipeline_config_none_loads_app_config(monkeypatch):
     )
 
     fake_load.assert_called_once()
-    fake_get_adapter.assert_called_once_with("pgvector", embedder, max_results=50)
+    fake_get_adapter.assert_called_once_with(sentinel_config, embedder)
 
 
 def test_run_pipeline_returns_query_results(monkeypatch):
@@ -266,7 +270,9 @@ def test_run_pipeline_returns_query_results(monkeypatch):
     }
     fake_adapter = make_fake_adapter(query_result=expected_results)
     fake_adapter.get_all_known_sources.return_value = set()
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
 
     result = ingestion_module.run_pipeline(
         source_dir="notes", test_query="anything", embedder=FakeEmbedder()
@@ -290,7 +296,9 @@ def test_run_pipeline_empty_corpus_no_reconcile_calls(monkeypatch):
 
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
 
     reconcile_spy = MagicMock()
     monkeypatch.setattr(ingestion_module, "reconcile_source_chunks", reconcile_spy)
@@ -338,7 +346,9 @@ def test_run_pipeline_removes_chunks_for_sources_deleted_from_disk(monkeypatch):
     # exactly "deleted.md" for cleanup.
     fake_adapter.get_all_known_sources.return_value = {"keep.md", "deleted.md"}
     fake_adapter.get_ids_for_source.return_value = {"deleted.md::1", "deleted.md::2"}
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
 
     ingestion_module.run_pipeline(
         source_dir="notes", test_query="anything", embedder=FakeEmbedder()
@@ -374,7 +384,9 @@ def test_run_pipeline_skips_delete_when_no_sources_removed(monkeypatch):
 
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = {"a.md"}  # exactly matches seen_sources
-    monkeypatch.setattr(ingestion_module, "get_adapter", MagicMock(return_value=fake_adapter))
+    monkeypatch.setattr(
+        ingestion_module, "get_adapter_from_config", MagicMock(return_value=fake_adapter)
+    )
 
     ingestion_module.run_pipeline(
         source_dir="notes", test_query="anything", embedder=FakeEmbedder()
@@ -408,7 +420,7 @@ def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_co
         ingestion_module, "get_chunking_strategy_from_config", from_config_strategy_spy
     )
     get_adapter_spy = MagicMock(side_effect=AssertionError("should not be called"))
-    monkeypatch.setattr(ingestion_module, "get_adapter", get_adapter_spy)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", get_adapter_spy)
 
     explicit_strategy = make_fake_strategy({"a.md": chunks_a})
     explicit_adapter = make_fake_adapter()
@@ -427,7 +439,7 @@ def test_run_pipeline_uses_passed_strategy_and_adapter_without_resolving_from_co
     explicit_adapter.connect.assert_called_once()
 
 
-def test_run_pipeline_passes_the_configured_max_results_to_get_adapter(monkeypatch):
+def test_run_pipeline_passes_the_config_to_get_adapter_from_config(monkeypatch):
     monkeypatch.setattr(
         ingestion_module, "load_documents", lambda source_dir: ([], make_fake_ingestion_result())
     )
@@ -439,7 +451,7 @@ def test_run_pipeline_passes_the_configured_max_results_to_get_adapter(monkeypat
     fake_adapter = make_fake_adapter()
     fake_adapter.get_all_known_sources.return_value = set()
     fake_get_adapter = MagicMock(return_value=fake_adapter)
-    monkeypatch.setattr(ingestion_module, "get_adapter", fake_get_adapter)
+    monkeypatch.setattr(ingestion_module, "get_adapter_from_config", fake_get_adapter)
 
     embedder = FakeEmbedder()
     config = AppConfig.model_validate(
@@ -449,4 +461,4 @@ def test_run_pipeline_passes_the_configured_max_results_to_get_adapter(monkeypat
         source_dir="notes", test_query="anything", embedder=embedder, config=config
     )
 
-    fake_get_adapter.assert_called_once_with("chroma", embedder, max_results=7)
+    fake_get_adapter.assert_called_once_with(config, embedder)

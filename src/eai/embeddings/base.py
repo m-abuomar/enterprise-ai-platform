@@ -26,6 +26,10 @@ from eai.registry import Registry
 if TYPE_CHECKING:
     from eai.settings import AppConfig
 
+# Here and not in the provider module, so the cache check can read it without importing the
+# model library.
+DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "all-MiniLM-L6-v2"
+
 
 class EmbeddingProvider(ABC):
     """Common interface every embedding provider implements."""
@@ -34,6 +38,13 @@ class EmbeddingProvider(ABC):
     # True when the model comes from the Hugging Face cache (HF_HOME): `make hf-cache-fill`
     # and `make deploy-cache-fill` download it. Providers that call a server leave it False.
     uses_hf_cache: ClassVar[bool] = False
+
+    @classmethod
+    def from_config(cls, config: AppConfig) -> EmbeddingProvider:
+        """Build the provider from config.yml. With no embedding.model_name, the provider's
+        own default model applies."""
+        model_name = config.embedding.model_name
+        return cls(model_name=model_name) if model_name else cls()
 
     @property
     @abstractmethod
@@ -74,36 +85,10 @@ def get_embedding_provider(name: str, **kwargs) -> EmbeddingProvider:
     return EMBEDDING_PROVIDERS.create(name, **kwargs)
 
 
-# Per-provider default model name, used only when config.yml's
-# embedding.model_name is null/unset — each provider's own class
-# default would otherwise only apply to sentence_transformers,
-# silently wrong for any other provider. 1.2.4 found this exact bug
-# with the equivalent env-var-based design; kept as a per-provider
-# table here for the same reason, now serving config.yml instead.
-DEFAULT_MODEL_NAMES = {
-    "sentence_transformers": "all-MiniLM-L6-v2",
-    "ollama": "nomic-embed-text",
-}
-
-
 def get_embedding_provider_from_config(config: AppConfig) -> EmbeddingProvider:
-    """Resolve the embedding provider from AppConfig (config.yml),
-    with a correct per-provider default model name if
-    config.embedding.model_name isn't set. Single source of truth for
-    this resolution — every entry point should call this rather than
-    reading config.yml directly, so the default-model logic only
-    exists once.
+    """The provider that config.yml names, built by its from_config().
 
-    As of 1.2.6: provider/model choice moved from EMBEDDING_PROVIDER/
-    EMBEDDING_MODEL_NAME env vars to config.yml — these are tunable
-    product behavior, not deployment secrets, so they belong in
-    version-controlled config rather than .env. See
-    notes/embeddings-chunking-overview.md, 1.2.6 Decisions.
-
-    `config` is required (since 2.5.7; before that it defaulted to AppConfig.load()). Every
-    caller passes it, so this function never reads config.yml itself and stays testable
-    without a config.yml on disk.
+    `config` is required (since 2.5.7), so this function never reads config.yml itself and
+    stays testable without a config.yml on disk.
     """
-    provider_name = config.embedding.provider
-    model_name = config.embedding.model_name or DEFAULT_MODEL_NAMES.get(provider_name, "")
-    return get_embedding_provider(provider_name, model_name=model_name)
+    return EMBEDDING_PROVIDERS.require(config.embedding.provider).from_config(config)

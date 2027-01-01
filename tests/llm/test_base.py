@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from eai.llm.base import LLMProvider, get_llm_provider
-from eai.settings import LLMConfig, PromptConfig
+from eai.settings import AppConfig, LLMConfig, PromptConfig
 
 
 def test_get_llm_provider_unknown_raises():
@@ -52,3 +52,22 @@ def test_llm_config_timeout_defaults_to_120_seconds():
 def test_llm_config_timeout_must_be_positive():
     with pytest.raises(ValidationError):
         LLMConfig(timeout=0)
+
+
+def test_from_config_passes_the_llm_settings_to_the_constructor():
+    class RecordingLLM(CapturingLLM):
+        def __init__(self, **kwargs):
+            super().__init__()
+            self.kwargs = kwargs
+
+    config = AppConfig(
+        llm=LLMConfig(model_name="m", temperature=0.5, keep_alive="1m", timeout=7, max_tokens=99)
+    )
+
+    assert RecordingLLM.from_config(config).kwargs == {
+        "model": "m",
+        "temperature": 0.5,
+        "keep_alive": "1m",
+        "timeout": 7,
+        "max_tokens": 99,
+    }

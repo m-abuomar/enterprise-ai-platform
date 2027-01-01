@@ -36,7 +36,7 @@ from eai.llm.prompt import format_context
 from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig
 from eai.text import one_line
-from eai.vector_db.base import get_adapter
+from eai.vector_db.base import get_adapter_from_config
 
 QUESTIONS = (  # from eval/golden_set.yaml, so the right answers are known
     "Git commands leave files owned by root",
@@ -226,7 +226,7 @@ def peak(path: str) -> str:
 def real_runs(mode: str) -> None:
     config = AppConfig.load()
     embedder = get_embedding_provider_from_config(config)
-    adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
+    adapter = get_adapter_from_config(config, embedder)
     adapter.connect()
 
     def retrieve(query):

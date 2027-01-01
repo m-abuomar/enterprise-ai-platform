@@ -23,7 +23,7 @@ from pathlib import Path
 from huggingface_hub import constants
 
 from eai.embeddings.base import (
-    DEFAULT_MODEL_NAMES,
+    DEFAULT_SENTENCE_TRANSFORMERS_MODEL,
     EMBEDDING_PROVIDERS,
     get_embedding_provider_from_config,
 )
@@ -44,7 +44,7 @@ def required_folders(config: AppConfig) -> list[str]:
     which would import the model libraries."""
     models = []
     if config.embedding.provider == "sentence_transformers":
-        models.append(config.embedding.model_name or DEFAULT_MODEL_NAMES["sentence_transformers"])
+        models.append(config.embedding.model_name or DEFAULT_SENTENCE_TRANSFORMERS_MODEL)
     models.append(config.reranker.model_name)
     return [cache_folder(model) for model in models]
 

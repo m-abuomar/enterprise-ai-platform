@@ -20,12 +20,12 @@ class Adapter:
 def use(monkeypatch, adapter):
     seen = {}
 
-    def get_adapter(name, embedder, max_results):
-        seen.update(name=name, embedder=embedder, max_results=max_results)
+    def get_adapter_from_config(config, embedder):
+        seen.update(config=config, embedder=embedder)
         return adapter
 
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: "embedder")
-    monkeypatch.setattr(connect, "get_adapter", get_adapter)
+    monkeypatch.setattr(connect, "get_adapter_from_config", get_adapter_from_config)
     return seen
 
 
@@ -33,9 +33,11 @@ def test_returns_the_configured_adapter_connected(monkeypatch):
     adapter = Adapter()
     seen = use(monkeypatch, adapter)
 
-    assert connect.connect_from_config(AppConfig()) is adapter
+    config = AppConfig()
+
+    assert connect.connect_from_config(config) is adapter
     assert adapter.connected
-    assert seen == {"name": "chroma", "embedder": "embedder", "max_results": 50}
+    assert seen == {"config": config, "embedder": "embedder"}
 
 
 def test_a_failed_connection_is_one_line_and_keeps_the_cause(monkeypatch):

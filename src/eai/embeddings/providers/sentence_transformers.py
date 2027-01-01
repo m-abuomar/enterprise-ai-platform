@@ -9,14 +9,18 @@ from __future__ import annotations
 
 from sentence_transformers import SentenceTransformer
 
-from eai.embeddings.base import EMBEDDING_PROVIDERS, EmbeddingProvider
+from eai.embeddings.base import (
+    DEFAULT_SENTENCE_TRANSFORMERS_MODEL,
+    EMBEDDING_PROVIDERS,
+    EmbeddingProvider,
+)
 
 
 @EMBEDDING_PROVIDERS.register("sentence_transformers")
 class SentenceTransformerEmbeddings(EmbeddingProvider):
     uses_hf_cache = True
 
-    def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+    def __init__(self, model_name: str = DEFAULT_SENTENCE_TRANSFORMERS_MODEL):
         self.model_name = model_name
         # Explicit instance attribute, constructed here — NOT a lazy
         # module-level global like document_loader.py's old

@@ -23,7 +23,7 @@ def patch(monkeypatch, adapter, outcome="answer"):
 
     monkeypatch.setattr(multi_agent_ask.AppConfig, "load", lambda: AppConfig())
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
-    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: adapter)
+    monkeypatch.setattr(connect, "get_adapter_from_config", lambda *args, **kwargs: adapter)
     monkeypatch.setattr(multi_agent_ask, "build_client", lambda config: None)
     monkeypatch.setattr(multi_agent_ask, "build_retrieve", lambda adapter, config: None)
     monkeypatch.setattr(multi_agent_ask, "ask_multi_agent", ask)
