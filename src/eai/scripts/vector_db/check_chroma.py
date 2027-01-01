@@ -1,16 +1,16 @@
 """Verify the Chroma vector DB is reachable and functional."""
 
-import os
 import sys
 
 import chromadb
 
+from eai.settings import DeploymentSettings
 from eai.text import one_line
 
 
 def main() -> int:
-    host = os.environ.get("CHROMA_HOST", "chroma")
-    port = int(os.environ.get("CHROMA_PORT", "8000"))
+    settings = DeploymentSettings()
+    host, port = settings.chroma_host, settings.chroma_port
 
     try:
         client = chromadb.HttpClient(host=host, port=port)

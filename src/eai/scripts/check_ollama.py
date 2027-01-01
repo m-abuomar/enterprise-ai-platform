@@ -4,19 +4,17 @@ Usage:
     python -m eai.scripts.check_ollama
 """
 
-import os
 import sys
 import urllib.error
 import urllib.request
 
+from eai.settings import DeploymentSettings
 from eai.text import one_line
-
-DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 
 
 def main() -> int:
     # Read at call time, not import time, so the environment (and tests) can change it.
-    host = os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    host = DeploymentSettings().ollama_host
     url = f"{host}/api/tags"
     try:
         with urllib.request.urlopen(url, timeout=5) as response:

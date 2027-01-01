@@ -5,6 +5,12 @@ import pytest
 from eai.scripts.vector_db import check_chroma
 
 
+@pytest.fixture(autouse=True)
+def no_env_file(tmp_path, monkeypatch):
+    """The settings read .env from the current folder; run where there is none."""
+    monkeypatch.chdir(tmp_path)
+
+
 class FakeCollection:
     def __init__(self, client, count=1, add_error=None):
         self.client = client
@@ -111,3 +117,14 @@ def test_a_multi_line_error_is_printed_on_one_line(chroma, capsys):
     assert check_chroma.main() == 1
 
     assert "— first second\n" in capsys.readouterr().out
+
+
+def test_host_and_port_are_read_from_an_env_file(chroma, tmp_path, monkeypatch):
+    connections = chroma(FakeClient())
+    monkeypatch.delenv("CHROMA_HOST", raising=False)
+    monkeypatch.delenv("CHROMA_PORT", raising=False)
+    (tmp_path / ".env").write_text("CHROMA_HOST=from-file\nCHROMA_PORT=9002\n")
+
+    check_chroma.main()
+
+    assert connections == [("from-file", 9002)]

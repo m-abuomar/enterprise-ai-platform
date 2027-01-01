@@ -5,6 +5,12 @@ import pytest
 from eai.scripts.vector_db import check_qdrant
 
 
+@pytest.fixture(autouse=True)
+def no_env_file(tmp_path, monkeypatch):
+    """The settings read .env from the current folder; run where there is none."""
+    monkeypatch.chdir(tmp_path)
+
+
 class FakeQdrant:
     def __init__(self, *, unreachable=None, leftover=False, count=1, upsert_error=None):
         self.unreachable = unreachable

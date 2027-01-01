@@ -1,17 +1,17 @@
 """Verify the Qdrant vector DB is reachable and functional."""
 
-import os
 import sys
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
+from eai.settings import DeploymentSettings
 from eai.text import one_line
 
 
 def main() -> int:
-    host = os.environ.get("QDRANT_HOST", "qdrant")
-    port = int(os.environ.get("QDRANT_PORT", "6333"))
+    settings = DeploymentSettings()
+    host, port = settings.qdrant_host, settings.qdrant_port
 
     try:
         client = QdrantClient(host=host, port=port)
