@@ -1,7 +1,8 @@
 import pytest
 
+from eai.loaders.doc_type import DOC_TYPES
 from eai.scripts.rag import rag_query
-from eai.settings import AppConfig
+from eai.settings import AppConfig, RetrievalMode
 from eai.vector_db import connect
 
 
@@ -159,3 +160,10 @@ def test_a_stopped_database_is_a_one_line_error(pipeline, monkeypatch):
         "Is the stack running? Start it with `make up`."
     )
     assert pipeline["calls"] == []
+
+
+def test_the_choices_are_the_retrieval_modes_and_doc_types_of_the_platform():
+    choices = {action.dest: action.choices for action in rag_query.build_parser()._actions}
+
+    assert list(choices["mode"]) == [mode.value for mode in RetrievalMode]
+    assert choices["doc_type"] == DOC_TYPES

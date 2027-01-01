@@ -6,7 +6,8 @@ from eai.evaluation.config_runner import (
     resolve_dataset_path,
     resolve_k,
 )
-from eai.evaluation.golden_set import DEFAULT_GOLDEN_SET, REPO_ROOT, GoldenCase
+from eai.evaluation.golden_set import DEFAULT_GOLDEN_SET, GoldenCase
+from eai.repo_paths import REPO_ROOT
 from eai.settings import DEFAULT_CONFIG_PATH, AppConfig, EvaluationConfig
 from eai.settings.overrides import apply_config_overrides
 

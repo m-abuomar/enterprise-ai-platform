@@ -6,6 +6,7 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator
 
+DEFAULT_COLLECTION = "capstone_docs"  # the production collection or table
 DEFAULT_MAX_RESULTS = 50  # most chunks a single vector DB query may request
 
 

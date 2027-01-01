@@ -22,8 +22,10 @@ from pathlib import Path
 
 import chromadb
 
+from eai.settings import DEFAULT_COLLECTION
+
 CHECK_COLLECTION = "persistence_check"
-PRODUCTION_COLLECTION = "capstone_docs"
+PRODUCTION_COLLECTION = DEFAULT_COLLECTION
 STATE_FILE = Path(tempfile.gettempdir()) / "eai_persistence_check_state.json"
 
 # id -> (text, vector). Orthogonal unit vectors, so each query has exactly one nearest hit.

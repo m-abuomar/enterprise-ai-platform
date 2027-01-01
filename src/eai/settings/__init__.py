@@ -33,6 +33,7 @@ from eai.settings.app_config import (
 )
 from eai.settings.deployment import DeploymentSettings
 from eai.settings.sections import (
+    DEFAULT_COLLECTION,
     DEFAULT_CONTEXT_SEPARATOR,
     DEFAULT_MAX_RESULTS,
     DEFAULT_MAX_TOKENS,
@@ -54,6 +55,7 @@ from eai.settings.sections import (
 __all__ = [
     "DEFAULT_CONFIG_PATH",
     "DEFAULT_CONTEXT_SEPARATOR",
+    "DEFAULT_COLLECTION",
     "DEFAULT_MAX_RESULTS",
     "DEFAULT_MAX_TOKENS",
     "DEFAULT_MODEL_TIMEOUT",

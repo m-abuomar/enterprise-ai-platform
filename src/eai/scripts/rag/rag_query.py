@@ -14,14 +14,15 @@ from collections import Counter
 from eai.llm.answer_check import answer_problem
 from eai.llm.base import get_llm_provider_from_config
 from eai.llm.providers.cloudflare import CloudflareError
+from eai.loaders.doc_type import DOC_TYPES
 from eai.rag.query import answer_question
 from eai.scripts.setup_errors import SetupError, setup_step
-from eai.settings import AppConfig
+from eai.settings import AppConfig, RetrievalMode
 from eai.settings.overrides import apply_config_overrides
 from eai.text import one_line
 from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
 
-RETRIEVAL_MODES = ["vector", "keyword", "hybrid", "all"]
+RETRIEVAL_MODES = [mode.value for mode in RetrievalMode]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--doc-type",
-        choices=["primary", "meta"],
+        choices=DOC_TYPES,
         default=None,
         help="Filter by doc_type. Defaults to config.retrieval.doc_type.",
     )

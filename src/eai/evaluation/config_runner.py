@@ -9,8 +9,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from eai.evaluation.golden_set import REPO_ROOT, GoldenCase, load_golden_set
+from eai.evaluation.golden_set import GoldenCase, load_golden_set
 from eai.evaluation.runner import AnswerFn, CaseResult, EvaluationReport, run_evaluation
+from eai.repo_paths import REPO_ROOT
 from eai.settings import AppConfig
 
 
