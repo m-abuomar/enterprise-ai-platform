@@ -279,7 +279,7 @@ def test_run_pipeline_returns_query_results(monkeypatch):
     )
 
     assert result == expected_results
-    fake_adapter.query.assert_called_once_with("anything", k=3)
+    fake_adapter.query.assert_called_once_with("anything", k=5)
 
 
 def test_run_pipeline_empty_corpus_no_reconcile_calls(monkeypatch):

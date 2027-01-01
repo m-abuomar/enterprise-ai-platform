@@ -23,7 +23,7 @@ from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, V
 
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DeploymentSettings
+from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DEFAULT_TOP_K, DeploymentSettings
 from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
 
@@ -110,7 +110,7 @@ class QdrantAdapter(VectorDBAdapter):
         self.client.upsert(collection_name=self.collection_name, points=points)
         return len(chunks)
 
-    def query(self, query_text: str, k: int = 3, doc_type: str | None = None) -> dict:
+    def query(self, query_text: str, k: int = DEFAULT_TOP_K, doc_type: str | None = None) -> dict:
         """
         Returns a dict shaped like {"documents": [...], "metadatas":
         [...], "distances": [...]} to match Chroma's return shape, so

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.registry import Registry
-from eai.settings import DEFAULT_MAX_RESULTS
+from eai.settings import DEFAULT_MAX_RESULTS, DEFAULT_TOP_K
 
 if TYPE_CHECKING:
     from eai.settings import AppConfig
@@ -73,7 +73,7 @@ class VectorDBAdapter:
     def upsert(self, chunks: list[Chunk]) -> int:
         raise NotImplementedError
 
-    def query(self, query_text: str, k: int = 3, doc_type: str | None = None) -> dict:
+    def query(self, query_text: str, k: int = DEFAULT_TOP_K, doc_type: str | None = None) -> dict:
         raise NotImplementedError
 
     def get_ids_for_source(self, source_id: str) -> set[str]:

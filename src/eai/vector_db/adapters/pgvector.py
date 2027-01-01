@@ -18,7 +18,7 @@ import psycopg2
 
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DeploymentSettings
+from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DEFAULT_TOP_K, DeploymentSettings
 from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
 DEFAULT_TABLE = DEFAULT_COLLECTION
@@ -120,7 +120,7 @@ class PgvectorAdapter(VectorDBAdapter):
         self.conn.commit()
         return len(chunks)
 
-    def query(self, query_text: str, k: int = 3, doc_type: str | None = None) -> dict:
+    def query(self, query_text: str, k: int = DEFAULT_TOP_K, doc_type: str | None = None) -> dict:
         """
         Retrieves the top-k nearest chunks via cosine distance (<=>
         operator). Returns a dict shaped like Chroma's query() return
