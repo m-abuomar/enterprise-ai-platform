@@ -61,6 +61,15 @@ class ChunkingStrategy(ABC):
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
 
+    @classmethod
+    def from_config(cls, config: AppConfig) -> ChunkingStrategy:
+        """Build the strategy from config.yml. A strategy that needs something other than
+        the chunk size and overlap overrides this."""
+        return cls(
+            chunk_size=config.chunking.chunk_size,
+            chunk_overlap=config.chunking.chunk_overlap,
+        )
+
     @abstractmethod
     def split(self, text: str) -> list[str]:
         raise NotImplementedError
@@ -104,8 +113,4 @@ def get_chunking_strategy(name: str, **kwargs) -> ChunkingStrategy:
 def get_chunking_strategy_from_config(config: AppConfig) -> ChunkingStrategy:
     """Config-first convenience wrapper, mirroring
     get_embedding_provider_from_config()."""
-    return get_chunking_strategy(
-        config.chunking.strategy,
-        chunk_size=config.chunking.chunk_size,
-        chunk_overlap=config.chunking.chunk_overlap,
-    )
+    return CHUNKING_STRATEGIES.require(config.chunking.strategy).from_config(config)

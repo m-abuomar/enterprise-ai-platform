@@ -11,6 +11,8 @@ with warnings.catch_warnings():
     from langchain_experimental.text_splitter import SemanticChunker
 
 from eai.chunking.base import CHUNKING_STRATEGIES, ChunkingStrategy
+from eai.embeddings.base import get_embedding_provider_from_config
+from eai.settings import AppConfig
 
 
 class _EmbedderAdapter(Embeddings):
@@ -50,6 +52,11 @@ class SemanticChunkingStrategy(ChunkingStrategy):
         if breakpoint_threshold_amount is not None:
             kwargs["breakpoint_threshold_amount"] = breakpoint_threshold_amount
         self._splitter = SemanticChunker(_EmbedderAdapter(embedder), **kwargs)
+
+    @classmethod
+    def from_config(cls, config: AppConfig) -> "SemanticChunkingStrategy":
+        """Uses the configured embedding provider; chunk_size and chunk_overlap do not apply."""
+        return cls(embedder=get_embedding_provider_from_config(config))
 
     def split(self, text: str) -> list[str]:
         if not text.strip():

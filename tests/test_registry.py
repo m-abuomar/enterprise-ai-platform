@@ -257,3 +257,12 @@ def test_a_duplicate_name_raises_value_error_and_keeps_the_first_entry(module, a
 
     assert str(info.value) == f"{label} '{name}' already registered"
     assert registry.get(name) is first
+
+
+def test_require_returns_the_item_and_raises_for_an_unknown_name():
+    registry = Registry("thing", set_name=False)
+    registry.add("one", 1)
+
+    assert registry.require("one") == 1
+    with pytest.raises(ValueError, match=r"Unknown thing 'two'. Available: \['one'\]"):
+        registry.require("two")
