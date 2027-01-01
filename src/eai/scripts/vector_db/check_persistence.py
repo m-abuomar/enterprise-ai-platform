@@ -16,13 +16,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import tempfile
 from pathlib import Path
 
 import chromadb
 
-from eai.settings import DEFAULT_COLLECTION
+from eai.settings import DEFAULT_COLLECTION, DeploymentSettings
 
 CHECK_COLLECTION = "persistence_check"
 PRODUCTION_COLLECTION = DEFAULT_COLLECTION
@@ -37,10 +36,8 @@ DOCS = {
 
 
 def connect():
-    return chromadb.HttpClient(
-        host=os.environ.get("CHROMA_HOST", "chroma"),
-        port=int(os.environ.get("CHROMA_PORT", "8000")),
-    )
+    settings = DeploymentSettings()
+    return chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
 
 
 def collection_names(client) -> set[str]:

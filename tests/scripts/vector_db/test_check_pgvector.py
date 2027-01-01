@@ -5,6 +5,12 @@ import pytest
 from eai.scripts.vector_db import check_pgvector
 
 
+@pytest.fixture(autouse=True)
+def no_env_file(tmp_path, monkeypatch):
+    """The settings read .env from the current folder; run where there is none."""
+    monkeypatch.chdir(tmp_path)
+
+
 class FakeCursor:
     def __init__(self, conn):
         self.conn = conn
@@ -88,7 +94,7 @@ def test_connection_settings_come_from_the_environment_with_defaults(pg, monkeyp
             "host": "pgvector",
             "port": 5432,
             "user": "capstone",
-            "password": None,
+            "password": "",
             "dbname": "capstone_vectors",
         },
         {"host": "db", "port": 5433, "user": "me", "password": "pw", "dbname": "mine"},

@@ -1,19 +1,18 @@
 """Verify the pgvector (Postgres) database is reachable and functional."""
 
-import os
 import sys
 
 import psycopg2
 
+from eai.settings import DeploymentSettings
 from eai.text import one_line
 
 
 def main() -> int:
-    host = os.environ.get("PGVECTOR_HOST", "pgvector")
-    port = int(os.environ.get("PGVECTOR_PORT", "5432"))
-    user = os.environ.get("PGVECTOR_USER", "capstone")
-    dbname = os.environ.get("PGVECTOR_DB", "capstone_vectors")
-    password = os.environ.get("PGVECTOR_PASSWORD")
+    settings = DeploymentSettings()
+    host, port = settings.pgvector_host, settings.pgvector_port
+    user, dbname = settings.pgvector_user, settings.pgvector_db
+    password = settings.pgvector_password
 
     try:
         conn = psycopg2.connect(host=host, port=port, user=user, password=password, dbname=dbname)

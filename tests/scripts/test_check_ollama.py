@@ -6,6 +6,12 @@ import pytest
 from eai.scripts import check_ollama
 
 
+@pytest.fixture(autouse=True)
+def no_env_file(tmp_path, monkeypatch):
+    """The settings read .env from the current folder; run where there is none."""
+    monkeypatch.chdir(tmp_path)
+
+
 class FakeResponse:
     def __init__(self, status):
         self.status = status
