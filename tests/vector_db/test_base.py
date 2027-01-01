@@ -14,14 +14,19 @@ Every adapter now also requires an EmbeddingProvider at construction
 minimal stand-in so these stay unit tests, no real model loading.
 """
 
+import inspect
 from unittest.mock import MagicMock
 
 import pytest
 
-from eai.settings import AppConfig
+from eai.rag.ingestion import run_pipeline
+from eai.settings import DEFAULT_TOP_K, AppConfig, RetrievalConfig
 from eai.vector_db.adapters import chroma as chroma_module
 from eai.vector_db.adapters import pgvector as pgvector_module
 from eai.vector_db.adapters import qdrant as qdrant_module
+from eai.vector_db.adapters.chroma import ChromaAdapter
+from eai.vector_db.adapters.pgvector import PgvectorAdapter
+from eai.vector_db.adapters.qdrant import QdrantAdapter
 from eai.vector_db.base import (
     VectorDBAdapter,
     get_adapter,
@@ -171,3 +176,18 @@ def test_get_adapter_from_config_builds_the_configured_adapter_with_the_given_em
     adapter = get_adapter_from_config(config, embedder)
 
     assert (adapter.name, adapter.max_results, adapter.embedder) == ("qdrant", 7, embedder)
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        VectorDBAdapter.query,
+        ChromaAdapter.query,
+        QdrantAdapter.query,
+        PgvectorAdapter.query,
+        run_pipeline,
+    ],
+)
+def test_k_has_the_same_default_everywhere(function):
+    assert inspect.signature(function).parameters["k"].default == DEFAULT_TOP_K
+    assert RetrievalConfig().top_k == DEFAULT_TOP_K

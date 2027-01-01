@@ -16,7 +16,7 @@ from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_config
 from eai.loaders.folder import load_documents
 from eai.repo_paths import NOTES_DIR
-from eai.settings import AppConfig
+from eai.settings import DEFAULT_TOP_K, AppConfig
 from eai.vector_db.base import VectorDBAdapter, get_adapter_from_config
 from eai.vector_db.reconcile import reconcile_source_chunks
 
@@ -95,7 +95,7 @@ def run_pipeline(
     strategy: ChunkingStrategy | None = None,
     adapter: VectorDBAdapter | None = None,
     config: AppConfig | None = None,
-    k: int = 3,
+    k: int = DEFAULT_TOP_K,
 ) -> dict:
     """Run the full load -> chunk -> embed -> store -> retrieve pipeline.
 

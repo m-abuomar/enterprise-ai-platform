@@ -7,6 +7,7 @@ from enum import Enum
 from pydantic import BaseModel, Field, field_validator
 
 DEFAULT_COLLECTION = "capstone_docs"  # the production collection or table
+DEFAULT_TOP_K = 5  # chunks returned when the caller gives no k
 DEFAULT_MAX_RESULTS = 50  # most chunks a single vector DB query may request
 
 
@@ -105,7 +106,7 @@ class RetrievalMode(str, Enum):
 
 
 class RetrievalConfig(BaseModel):
-    top_k: int = Field(default=5, ge=1)
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1)
     doc_type: str | None = "primary"
     mode: RetrievalMode = RetrievalMode.VECTOR  # vector | keyword | hybrid | all
     # Upper bound on k for one adapter query; enforced by the adapters (see vector_db/base.py)
