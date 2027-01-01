@@ -10,15 +10,13 @@ stdout carries the protocol over stdio, so nothing here may print.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
 from typing import TypedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
 
 from eai.llm.answer_check import answer_problem
-from eai.text import one_line
-
-DOC_TYPES = ("primary", "meta")
+from eai.loaders.doc_type import doc_type_problem
+from eai.mcp.server.failures import readable_errors
 
 
 class Hit(TypedDict):
@@ -64,8 +62,8 @@ def flatten_query_result(result: dict) -> list[Hit]:
 
 def validate_doc_type(value: str | None) -> None:
     """None (whole corpus), 'primary' or 'meta'; anything else is a ToolError."""
-    if value is not None and value not in DOC_TYPES:
-        raise ToolError(f"unknown doc_type {value!r}; use 'primary' or 'meta'")
+    if value is not None and (problem := doc_type_problem(value)):
+        raise ToolError(problem)
 
 
 def none_if_empty(value: str | None) -> str | None:
@@ -77,18 +75,9 @@ def none_if_empty(value: str | None) -> str | None:
     return None if value == "" else value
 
 
-@contextlib.contextmanager
-def tool_errors() -> Iterator[None]:
-    """Make failures readable to the client. The SDK sends only a generic message for an
-    unhandled exception, so expected and backend failures are re-raised as ToolError."""
-    try:
-        yield
-    except ToolError:
-        raise
-    except NotImplementedError as exc:
-        raise ToolError("this backend does not support the operation") from exc
-    except Exception as exc:
-        raise ToolError(f"{type(exc).__name__}: {one_line(exc)}") from exc
+def tool_errors() -> contextlib.AbstractContextManager[None]:
+    """Expected and backend failures are re-raised as ToolError."""
+    return readable_errors(ToolError)
 
 
 def run_search(context, query: str, k: int | None, doc_type: str | None) -> list[Hit]:

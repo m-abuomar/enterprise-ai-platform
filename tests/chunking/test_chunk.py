@@ -72,3 +72,16 @@ def test_from_text_adds_the_doc_type_to_a_copy_of_the_metadata():
 
     assert chunk.metadata == {"source": "a.md", "doc_type": "meta"}
     assert metadata == {"source": "a.md"}
+
+
+def test_from_stored_takes_source_and_index_out_of_a_copy_of_the_metadata():
+    metadata = {"source": "a.md", "chunk_index": 2, "doc_type": "meta"}
+
+    chunk = Chunk.from_stored("stored-id", "text", metadata)
+
+    assert chunk == Chunk("stored-id", "text", "a.md", 2, {"doc_type": "meta"})
+    assert metadata == {"source": "a.md", "chunk_index": 2, "doc_type": "meta"}
+
+
+def test_from_stored_without_metadata_uses_the_defaults():
+    assert Chunk.from_stored("stored-id", "text", None) == Chunk("stored-id", "text", "", 0, {})

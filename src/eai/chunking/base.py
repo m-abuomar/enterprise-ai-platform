@@ -10,10 +10,14 @@ implementations and how they register themselves via @CHUNKING_STRATEGIES.regist
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 from eai.chunking.chunk import Chunk
 from eai.registry import Registry
 from eai.settings import AppConfig
+
+if TYPE_CHECKING:
+    from eai.loaders.document import LoadedDocument
 
 
 def validate_chunk_size_overlap(chunk_size: int, chunk_overlap: int) -> None:
@@ -89,6 +93,17 @@ class ChunkingStrategy(ABC):
         return [
             Chunk.from_text(piece, source_id, i, {**base_metadata, "strategy": self.name})
             for i, piece in enumerate(pieces)
+        ]
+
+    def chunk_documents(self, documents: list[LoadedDocument]) -> list[Chunk]:
+        """The chunks of every document, under its source name. Document metadata is not
+        copied to the chunks; call chunk() with it when it is needed."""
+        return [
+            chunk
+            for document in documents
+            for chunk in self.chunk(
+                document.content, source_id=document.metadata.get("source", "unknown")
+            )
         ]
 
 

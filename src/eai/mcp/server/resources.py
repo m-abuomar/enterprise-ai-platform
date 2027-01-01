@@ -15,13 +15,12 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Iterator
 
 from mcp import MCPError
 from mcp.server.mcpserver.exceptions import ResourceError
 
-from eai.mcp.server.tools import DOC_TYPES
-from eai.text import one_line
+from eai.loaders.doc_type import doc_type_problem
+from eai.mcp.server.failures import readable_errors
 
 INVALID_PARAMS = -32602
 MIME_TYPE = "application/json"
@@ -48,10 +47,8 @@ def sorted_chunk_dicts(chunks) -> list[dict]:
 
 
 def validate_doc_type(value: str) -> None:
-    if value not in DOC_TYPES:
-        raise MCPError(
-            code=INVALID_PARAMS, message=f"unknown doc_type {value!r}; use 'primary' or 'meta'"
-        )
+    if problem := doc_type_problem(value):
+        raise MCPError(code=INVALID_PARAMS, message=problem)
 
 
 def parse_chunk_index(value: str) -> int:
@@ -64,17 +61,9 @@ def parse_chunk_index(value: str) -> int:
     return int(value)
 
 
-@contextlib.contextmanager
-def resource_errors() -> Iterator[None]:
-    """Make backend failures readable to the client. MCPError and ResourceError pass through."""
-    try:
-        yield
-    except (MCPError, ResourceError):
-        raise
-    except NotImplementedError as exc:
-        raise ResourceError("this backend does not support the operation") from exc
-    except Exception as exc:
-        raise ResourceError(f"{type(exc).__name__}: {one_line(exc)}") from exc
+def resource_errors() -> contextlib.AbstractContextManager[None]:
+    """Backend failures become ResourceError. MCPError and ResourceError pass through."""
+    return readable_errors(ResourceError, MCPError)
 
 
 def list_sources(context, doc_type: str | None = None) -> str:

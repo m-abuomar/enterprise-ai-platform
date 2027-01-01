@@ -26,6 +26,15 @@ class Chunk:
     metadata: dict = field(default_factory=dict)
 
     @classmethod
+    def from_stored(cls, chunk_id: str, text: str, metadata: dict | None) -> Chunk:
+        """A chunk read back from a vector database: source and chunk_index are taken out of
+        the stored metadata, and the stored ID is kept."""
+        rest = dict(metadata or {})
+        source_id = rest.pop("source", "")
+        chunk_index = rest.pop("chunk_index", 0)
+        return cls(chunk_id, text, source_id, chunk_index, rest)
+
+    @classmethod
     def from_text(
         cls,
         text: str,
