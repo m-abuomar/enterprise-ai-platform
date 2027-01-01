@@ -59,10 +59,7 @@ def build_lab_collection():
         get_embedding_provider_from_config(AppConfig.load()), collection_name=LAB_COLLECTION
     )
     adapter.connect()
-    chunks = [
-        Chunk.from_text(text, source, metadata={"doc_type": doc_type})
-        for source, doc_type, text in CORPUS
-    ]
+    chunks = [Chunk.from_text(text, source, doc_type=doc_type) for source, doc_type, text in CORPUS]
     adapter.upsert(chunks)
     say(f"lab collection {LAB_COLLECTION}: {adapter.count()} chunks")
 

@@ -40,7 +40,7 @@ def build_chunks() -> list[Chunk]:
     for source, (doc_type, texts) in SOURCES.items():
         for index, text in enumerate(texts):
             chunks.append(
-                Chunk.from_text(text, source, index, {"doc_type": doc_type, "source": source})
+                Chunk.from_text(text, source, index, {"source": source}, doc_type=doc_type)
             )
     return chunks
 

@@ -65,10 +65,7 @@ def build_fixture_collection():
     )
     adapter.connect()
     adapter.reset()
-    chunks = [
-        Chunk.from_text(text, source, metadata={"doc_type": doc_type})
-        for source, doc_type, text in CORPUS
-    ]
+    chunks = [Chunk.from_text(text, source, doc_type=doc_type) for source, doc_type, text in CORPUS]
     adapter.upsert(chunks)
     assert adapter.count() == len(CORPUS)
 

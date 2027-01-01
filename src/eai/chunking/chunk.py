@@ -27,10 +27,20 @@ class Chunk:
 
     @classmethod
     def from_text(
-        cls, text: str, source_id: str, chunk_index: int = 0, metadata: dict | None = None
+        cls,
+        text: str,
+        source_id: str,
+        chunk_index: int = 0,
+        metadata: dict | None = None,
+        *,
+        doc_type: str | None = None,
     ) -> Chunk:
-        """A new chunk, with its ID made from the source and the text."""
-        return cls(make_chunk_id(source_id, text), text, source_id, chunk_index, metadata or {})
+        """A new chunk, with its ID made from the source and the text. `doc_type`, when given,
+        is added to a copy of the metadata."""
+        metadata = dict(metadata or {})
+        if doc_type is not None:
+            metadata["doc_type"] = doc_type
+        return cls(make_chunk_id(source_id, text), text, source_id, chunk_index, metadata)
 
 
 def make_chunk_id(source_id: str, text: str) -> str:
