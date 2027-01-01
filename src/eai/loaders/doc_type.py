@@ -2,6 +2,15 @@
 
 from pathlib import Path
 
+DOC_TYPES = ("primary", "meta")
+
+
+def doc_type_problem(value: str) -> str | None:
+    """Why `value` is not a doc_type, or None when it is one."""
+    if value in DOC_TYPES:
+        return None
+    return f"unknown doc_type {value!r}; use 'primary' or 'meta'"
+
 
 def infer_doc_type(source_filename: str) -> str:
     """Classify a source file as 'meta' (process/progress documentation

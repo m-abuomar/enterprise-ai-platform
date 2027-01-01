@@ -9,6 +9,7 @@ from eai.chunking.base import (
 )
 from eai.chunking.chunk import Chunk, make_chunk_id
 from eai.chunking.strategies.recursive import RecursiveChunking
+from eai.loaders.document import LoadedDocument
 from eai.settings import AppConfig, ChunkingConfig
 
 # --- validate_chunk_size_overlap ---
@@ -81,3 +82,15 @@ def test_get_chunking_strategy_from_config_unknown_name_raises():
 
     with pytest.raises(ValueError, match="Unknown chunking strategy"):
         get_chunking_strategy_from_config(config)
+
+
+def test_chunk_documents_chunks_each_document_under_its_source():
+    strategy = RecursiveChunking()
+    documents = [LoadedDocument("one", {"source": "a.md"}), LoadedDocument("two", {})]
+
+    chunks = strategy.chunk_documents(documents)
+
+    assert [(c.source_id, c.text, c.chunk_index) for c in chunks] == [
+        ("a.md", "one", 0),
+        ("unknown", "two", 0),
+    ]

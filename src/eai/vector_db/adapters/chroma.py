@@ -168,17 +168,10 @@ class ChromaAdapter(VectorDBAdapter):
     @staticmethod
     def _to_chunks(result: dict) -> list[Chunk]:
         """Rebuild Chunk objects from a collection.get() result (documents and metadatas)."""
-        chunks = []
-        for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"]):
-            meta = dict(meta or {})
-            source_id = meta.pop("source", "")
-            chunk_index = meta.pop("chunk_index", 0)
-            chunks.append(
-                Chunk(
-                    id=cid, text=text, source_id=source_id, chunk_index=chunk_index, metadata=meta
-                )
-            )
-        return chunks
+        return [
+            Chunk.from_stored(cid, text, meta)
+            for cid, text, meta in zip(result["ids"], result["documents"], result["metadatas"])
+        ]
 
     def get_chunks_for_source(self, source_id: str, chunk_index: int | None = None) -> list[Chunk]:
         """Chunks of one source sorted by chunk_index; with chunk_index, only that one."""

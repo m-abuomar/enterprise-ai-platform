@@ -937,7 +937,7 @@ enterprise-ai-platform/
 │       │   └── reranking.py        # cross-encoder reranker
 │       ├── evaluation/             # golden set, metrics, runner, results (Story 1.6), pipelines.py (plain, agent, graph)
 │       ├── mcp/
-│       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py
+│       │   ├── server/             # MCP server (Story 2.2): app.py, context.py, tools.py, resources.py, failures.py
 │       │   └── client/             # MCP client (Story 2.3): consumer.py (the call sequence), __main__.py (the command line)
 │       │       └── transport/            # how the client reaches the server (2.3.7)
 │       │           ├── base.py           # Connection base class, registry (MCP_CONNECTIONS, get_connection)

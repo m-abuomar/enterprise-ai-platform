@@ -20,7 +20,6 @@ Run from inside the Dev Container: python -m eai.scripts.measure_chunking_and_ba
 import time
 
 from eai.chunking.base import get_chunking_strategy
-from eai.chunking.chunk import Chunk
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.folder import load_documents
 from eai.settings import AppConfig
@@ -55,10 +54,7 @@ def compare_strategies():
     for strategy_name in ["recursive", "token"]:
         config = STRATEGY_CONFIGS[strategy_name]
         strategy = get_chunking_strategy(strategy_name, **config)
-        chunks: list[Chunk] = []
-        for doc in documents:
-            source_id = doc.metadata.get("source", "unknown")
-            chunks.extend(strategy.chunk(doc.content, source_id=source_id))
+        chunks = strategy.chunk_documents(documents)
 
         adapter = ChromaAdapter(embedder, collection_name=f"strategy_compare_{strategy_name}")
         adapter.connect()
@@ -81,10 +77,7 @@ def measure_batching():
     assert documents, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
     print(ingestion_result.summary())
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
-    chunks: list[Chunk] = []
-    for doc in documents:
-        source_id = doc.metadata.get("source", "unknown")
-        chunks.extend(strategy.chunk(doc.content, source_id=source_id))
+    chunks = strategy.chunk_documents(documents)
     texts = [c.text for c in chunks]
 
     print(f"\n=== Batching performance ({len(texts)} chunks, provider={embedder.name}) ===")

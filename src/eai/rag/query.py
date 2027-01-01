@@ -40,13 +40,7 @@ def _resolve_candidates(
     if mode == RetrievalMode.VECTOR:
         result = adapter.query(question, k=fetch_k, doc_type=doc_type)
         return [
-            Chunk(
-                id=cid,
-                text=doc,
-                source_id=meta.get("source", ""),
-                chunk_index=meta.get("chunk_index", 0),
-                metadata={k2: v for k2, v in meta.items() if k2 not in ("source", "chunk_index")},
-            )
+            Chunk.from_stored(cid, doc, meta)
             for cid, doc, meta in zip(
                 result["ids"][0], result["documents"][0], result["metadatas"][0]
             )
