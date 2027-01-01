@@ -77,16 +77,19 @@ class Registry(Generic[T]):
         self._load()
         return self._items.get(key)
 
-    def create(self, name: str, *args: Any, **kwargs: Any) -> Any:
-        """Instantiate the class registered under `name`, or raise ValueError listing the names."""
+    def require(self, name: str) -> T:
+        """The item registered under `name`, or raise ValueError listing the names."""
         self._load()
         try:
-            cls = self._items[name]
+            return self._items[name]
         except KeyError:
             raise ValueError(
                 f"Unknown {self.kind} '{name}'. Available: {list(self._items)}"
             ) from None
-        return cls(*args, **kwargs)
+
+    def create(self, name: str, *args: Any, **kwargs: Any) -> Any:
+        """Instantiate the class registered under `name`, or raise ValueError listing the names."""
+        return self.require(name)(*args, **kwargs)
 
     def names(self) -> list[str]:
         self._load()

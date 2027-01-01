@@ -1,10 +1,10 @@
 """Tests for src/eai/chunking/strategies/semantic.py."""
 
-from eai.chunking.base import (
-    get_chunking_strategy,
-)
+from eai.chunking.base import get_chunking_strategy, get_chunking_strategy_from_config
+from eai.chunking.strategies import semantic
 from eai.chunking.strategies.semantic import _EmbedderAdapter
 from eai.embeddings.base import EmbeddingProvider
+from eai.settings import AppConfig, ChunkingConfig
 
 
 class FakeSentenceEmbedder(EmbeddingProvider):
@@ -58,3 +58,15 @@ def test_embedder_adapter_embeds_a_query_as_one_vector():
     embedder = FakeSentenceEmbedder()
 
     assert _EmbedderAdapter(embedder).embed_query("alpha beta") == embedder.embed(["alpha beta"])[0]
+
+
+def test_semantic_strategy_is_built_from_config_with_the_configured_embedder(monkeypatch):
+    embedder = FakeSentenceEmbedder()
+    monkeypatch.setattr(semantic, "get_embedding_provider_from_config", lambda config: embedder)
+
+    strategy = get_chunking_strategy_from_config(
+        AppConfig(chunking=ChunkingConfig(strategy="semantic"))
+    )
+
+    assert strategy.name == "semantic"
+    assert strategy.embedder is embedder

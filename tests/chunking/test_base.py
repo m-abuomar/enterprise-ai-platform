@@ -2,9 +2,14 @@
 
 import pytest
 
-from eai.chunking.base import get_chunking_strategy, validate_chunk_size_overlap
+from eai.chunking.base import (
+    get_chunking_strategy,
+    get_chunking_strategy_from_config,
+    validate_chunk_size_overlap,
+)
 from eai.chunking.chunk import Chunk, make_chunk_id
 from eai.chunking.strategies.recursive import RecursiveChunking
+from eai.settings import AppConfig, ChunkingConfig
 
 # --- validate_chunk_size_overlap ---
 
@@ -61,3 +66,18 @@ def test_chunk_id_matches_make_chunk_id():
 def test_get_chunking_strategy_unknown_name_raises():
     with pytest.raises(ValueError, match="Unknown chunking strategy"):
         get_chunking_strategy("nonexistent_strategy")
+
+
+def test_get_chunking_strategy_from_config_passes_the_size_and_overlap():
+    config = AppConfig(chunking=ChunkingConfig(chunk_size=300, chunk_overlap=30))
+
+    strategy = get_chunking_strategy_from_config(config)
+
+    assert (strategy.name, strategy.chunk_size, strategy.chunk_overlap) == ("recursive", 300, 30)
+
+
+def test_get_chunking_strategy_from_config_unknown_name_raises():
+    config = AppConfig(chunking=ChunkingConfig(strategy="nonexistent"))
+
+    with pytest.raises(ValueError, match="Unknown chunking strategy"):
+        get_chunking_strategy_from_config(config)
