@@ -18,9 +18,9 @@ def pipeline(monkeypatch):
     """Fake every service rag_query builds and record what answer_question receives."""
     seen = {"calls": [], "adapter": FakeAdapter(), "built_with": []}
 
-    def get_adapter(name, embedder, max_results):
-        seen["built_with"].append(name)
-        seen["max_results"] = max_results
+    def get_adapter_from_config(config, embedder):
+        seen["built_with"].append(config.vector_db)
+        seen["max_results"] = config.retrieval.max_results
         return seen["adapter"]
 
     def answer_question(adapter, llm, question, **kwargs):
@@ -29,7 +29,7 @@ def pipeline(monkeypatch):
         return {"answer": "The answer.", "sources": ["a.md", "b.md", "a.md"], "contexts": []}
 
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: "embedder")
-    monkeypatch.setattr(connect, "get_adapter", get_adapter)
+    monkeypatch.setattr(connect, "get_adapter_from_config", get_adapter_from_config)
     monkeypatch.setattr(rag_query, "get_llm_provider_from_config", lambda config: "llm")
     monkeypatch.setattr(rag_query, "answer_question", answer_question)
     return seen

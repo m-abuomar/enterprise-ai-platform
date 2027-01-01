@@ -17,7 +17,7 @@ from eai.embeddings.base import EmbeddingProvider, get_embedding_provider_from_c
 from eai.loaders.folder import load_documents
 from eai.repo_paths import NOTES_DIR
 from eai.settings import AppConfig
-from eai.vector_db.base import VectorDBAdapter, get_adapter, reconcile_source_chunks
+from eai.vector_db.base import VectorDBAdapter, get_adapter_from_config, reconcile_source_chunks
 
 
 def _reconcile_documents(
@@ -109,7 +109,7 @@ def run_pipeline(
     `embedder` — default to config-driven resolution if not passed,
     but callers (tests especially) can supply a fake/mock directly
     without needing to monkeypatch get_chunking_strategy_from_config()/
-    get_adapter() (1.3.6 — previously only embedder had this).
+    get_adapter_from_config() (1.3.6 — previously only embedder had this).
 
     Chunks are reconciled per source document (eai.vector_db.base.
     reconcile_source_chunks), not upserted as one flat batch — this is
@@ -137,7 +137,7 @@ def run_pipeline(
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
     if adapter is None:
-        adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
+        adapter = get_adapter_from_config(config, embedder)
     adapter.connect()
     print(f"Using vector DB adapter '{adapter.name}'")
 

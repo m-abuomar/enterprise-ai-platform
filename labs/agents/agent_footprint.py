@@ -17,7 +17,7 @@ from eai.embeddings.base import get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.rag.query import answer_question
 from eai.settings import AppConfig
-from eai.vector_db.base import get_adapter
+from eai.vector_db.base import get_adapter_from_config
 
 QUESTION = "What Python version is used for local development?"
 ASKS = 5
@@ -48,7 +48,7 @@ def main(mode: str) -> None:
     # The agent leaves Ollama's model loaded between calls, so the plain query must as well.
     config.llm.keep_alive = "5m"
     embedder = get_embedding_provider_from_config(config)
-    adapter = get_adapter(config.vector_db, embedder, max_results=config.retrieval.max_results)
+    adapter = get_adapter_from_config(config, embedder)
     adapter.connect()
     if mode == "agent":
         search = build_search(adapter, config)

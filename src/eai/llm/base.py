@@ -9,6 +9,17 @@ from eai.settings import AppConfig, PromptConfig
 
 
 class LLMProvider(ABC):
+    @classmethod
+    def from_config(cls, config: AppConfig) -> LLMProvider:
+        """Build the provider from config.yml's llm section."""
+        return cls(
+            model=config.llm.model_name,
+            temperature=config.llm.temperature,
+            keep_alive=config.llm.keep_alive,
+            timeout=config.llm.timeout,
+            max_tokens=config.llm.max_tokens,
+        )
+
     @abstractmethod
     def generate(self, prompt: str) -> str: ...
 
@@ -38,11 +49,4 @@ def get_llm_provider(name: str, **kwargs) -> LLMProvider:
 
 
 def get_llm_provider_from_config(config: AppConfig) -> LLMProvider:
-    return get_llm_provider(
-        config.llm.provider,
-        model=config.llm.model_name,
-        temperature=config.llm.temperature,
-        keep_alive=config.llm.keep_alive,
-        timeout=config.llm.timeout,
-        max_tokens=config.llm.max_tokens,
-    )
+    return LLM_PROVIDERS.require(config.llm.provider).from_config(config)

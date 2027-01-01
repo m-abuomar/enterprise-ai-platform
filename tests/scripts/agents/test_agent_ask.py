@@ -14,7 +14,9 @@ class UnreachableAdapter:
 def test_a_stopped_database_is_reported_as_one_error_line(monkeypatch):
     monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: AppConfig())
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: "embedder")
-    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: UnreachableAdapter())
+    monkeypatch.setattr(
+        connect, "get_adapter_from_config", lambda *args, **kwargs: UnreachableAdapter()
+    )
 
     with pytest.raises(SystemExit) as excinfo:
         agent_ask.main(["--question", "q"])
@@ -41,7 +43,7 @@ def test_the_answer_is_printed_and_the_output_limit_passed_on(monkeypatch, capsy
 
     monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: config)
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
-    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: Adapter())
+    monkeypatch.setattr(connect, "get_adapter_from_config", lambda *args, **kwargs: Adapter())
     monkeypatch.setattr(agent_ask, "build_client", lambda config: None)
     monkeypatch.setattr(agent_ask, "build_search", lambda adapter, config: None)
     monkeypatch.setattr(agent_ask, "ask_agent", ask)
@@ -62,7 +64,7 @@ def test_an_agent_error_exits_with_one_line(monkeypatch):
 
     monkeypatch.setattr(agent_ask.AppConfig, "load", lambda: AppConfig())
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
-    monkeypatch.setattr(connect, "get_adapter", lambda *args, **kwargs: Adapter())
+    monkeypatch.setattr(connect, "get_adapter_from_config", lambda *args, **kwargs: Adapter())
     monkeypatch.setattr(agent_ask, "build_client", lambda config: None)
     monkeypatch.setattr(agent_ask, "build_search", lambda adapter, config: None)
     monkeypatch.setattr(agent_ask, "ask_agent", ask)

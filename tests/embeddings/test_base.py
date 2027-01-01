@@ -16,6 +16,7 @@ from eai.embeddings.base import (
     EmbeddingProvider,
     get_embedding_provider,
 )
+from eai.embeddings.providers import ollama, sentence_transformers
 from eai.settings import AppConfig, EmbeddingConfig
 
 # --- EmbeddingProvider base class ---
@@ -49,67 +50,35 @@ def test_get_embedding_provider_unknown_name_raises():
         get_embedding_provider("nonexistent_provider")
 
 
-# --- get_embedding_provider_from_config — regression test for the
-# 1.2.4 dead-config bug (EMBEDDING_MODEL_NAME was provider-agnostic
-# with a sentence_transformers-only default). As of 1.2.6 this
-# resolution reads AppConfig (config.yml) instead of env vars — see
-# src/eai/settings/. Mocks the factory itself so this tests the
-# RESOLUTION logic (which provider name + which default model name
-# get picked), not real provider construction. ---
+# --- get_embedding_provider_from_config: a regression test for the 1.2.4 bug where
+# provider=ollama got the sentence_transformers default model. Each provider's own default
+# applies now. The model libraries are faked, so no model is loaded. ---
 
 
-def test_get_embedding_provider_from_config_defaults_to_sentence_transformers(monkeypatch):
-    captured = {}
-
-    def fake_get_embedding_provider(name, **kwargs):
-        captured["name"] = name
-        captured["kwargs"] = kwargs
-        return MagicMock()
-
-    monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-
-    config = AppConfig(embedding=EmbeddingConfig(provider="sentence_transformers", model_name=None))
-    embeddings_module.get_embedding_provider_from_config(config)
-
-    assert captured["name"] == "sentence_transformers"
-    assert captured["kwargs"]["model_name"] == "all-MiniLM-L6-v2"
+def from_config(provider, model_name=None):
+    config = AppConfig(embedding=EmbeddingConfig(provider=provider, model_name=model_name))
+    return embeddings_module.get_embedding_provider_from_config(config)
 
 
-def test_get_embedding_provider_from_config_picks_correct_default_for_ollama(monkeypatch):
-    """This is the actual bug found in 1.2.4: selecting provider=ollama
-    without an explicit model_name must resolve to nomic-embed-text,
-    NOT the sentence_transformers default (all-MiniLM-L6-v2) that
-    every call site used to hardcode."""
-    captured = {}
+def test_the_default_config_builds_sentence_transformers_with_its_default_model(monkeypatch):
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", MagicMock())
 
-    def fake_get_embedding_provider(name, **kwargs):
-        captured["name"] = name
-        captured["kwargs"] = kwargs
-        return MagicMock()
+    provider = from_config("sentence_transformers")
 
-    monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
-
-    config = AppConfig(embedding=EmbeddingConfig(provider="ollama", model_name=None))
-    embeddings_module.get_embedding_provider_from_config(config)
-
-    assert captured["name"] == "ollama"
-    assert captured["kwargs"]["model_name"] == "nomic-embed-text"
+    assert isinstance(provider, sentence_transformers.SentenceTransformerEmbeddings)
+    assert provider.model_name == "all-MiniLM-L6-v2"
 
 
-def test_get_embedding_provider_from_config_explicit_model_name_overrides_default(monkeypatch):
-    captured = {}
+def test_ollama_without_a_model_name_gets_its_own_default(monkeypatch):
+    monkeypatch.setattr(ollama.ollama, "Client", MagicMock())
 
-    def fake_get_embedding_provider(name, **kwargs):
-        captured["name"] = name
-        captured["kwargs"] = kwargs
-        return MagicMock()
+    assert from_config("ollama").model_name == "nomic-embed-text"
 
-    monkeypatch.setattr(embeddings_module, "get_embedding_provider", fake_get_embedding_provider)
 
-    config = AppConfig(embedding=EmbeddingConfig(provider="ollama", model_name="mxbai-embed-large"))
-    embeddings_module.get_embedding_provider_from_config(config)
+def test_a_configured_model_name_overrides_the_default(monkeypatch):
+    monkeypatch.setattr(ollama.ollama, "Client", MagicMock())
 
-    assert captured["kwargs"]["model_name"] == "mxbai-embed-large"
+    assert from_config("ollama", "mxbai-embed-large").model_name == "mxbai-embed-large"
 
 
 def test_get_embedding_provider_from_config_requires_the_config():

@@ -17,10 +17,15 @@ for that embedder's dimension.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
 from eai.registry import Registry
 from eai.settings import DEFAULT_MAX_RESULTS
+
+if TYPE_CHECKING:
+    from eai.settings import AppConfig
 
 
 class VectorDBAdapter:
@@ -33,6 +38,12 @@ class VectorDBAdapter:
             raise ValueError(f"max_results must be at least 1 (got {max_results})")
         self.embedder = embedder
         self.max_results = max_results
+
+    @classmethod
+    def from_config(cls, config: AppConfig, embedder: EmbeddingProvider) -> VectorDBAdapter:
+        """Build the adapter from config.yml. The embedder is passed in, so the caller's
+        model is not loaded a second time."""
+        return cls(embedder, max_results=config.retrieval.max_results)
 
     def _check_k(self, k: int) -> None:
         """Every adapter calls this first in query(), so the cap holds however the
@@ -157,6 +168,11 @@ def get_adapter(
     """Resolve a single adapter by name — for callers that want one
     specific DB rather than the full comparison set."""
     return VECTOR_DB_ADAPTERS.create(name, embedder, max_results=max_results)
+
+
+def get_adapter_from_config(config: AppConfig, embedder: EmbeddingProvider) -> VectorDBAdapter:
+    """The adapter that config.yml names, built by its from_config(). Not yet connected."""
+    return VECTOR_DB_ADAPTERS.require(config.vector_db).from_config(config, embedder)
 
 
 def reconcile_source_chunks(
