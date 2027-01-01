@@ -26,7 +26,7 @@ class _EmbedderAdapter(Embeddings):
         return self.embedder.embed(texts)
 
     def embed_query(self, text: str) -> list[float]:
-        return self.embedder.embed([text])[0].tolist()
+        return self.embedder.embed_one(text)
 
 
 @CHUNKING_STRATEGIES.register("semantic")
