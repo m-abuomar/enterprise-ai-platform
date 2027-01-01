@@ -3,6 +3,7 @@
 from eai.chunking.base import (
     get_chunking_strategy,
 )
+from eai.chunking.strategies.semantic import _EmbedderAdapter
 from eai.embeddings.base import EmbeddingProvider
 
 
@@ -51,3 +52,9 @@ def test_semantic_strategy_produces_chunk_objects_with_metadata():
     assert all(c.source_id == "x.md" for c in chunks)
     assert all(c.metadata.get("doc_type") == "primary" for c in chunks)
     assert all(c.metadata.get("strategy") == "semantic" for c in chunks)
+
+
+def test_embedder_adapter_embeds_a_query_as_one_vector():
+    embedder = FakeSentenceEmbedder()
+
+    assert _EmbedderAdapter(embedder).embed_query("alpha beta") == embedder.embed(["alpha beta"])[0]
