@@ -22,6 +22,7 @@ import time
 from eai.chunking.base import get_chunking_strategy
 from eai.embeddings.base import get_embedding_provider_from_config
 from eai.loaders.folder import load_documents
+from eai.repo_paths import NOTES_DIR
 from eai.settings import AppConfig
 from eai.vector_db.adapters.chroma import ChromaAdapter
 
@@ -46,8 +47,8 @@ STRATEGY_CONFIGS = {
 
 def compare_strategies():
     embedder = get_embedding_provider_from_config(AppConfig.load())
-    documents, ingestion_result = load_documents("notes")
-    assert documents, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
+    documents, ingestion_result = load_documents(str(NOTES_DIR))
+    assert documents, f"No documents loaded from {NOTES_DIR}.\n{ingestion_result.summary()}"
     print(ingestion_result.summary())
     print(f"Using embedding provider '{embedder.name}' (dimension={embedder.dimension})")
 
@@ -73,8 +74,8 @@ def compare_strategies():
 
 def measure_batching():
     embedder = get_embedding_provider_from_config(AppConfig.load())
-    documents, ingestion_result = load_documents("notes")
-    assert documents, f"No documents loaded from 'notes'.\n{ingestion_result.summary()}"
+    documents, ingestion_result = load_documents(str(NOTES_DIR))
+    assert documents, f"No documents loaded from {NOTES_DIR}.\n{ingestion_result.summary()}"
     print(ingestion_result.summary())
     strategy = get_chunking_strategy("recursive", chunk_size=500, chunk_overlap=50)
     chunks = strategy.chunk_documents(documents)
