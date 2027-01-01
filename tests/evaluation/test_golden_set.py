@@ -2,11 +2,11 @@ import pytest
 
 from eai.evaluation.golden_set import (
     DEFAULT_GOLDEN_SET,
-    REPO_ROOT,
     GoldenSetError,
     load_golden_set,
 )
 from eai.evaluation.metrics import normalize_text
+from eai.repo_paths import REPO_ROOT
 
 VALID = """
 cases:

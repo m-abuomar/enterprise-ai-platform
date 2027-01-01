@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from eai.evaluation.golden_set import REPO_ROOT, GoldenCase
+from eai.evaluation.golden_set import GoldenCase
 from eai.evaluation.results import (
     RESULTS_DIR,
     Combination,
@@ -16,6 +16,7 @@ from eai.evaluation.results import (
     write_results,
 )
 from eai.evaluation.runner import EvaluationError, run_evaluation
+from eai.repo_paths import REPO_ROOT
 from eai.settings import AppConfig
 
 GOOD = {"answer": "It is alpha.", "sources": ["a.md"], "contexts": ["alpha text"]}

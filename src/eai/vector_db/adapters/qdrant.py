@@ -23,10 +23,8 @@ from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, V
 
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
+from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
-
-DEFAULT_COLLECTION = "capstone_docs"
 
 
 def _stable_point_id(chunk_id_str: str) -> int:

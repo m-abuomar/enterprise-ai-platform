@@ -18,10 +18,10 @@ import psycopg2
 
 from eai.chunking.chunk import Chunk
 from eai.embeddings.base import EmbeddingProvider
-from eai.settings import DEFAULT_MAX_RESULTS, DeploymentSettings
+from eai.settings import DEFAULT_COLLECTION, DEFAULT_MAX_RESULTS, DeploymentSettings
 from eai.vector_db.base import VECTOR_DB_ADAPTERS, VectorDBAdapter
 
-DEFAULT_TABLE = "capstone_docs"
+DEFAULT_TABLE = DEFAULT_COLLECTION
 
 
 @VECTOR_DB_ADAPTERS.register("pgvector")

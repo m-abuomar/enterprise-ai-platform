@@ -15,10 +15,8 @@ from sentence_transformers import CrossEncoder
 from eai.embeddings.base import get_embedding_provider, get_embedding_provider_from_config
 from eai.llm.base import get_llm_provider_from_config
 from eai.scripts.agents.check_agents import check_agents
-from eai.settings import AppConfig, DeploymentSettings
+from eai.settings import DEFAULT_COLLECTION, AppConfig, DeploymentSettings
 from eai.text import one_line
-
-DEFAULT_COLLECTION = "capstone_docs"
 
 
 def check_index() -> str:

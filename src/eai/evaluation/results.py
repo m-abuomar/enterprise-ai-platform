@@ -14,9 +14,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from eai.evaluation.golden_set import REPO_ROOT
 from eai.evaluation.metrics import summarize
 from eai.evaluation.runner import CaseResult, EvaluationError, EvaluationReport
+from eai.repo_paths import REPO_ROOT
 from eai.settings import AppConfig, RetrievalMode
 
 RESULTS_DIR = REPO_ROOT / "eval" / "results"  # git-ignored
