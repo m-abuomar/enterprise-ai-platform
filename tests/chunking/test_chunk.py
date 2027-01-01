@@ -63,3 +63,12 @@ def test_from_text_defaults_to_the_first_chunk_with_no_metadata():
 
     assert chunk.chunk_index == 0
     assert chunk.metadata == {}
+
+
+def test_from_text_adds_the_doc_type_to_a_copy_of_the_metadata():
+    metadata = {"source": "a.md"}
+
+    chunk = Chunk.from_text("some content", "a.md", metadata=metadata, doc_type="meta")
+
+    assert chunk.metadata == {"source": "a.md", "doc_type": "meta"}
+    assert metadata == {"source": "a.md"}
