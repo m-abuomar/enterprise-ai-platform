@@ -66,13 +66,7 @@ def build_fixture_collection():
     adapter.connect()
     adapter.reset()
     chunks = [
-        Chunk(
-            id=make_chunk_id(source, text),
-            text=text,
-            source_id=source,
-            chunk_index=0,
-            metadata={"doc_type": doc_type},
-        )
+        Chunk.from_text(text, source, metadata={"doc_type": doc_type})
         for source, doc_type, text in CORPUS
     ]
     adapter.upsert(chunks)

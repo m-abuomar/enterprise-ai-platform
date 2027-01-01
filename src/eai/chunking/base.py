@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from eai.chunking.chunk import Chunk, make_chunk_id
+from eai.chunking.chunk import Chunk
 from eai.registry import Registry
 from eai.settings import AppConfig
 
@@ -78,13 +78,7 @@ class ChunkingStrategy(ABC):
         pieces = self.split(text)
         base_metadata = metadata or {}
         return [
-            Chunk(
-                id=make_chunk_id(source_id, piece),
-                text=piece,
-                source_id=source_id,
-                chunk_index=i,
-                metadata={**base_metadata, "strategy": self.name},
-            )
+            Chunk.from_text(piece, source_id, i, {**base_metadata, "strategy": self.name})
             for i, piece in enumerate(pieces)
         ]
 

@@ -25,6 +25,13 @@ class Chunk:
     chunk_index: int
     metadata: dict = field(default_factory=dict)
 
+    @classmethod
+    def from_text(
+        cls, text: str, source_id: str, chunk_index: int = 0, metadata: dict | None = None
+    ) -> Chunk:
+        """A new chunk, with its ID made from the source and the text."""
+        return cls(make_chunk_id(source_id, text), text, source_id, chunk_index, metadata or {})
+
 
 def make_chunk_id(source_id: str, text: str) -> str:
     """Deterministic chunk ID from source document ID + chunk content.
