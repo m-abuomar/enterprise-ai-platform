@@ -82,7 +82,7 @@ class ChromaAdapter(VectorDBAdapter):
         duplicating them. If a source document is edited, its chunks
         get new IDs — the old, now-orphaned IDs are NOT cleaned up
         here; see get_ids_for_source()/delete() and
-        eai.vector_db.base.reconcile_source_chunks (1.2.4).
+        eai.vector_db.reconcile.reconcile_source_chunks (1.2.4).
         """
         if not chunks:
             return 0

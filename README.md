@@ -316,7 +316,7 @@ independently swappable pieces, both selected via `config.yml`:
   not compatible with existing collections without a full re-index).
 
 **Re-chunking on document edit**: when a source document changes,
-`reconcile_source_chunks()` (`eai/vector_db/base.py`) diffs the old and
+`reconcile_source_chunks()` (`eai/vector_db/reconcile.py`) diffs the old and
 new chunk ID sets for that document, deletes the now-orphaned chunks, and
 upserts the rest — so editing a document never leaves stale chunks from its
 previous version sitting alongside the current ones.
@@ -908,7 +908,8 @@ enterprise-ai-platform/
 │       │   ├── app_config.py       # AppConfig (config.yml), DEFAULT_CONFIG_PATH
 │       │   └── overrides.py        # apply_config_overrides
 │       ├── vector_db/
-│       │   ├── base.py             # VectorDBAdapter interface, registry, reconcile_source_chunks
+│       │   ├── base.py             # VectorDBAdapter interface, registry
+│       │   ├── reconcile.py        # reconcile_source_chunks()
 │       │   ├── connect.py          # build and connect the configured adapter, for the ask commands
 │       │   └── adapters/           # chroma.py, qdrant.py, pgvector.py
 │       ├── loaders/
