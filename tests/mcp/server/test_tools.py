@@ -250,3 +250,57 @@ def test_k_below_one_is_rejected_by_the_adapter_itself():
 
     with pytest.raises(ToolError, match="k must be at least 1"):
         tools.run_search(make_context(adapter), "q", 0, None)
+
+
+# ---- run_search with rerank --------------------------------------------------------
+
+
+def reversing_context(adapter, top_k=5):
+    """A context whose reranker reverses the candidates and records its call."""
+    context = make_context(adapter, top_k=top_k)
+    context.calls = []
+
+    def rerank(query, chunks, model_name, top_n):
+        context.calls.append((query, model_name, top_n))
+        return chunks[::-1][:top_n]
+
+    context.pipeline = SimpleNamespace(rerank=rerank)
+    return context
+
+
+def test_search_with_rerank_reorders_a_wider_set_of_candidates():
+    adapter = FakeAdapter()
+    context = reversing_context(adapter, top_k=1)
+
+    hits = tools.run_search(context, "q", None, "primary", rerank=True)
+
+    assert adapter.queries == [("q", context.config.hybrid_search.candidate_depth, "primary")]
+    assert context.calls == [("q", context.config.reranker.model_name, 1)]
+    assert hits == tools.flatten_query_result(RESULT)[::-1][:1]
+
+
+def test_search_with_rerank_and_no_candidates_does_not_load_the_reranker():
+    empty = {"ids": [[]], "documents": [[]], "metadatas": [[]], "distances": [[]]}
+    context = reversing_context(FakeAdapter(result=empty))
+
+    assert tools.run_search(context, "q", None, "meta", rerank=True) == []
+    assert context.calls == []
+
+
+@pytest.mark.parametrize("k", [0, 51])
+def test_search_with_rerank_leaves_a_bad_k_to_the_adapter(k):
+    adapter = FakeAdapter()
+
+    tools.run_search(reversing_context(adapter), "q", k, None, rerank=True)
+
+    assert adapter.queries == [("q", k, None)]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_search_without_rerank_follows_the_reranker_setting(enabled):
+    context = reversing_context(FakeAdapter())
+    context.config.reranker.enabled = enabled
+
+    tools.run_search(context, "q", None, None)
+
+    assert bool(context.calls) is enabled

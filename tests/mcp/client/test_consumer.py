@@ -98,14 +98,19 @@ def test_k_and_doc_type_reach_ask():
 def test_k_and_doc_type_reach_both_tools_with_hits():
     session = good_session()
     run(session, k=3, doc_type="primary", with_hits=True)
-    assert session.calls[1][1] == {"query": QUESTION, "k": 3, "doc_type": "primary"}
+    assert session.calls[1][1] == {
+        "query": QUESTION,
+        "rerank": False,
+        "k": 3,
+        "doc_type": "primary",
+    }
     assert session.calls[2][1] == {"question": QUESTION, "k": 3, "doc_type": "primary"}
 
 
 def test_k_and_doc_type_are_left_out_when_not_given():
     session = good_session()
     run(session, with_hits=True)
-    assert session.calls[1][1] == {"query": QUESTION}
+    assert session.calls[1][1] == {"query": QUESTION, "rerank": False}
     assert session.calls[2][1] == {"question": QUESTION}
 
 
@@ -231,3 +236,12 @@ def test_importing_the_consumer_loads_no_heavy_modules():
         check=True,
     )
     assert done.stdout.strip() == "[]"
+
+
+def test_the_printed_hits_are_asked_for_without_reranking():
+    session = good_session()
+
+    run(session, with_hits=True)
+
+    search = next(call for call in session.calls if call[0] == "search")
+    assert search[1]["rerank"] is False

@@ -107,7 +107,7 @@ def test_a_timeout_of_zero_is_rejected():
 def test_k_and_doc_type_come_from_the_config(tools, doc_type, sent):
     search(mcp_config(top_k=2, doc_type=doc_type), "q")
 
-    assert tools[0].calls == [("search", {"query": "q", "k": 2, "doc_type": sent})]
+    assert tools[0].calls == [("search", {"query": "q", "k": 2, "doc_type": sent, "rerank": False})]
 
 
 def test_a_hit_becomes_a_chunk(tools):
@@ -201,3 +201,13 @@ def test_a_server_that_is_not_listening_is_reported():
 def test_an_unknown_retrieval_setting_is_rejected():
     with pytest.raises(ValueError):
         AgentConfig(retrieval="other")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_rerank_follows_the_reranker_setting(tools, enabled):
+    config = mcp_config()
+    config.reranker.enabled = enabled
+
+    search(config, "q")
+
+    assert tools[0].calls[0][1]["rerank"] is enabled

@@ -307,7 +307,7 @@ def test_default_output_goes_to_the_results_dir(tmp_path, monkeypatch, capsys):
     [(["--retrieval", "mcp"], {}), ([], {"retrieval": "mcp"})],
     ids=["flag", "config"],
 )
-def test_mcp_retrieval_is_labelled_and_recorded_as_vector_without_rerank(tmp_path, flags, agent):
+def test_mcp_retrieval_is_labelled_and_recorded_as_vector_search(tmp_path, flags, agent):
     out = tmp_path / "results.json"
     seen = []
 
@@ -348,7 +348,7 @@ def test_mcp_retrieval_needs_the_graph(tmp_path, pipeline):
 
 @pytest.mark.parametrize(
     "flags",
-    [["--compare"], ["--rerank", "on"], ["--rerank", "both"], ["--mode", "hybrid"]],
+    [["--compare"], ["--mode", "hybrid"]],
 )
 def test_mcp_retrieval_rejects_settings_the_server_does_not_have(tmp_path, capsys, flags):
     seen = []
@@ -361,7 +361,21 @@ def test_mcp_retrieval_rejects_settings_the_server_does_not_have(tmp_path, capsy
 
     assert code == 2
     assert not seen
-    assert "without the reranker" in capsys.readouterr().err
+    assert "is vector search" in capsys.readouterr().err
+
+
+def test_mcp_retrieval_runs_with_the_reranker_off_and_on(tmp_path):
+    out = tmp_path / "results.json"
+
+    code = main(
+        ["--pipeline", "graph", "--retrieval", "mcp", "--rerank", "both", "--output", str(out)],
+        connect_fn=make_connect(always(GOOD)),
+        config=make_config(tmp_path),
+    )
+
+    labels = [run["combination"]["label"] for run in json.loads(out.read_text())["runs"]]
+    assert code == 0
+    assert labels == ["vector/no-rerank", "vector/rerank"]
 
 
 def test_the_other_pipelines_ignore_agent_retrieval_in_the_config(tmp_path):

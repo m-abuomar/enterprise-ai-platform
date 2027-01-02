@@ -57,14 +57,19 @@ def create_server(context, limits: dict[str, Limits] = TOOL_LIMITS) -> MCPServer
 
     @server.tool()
     @limited
-    def search(query: str, k: int | None = None, doc_type: str | None = None) -> list[tools.Hit]:
-        """Nearest chunks for a query, in raw vector-distance order.
+    def search(
+        query: str, k: int | None = None, doc_type: str | None = None, rerank: bool | None = None
+    ) -> list[tools.Hit]:
+        """Nearest chunks for a query, reranked by default when the reranker is enabled.
 
-        No reranking and no generation. k defaults to the configured top_k and may not
-        exceed the configured max_results. doc_type is 'primary', 'meta' or omitted
+        No generation. With reranking, a wider set of candidates is reordered by the reranker
+        model and the best k are returned. rerank false gives raw vector-distance order, which
+        is faster; omitted, the server's configuration decides. k defaults to the configured
+        top_k and may not exceed the configured max_results. doc_type is 'primary', 'meta' or
+        omitted
         (whole corpus).
         """
-        return tools.run_search(context, query, k, doc_type)
+        return tools.run_search(context, query, k, doc_type, rerank)
 
     @server.tool()
     @limited

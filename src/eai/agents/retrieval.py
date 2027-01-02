@@ -1,7 +1,8 @@
 """The multi-agent graph's retrieval: direct, or through the MCP server's `search` tool.
 
-`agent.retrieval` chooses. `search` is plain vector search, so retrieval.mode and the reranker do
-not apply to it; retrieval.top_k and retrieval.doc_type do.
+`agent.retrieval` chooses. `search` is vector search, so retrieval.mode does not apply to it;
+retrieval.top_k, retrieval.doc_type and reranker.enabled do. The server reranks with its own
+reranker.model_name and hybrid_search.candidate_depth.
 """
 
 import json
@@ -28,6 +29,7 @@ def _mcp_retrieve(tool: MCPStreamableHTTPTool, config: AppConfig) -> common.Retr
                 k=config.retrieval.top_k,
                 # "" is the server's "whole corpus"; leaving doc_type out means the same.
                 doc_type=config.retrieval.doc_type or "",
+                rerank=config.reranker.enabled,
             )
         except ToolException as error:
             # The framework's message for a timeout is a tuple of the error and its repr.
