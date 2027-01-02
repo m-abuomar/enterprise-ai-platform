@@ -24,8 +24,8 @@ def _recording(retrieve: Retrieve) -> tuple[Retrieve, dict[tuple[str, str], Chun
     """retrieve, and the passages it returns as they arrive, keyed to drop repeats."""
     found: dict[tuple[str, str], Chunk] = {}
 
-    def record(query: str) -> list[Chunk]:
-        chunks = retrieve(query)
+    async def record(query: str) -> list[Chunk]:
+        chunks = await retrieve(query)
         for chunk in chunks:
             found.setdefault((chunk.source_id, chunk.text), chunk)
         return chunks

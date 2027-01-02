@@ -24,7 +24,7 @@ def test_real_model_searches_and_answers_from_the_result():
     config.agent.model_name = None
     queries = []
 
-    def search(query):
+    async def search(query):
         queries.append(query)
         return PASSAGE
 

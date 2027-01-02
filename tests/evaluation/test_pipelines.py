@@ -21,16 +21,20 @@ def agents(monkeypatch):
 
     def build_retrieve(adapter, config):
         seen["top_k"] = config.retrieval.top_k
-        return passages.__getitem__
+
+        async def retrieve(query):
+            return passages[query]
+
+        return retrieve
 
     async def graph(question, client, retrieve, prompt, temperature, **kwargs):
-        retrieve("first")
-        retrieve("second")
+        await retrieve("first")
+        await retrieve("second")
         return "from the graph"
 
     async def agent(question, client, search, temperature, **kwargs):
-        search("first")
-        search("second")
+        await search("first")
+        await search("second")
         return "from the agent"
 
     monkeypatch.setattr(common, "build_client", lambda config: None)

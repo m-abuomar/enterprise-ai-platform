@@ -152,7 +152,7 @@ class Retriever(Executor):
         steps = []
         for query in plan.queries:
             try:
-                chunks = self._retrieve(query)
+                chunks = await self._retrieve(query)
             except Exception as error:
                 raise AgentError(f"A search failed: {one_line(error)}") from error
             steps.append(StepResult(query, tuple(chunks)))

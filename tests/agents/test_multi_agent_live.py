@@ -31,7 +31,7 @@ def test_real_model_plans_searches_and_answers_from_the_passages():
     config.agent.model_name = None
     queries = []
 
-    def retrieve(query):
+    async def retrieve(query):
         queries.append(query)
         return [PASSAGE]
 

@@ -41,9 +41,9 @@ async def mcp_search(tool: MCPStreamableHTTPTool, query: str, config: AppConfig)
     ]
 
 
-def timed(call):
+async def timed(call):
     start = time.perf_counter()
-    return call(), time.perf_counter() - start
+    return await call, time.perf_counter() - start
 
 
 async def main(mode: str) -> None:
@@ -76,7 +76,7 @@ async def main(mode: str) -> None:
                 continue
             ids = [chunk.id for chunk in chunks]
             for label, retrieve in (("configured", configured), ("plain", plain)):
-                direct, seconds = timed(lambda: retrieve(case.question))
+                direct, seconds = await timed(retrieve(case.question))
                 direct_ids = [chunk.id for chunk in direct]
                 found = any(case.expected_source in chunk.source_id for chunk in direct)
                 print(f"  {label + ':':<11} {len(direct)} passages, {seconds:.2f} s, ", end="")

@@ -38,9 +38,18 @@ def found(query):
     return [chunk(query)]
 
 
+def awaitable(retrieve):
+    async def run_retrieve(query):
+        return retrieve(query)
+
+    return run_retrieve
+
+
 def ask(client, retrieve=found, max_queries=3) -> str:
     return asyncio.run(
-        ask_multi_agent("question", client, retrieve, PromptConfig(), max_queries=max_queries)
+        ask_multi_agent(
+            "question", client, awaitable(retrieve), PromptConfig(), max_queries=max_queries
+        )
     )
 
 
@@ -86,7 +95,9 @@ def test_executor_uses_the_configured_template():
     client = FakeClient('{"queries": ["a"]}', "answer")
     prompt = PromptConfig(template="Use {context} for {question}", source_format="{source}={text}")
 
-    asyncio.run(ask_multi_agent("why", client, lambda q: [chunk("x")], prompt, max_queries=3))
+    asyncio.run(
+        ask_multi_agent("why", client, awaitable(lambda q: [chunk("x")]), prompt, max_queries=3)
+    )
 
     [message] = client.requests[1][0]
     assert message.text == "Use a.md=x for why"
@@ -164,7 +175,9 @@ def test_the_output_limit_reaches_every_model_call(max_tokens):
     client = FakeClient(PLAN, "answer")
 
     asyncio.run(
-        ask_multi_agent("q", client, found, PromptConfig(), max_queries=3, max_tokens=max_tokens)
+        ask_multi_agent(
+            "q", client, awaitable(found), PromptConfig(), max_queries=3, max_tokens=max_tokens
+        )
     )
 
     assert [options.get("max_tokens") for _, options in client.requests] == [max_tokens] * 2
