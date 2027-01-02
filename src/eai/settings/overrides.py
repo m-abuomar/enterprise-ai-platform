@@ -16,6 +16,7 @@ def apply_config_overrides(
     candidate_depth: int | None = None,
     repeats: int | None = None,
     dataset: str | None = None,
+    agent_retrieval: str | None = None,
 ) -> AppConfig:
     """A copy of config with the given values replaced (None = keep the config value).
 
@@ -32,6 +33,7 @@ def apply_config_overrides(
             "retrieval": rebuild(config.retrieval, mode=mode, top_k=top_k),
             "hybrid_search": rebuild(config.hybrid_search, candidate_depth=candidate_depth),
             "reranker": rebuild(config.reranker, enabled=reranker),
+            "agent": rebuild(config.agent, retrieval=agent_retrieval),
             "llm": rebuild(config.llm, keep_alive=keep_alive),
             "evaluation": rebuild(config.evaluation, k=k, repeats=repeats, dataset=dataset),
         }

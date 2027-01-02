@@ -79,3 +79,12 @@ def test_apply_config_overrides_validates_like_a_config_value():
         apply_config_overrides(config_with(), k=0)
     with pytest.raises(ValidationError):
         apply_config_overrides(config_with(), mode="fuzzy")
+
+
+def test_agent_retrieval_is_overridden_without_touching_the_original():
+    config = AppConfig()
+
+    updated = apply_config_overrides(config, agent_retrieval="mcp")
+
+    assert updated.agent.retrieval == "mcp"
+    assert config.agent.retrieval == "direct"
