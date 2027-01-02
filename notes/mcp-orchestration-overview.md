@@ -104,3 +104,60 @@ yet (3.3.5).
 - `multi_agent_ask --retrieval mcp` chooses the path per run; `config.yml` stays `direct`.
 - VM: the `mcp-client` service shares the network of the `mcp` container. The server's Host check
   is unchanged, and the client does not use the server's 700 MB limit. On the VM (2027-01-02) one question was answered this way; the mcp container peaked at 505 MiB with no OOM events.
+
+## Test and debug (3.3.5, 2027-01-02)
+
+### Golden set
+
+Graph pipeline, llama3.2 local, k=5, 9 cases, 3 runs each. Errored attempts were all
+`The model request failed (RemoteProtocolError): Server disconnected without sending a response.`,
+on both paths; the cause is unknown.
+
+| Run | pass/fail/xfail/xpass | Errored attempts | kp | hit | recall | MRR |
+|---|---|---|---|---|---|---|
+| direct, rerank | 6/1/1/1 | 0 | 0.86 | 1.00 | 1.00 | 0.81 |
+| direct, no rerank | 5/2/1/1 | 4 | 0.71 | 0.88 | 0.88 | 0.75 |
+| MCP, no rerank | 5/2/1/1 | 3 | 0.68 | 0.84 | 0.84 | 0.72 |
+| MCP, rerank | 6/1/1/1 | 0 | 0.86 | 1.00 | 1.00 | 0.81 |
+
+- Without reranking, both paths gave the same verdict on all 9 cases. The small gap in the metrics is
+  unexplained: errored attempts are left out of the means, and the planner's queries can differ.
+- `oci-compute-shape` passed with reranking and failed without it, on both paths. The MCP `search`
+  tool therefore reranks now, following `reranker.enabled` (PR #273).
+- With reranking, MCP matched direct on every verdict and metric above.
+
+### Reranking the joined passages, and one query (experiment, not kept)
+
+The passages of all queries were reranked against the question before the executor. On
+`why-rag-exists` (3 runs each): today's order 0 passes (7 to 9 passages), all reranked 0 passes
+(7 passages), reranked top 5 3 passes.
+
+Full golden set, direct, 3 runs each:
+
+| Run | pass/fail/xfail/xpass | Failed or expected to fail |
+|---|---|---|
+| today (`max_queries: 3`) | 6/1/1/1 | `why-rag-exists`, `python-version-local-dev` |
+| reranked top 5 | 6/1/2/0 | `self-attention`, `extra-hosts-host-gateway`, `python-version-local-dev` |
+| `max_queries: 1` | 7/0/2/0 | `extra-hosts-host-gateway`, `python-version-local-dev` |
+
+An `xpass` is a correct answer on a case marked as expected to fail, so today and one query both
+answer 7 of 9, on different cases. The combined rerank is not kept. `max_queries` stays 3 until the
+golden set has questions that need more than one search (3.3.6).
+
+### Connection broken
+
+- Server stopped before a run: `Error: The MCP server at http://127.0.0.1:3001/mcp could not be used:
+  ConnectError: All connection attempts failed`.
+- Server stopped during a run: `Error: A search failed: MCPError: Connection closed`.
+
+### VM
+
+Redeployed from `main` after PR #273. One question through `mcp-client`, limit 240 s:
+
+| Ask | Time | `mcp-client` peak |
+|---|---|---|
+| after `restart mcp` | 186 s | 171.5 MiB |
+| warm | 118 s | 183.5 MiB |
+
+The `mcp` container peaked at 510 MiB of 700 MB, with no OOM events or restarts. `dmesg` holds one
+OOM kill, dated 2026-10-30, in a container that no longer exists.
