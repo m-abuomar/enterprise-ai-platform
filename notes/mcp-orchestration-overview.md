@@ -103,4 +103,4 @@ yet (3.3.5).
   result of an unexpected shape, raise `AgentError`. A failed or timed-out search already did.
 - `multi_agent_ask --retrieval mcp` chooses the path per run; `config.yml` stays `direct`.
 - VM: the `mcp-client` service shares the network of the `mcp` container. The server's Host check
-  is unchanged, and the client does not use the server's 700 MB limit. Not yet run on the VM.
+  is unchanged, and the client does not use the server's 700 MB limit. On the VM (2027-01-02) one question was answered this way; the mcp container peaked at 505 MiB with no OOM events.
