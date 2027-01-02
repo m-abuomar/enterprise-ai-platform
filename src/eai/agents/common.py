@@ -1,6 +1,7 @@
 """What both agents share: the model client, the retrieval, the output limit and the error."""
 
-from collections.abc import Callable
+import asyncio
+from collections.abc import Awaitable, Callable
 
 from agent_framework import BaseChatClient
 
@@ -10,7 +11,7 @@ from eai.rag.query import retrieve_chunks
 from eai.settings import AppConfig
 from eai.vector_db.base import VectorDBAdapter
 
-Retrieve = Callable[[str], list[Chunk]]
+Retrieve = Callable[[str], Awaitable[list[Chunk]]]
 CUT_OFF = (
     "The model's answer was cut off at the output limit (llm.max_tokens sets it for cloudflare)."
 )
@@ -35,10 +36,11 @@ def model_options(temperature: float, max_tokens: int | None) -> dict:
 
 
 def build_retrieve(adapter: VectorDBAdapter, config: AppConfig) -> Retrieve:
-    """The project's retrieval with the settings of config.yml."""
+    """The project's retrieval with the settings of config.yml, run in a worker thread."""
 
-    def retrieve(query: str) -> list[Chunk]:
-        return retrieve_chunks(
+    async def retrieve(query: str) -> list[Chunk]:
+        return await asyncio.to_thread(
+            retrieve_chunks,
             adapter,
             query,
             config.retrieval.mode,

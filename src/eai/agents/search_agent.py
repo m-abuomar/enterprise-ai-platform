@@ -8,7 +8,7 @@ The framework raises neither for a failed tool call nor for a reached step limit
 ask_agent() checks both and raises AgentError.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from agent_framework import Agent, AgentResponse, BaseChatClient, tool
 from agent_framework.exceptions import ChatClientException
@@ -27,7 +27,7 @@ INSTRUCTIONS = (
 )
 TOOL_DESCRIPTION = "Search the project's documents and return the most relevant passages."
 
-Search = Callable[[str], str]
+Search = Callable[[str], Awaitable[str]]
 
 
 def build_search(
@@ -36,8 +36,8 @@ def build_search(
     """The search tool's function; rag_eval passes a retrieve that records the passages."""
     retrieve = retrieve or build_retrieve(adapter, config)
 
-    def search(query: str) -> str:
-        chunks = retrieve(query)
+    async def search(query: str) -> str:
+        chunks = await retrieve(query)
         return format_context([(c.source_id, c.text) for c in chunks], config.llm.prompt)
 
     return search
@@ -87,8 +87,8 @@ async def ask_agent(
     results: list[str] = []
 
     @tool(description=TOOL_DESCRIPTION, approval_mode="never_require")
-    def search_docs(query: str) -> str:
-        result = search(query)
+    async def search_docs(query: str) -> str:
+        result = await search(query)
         results.append(result)
         return result
 

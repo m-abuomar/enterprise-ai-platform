@@ -1,8 +1,18 @@
 """What both agents share: the client for each provider and the output limit."""
 
+import asyncio
+import threading
+
 import pytest
 
-from eai.agents.common import AgentError, build_client, model_options, output_limit
+from eai.agents import common
+from eai.agents.common import (
+    AgentError,
+    build_client,
+    build_retrieve,
+    model_options,
+    output_limit,
+)
 from eai.settings import AppConfig
 
 
@@ -58,3 +68,26 @@ def test_an_unknown_provider_has_no_output_limit():
     config.llm.provider = "other"
 
     assert output_limit(config) is None
+
+
+def test_retrieval_uses_the_settings_and_runs_off_the_event_loop(monkeypatch):
+    seen = {}
+
+    def retrieve_chunks(*args):
+        seen["args"] = args
+        seen["thread"] = threading.current_thread()
+        return ["passage"]
+
+    monkeypatch.setattr(common, "retrieve_chunks", retrieve_chunks)
+    config = AppConfig.model_validate({"retrieval": {"top_k": 2}, "reranker": {"enabled": False}})
+
+    assert asyncio.run(build_retrieve("adapter", config)("q")) == ["passage"]
+    assert seen["args"][:6] == (
+        "adapter",
+        "q",
+        config.retrieval.mode,
+        config.retrieval.doc_type,
+        2,
+        None,
+    )
+    assert seen["thread"] is not threading.main_thread()

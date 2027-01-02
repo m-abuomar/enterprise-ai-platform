@@ -681,6 +681,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 
 - **3.3.1 (Study)**: sources, options and the design are in `notes/mcp-orchestration-overview.md`. PR #267, CI 1252 passed, 8 skipped, 1 xfailed in 390.57 s.
 - **3.3.2 (Lab)**: `labs/agents/mcp_search_prototype.py` calls the MCP `search` tool from code; results are in `notes/mcp-orchestration-overview.md`. PR #268, CI 1252 passed, 8 skipped, 1 xfailed in 407.08 s.
+- **3.3.3 (Build)**: the agents' retrieval is async, so it can also come from the MCP `search` tool.
 
 ## Workflow patterns established (apply going forward)
 

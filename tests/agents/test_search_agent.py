@@ -39,9 +39,18 @@ class FakeClient(FunctionInvocationLayer, BaseChatClient):
         return ChatResponse(messages=[Message(role="assistant", contents=[content])])
 
 
+def awaitable(search):
+    async def run_search(query):
+        return search(query)
+
+    return run_search
+
+
 def ask(tool_turns: int, search=lambda query: f"passage for {query}", max_tool_rounds=3) -> str:
     client = FakeClient(tool_turns)
-    return asyncio.run(ask_agent("question", client, search, max_tool_rounds=max_tool_rounds))
+    return asyncio.run(
+        ask_agent("question", client, awaitable(search), max_tool_rounds=max_tool_rounds)
+    )
 
 
 def test_answers_from_the_search_result():
@@ -115,7 +124,7 @@ def test_the_output_limit_reaches_every_model_call(monkeypatch, max_tokens):
         ask_agent(
             "question",
             FakeClient(1),
-            lambda query: "passage",
+            awaitable(lambda query: "passage"),
             max_tool_rounds=3,
             max_tokens=max_tokens,
         )
@@ -153,7 +162,11 @@ class TimingOutClient(FakeClient):
 
 def test_failed_model_request_raises_without_an_empty_detail():
     with pytest.raises(AgentError, match=r"model request failed \(TimeoutError\)$"):
-        asyncio.run(ask_agent("question", TimingOutClient(0), lambda query: "", max_tool_rounds=3))
+        asyncio.run(
+            ask_agent(
+                "question", TimingOutClient(0), awaitable(lambda query: ""), max_tool_rounds=3
+            )
+        )
 
 
 @pytest.mark.parametrize("provider", ["ollama", "cloudflare"])
@@ -169,7 +182,7 @@ def test_unreachable_model_raises(monkeypatch, provider):
         client.client = client.client.with_options(base_url="http://127.0.0.1:9", max_retries=0)
 
     with pytest.raises(AgentError, match="model request failed"):
-        asyncio.run(ask_agent("question", client, lambda query: "", max_tool_rounds=3))
+        asyncio.run(ask_agent("question", client, awaitable(lambda query: ""), max_tool_rounds=3))
 
 
 class OneCallClient(FakeClient):
@@ -199,7 +212,7 @@ def ask_with_call(name, arguments):
         return "passage"
 
     client = OneCallClient(name, arguments)
-    answer = asyncio.run(ask_agent("question", client, search, max_tool_rounds=3))
+    answer = asyncio.run(ask_agent("question", client, awaitable(search), max_tool_rounds=3))
     return answer, queries
 
 
@@ -236,7 +249,7 @@ def test_search_keeps_other_braces_in_the_source_format(monkeypatch):
     config = AppConfig()
     config.llm.prompt.source_format = '{"file": "{source}"} {text}'
 
-    assert build_search(None, config)("q") == '{"file": "doc.md"} passage {a}'
+    assert asyncio.run(build_search(None, config)("q")) == '{"file": "doc.md"} passage {a}'
 
 
 def test_a_failed_model_request_is_reported_on_one_line():
@@ -245,7 +258,9 @@ def test_a_failed_model_request_is_reported_on_one_line():
             raise ChatClientException("request failed") from OSError("connection\n  refused")
 
     with pytest.raises(AgentError, match=r"\(OSError\): connection refused$"):
-        asyncio.run(ask_agent("question", Refused(0), lambda query: "", max_tool_rounds=3))
+        asyncio.run(
+            ask_agent("question", Refused(0), awaitable(lambda query: ""), max_tool_rounds=3)
+        )
 
 
 def test_an_empty_answer_raises(monkeypatch):
