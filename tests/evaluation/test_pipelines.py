@@ -1,8 +1,10 @@
 """The answer paths of eai.evaluation.pipelines, with fake agents and a fake retrieval."""
 
+from contextlib import asynccontextmanager
+
 import pytest
 
-from eai.agents import common, multi_agent, search_agent
+from eai.agents import common, multi_agent, retrieval, search_agent
 from eai.chunking.chunk import Chunk
 from eai.evaluation import pipelines
 from eai.scripts.rag import rag_eval
@@ -88,3 +90,24 @@ def test_the_pipeline_flag_reaches_the_connection(monkeypatch, pipeline):
 def test_an_unknown_pipeline_is_rejected():
     with pytest.raises(SystemExit):
         rag_eval.build_parser().parse_args(["--pipeline", "other"])
+
+
+def test_the_graph_takes_its_passages_from_the_configured_retrieval(agents, monkeypatch):
+    opened = []
+
+    @asynccontextmanager
+    async def open_retrieve(config, adapter):
+        opened.append(config.agent.retrieval)
+
+        async def through_server(query):
+            return [chunk(f"served {query}")]
+
+        yield through_server
+
+    monkeypatch.setattr(retrieval, "open_retrieve", open_retrieve)
+    config = AppConfig.model_validate({"agent": {"retrieval": "mcp"}})
+
+    answer = pipelines.PIPELINES["graph"](None, config)(config)
+
+    assert answer("q")["contexts"] == ["served first", "served second"]
+    assert opened == ["mcp"]

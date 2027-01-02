@@ -42,6 +42,9 @@ agent:
   model_name: null  # null -> llm.model_name. A name set here also wins over EAI_LLM_MODEL_NAME
   max_tool_rounds: 3  # the run fails when the model uses this many tool rounds (at least 2)
   max_queries: 3  # searches per multi-agent question, the question included (1 to 3)
+  retrieval: direct  # the multi-agent graph's passages: direct | mcp (the MCP server's search tool)
+  mcp_url: http://127.0.0.1:3001/mcp  # used when retrieval is mcp
+  mcp_timeout: 120  # seconds for each request to the MCP server
 
 retrieval:
   top_k: 5
