@@ -679,7 +679,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 
 ## Story 3.3 (Agent orchestration with MCP tools) - IN PROGRESS
 
-- **3.3.1 (Study)**: sources, options and the design are in `notes/mcp-orchestration-overview.md`.
+- **3.3.1 (Study)**: sources, options and the design are in `notes/mcp-orchestration-overview.md`. PR #267, CI 1252 passed, 8 skipped, 1 xfailed in 390.57 s.
 
 ## Workflow patterns established (apply going forward)
 
