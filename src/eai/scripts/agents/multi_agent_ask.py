@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import logging
 import sys
 
 from eai.agents.common import AgentError, build_client, output_limit
@@ -29,11 +30,21 @@ async def _ask(question: str, config: AppConfig, adapter: VectorDBAdapter | None
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Ask the multi-agent graph a question.")
     parser.add_argument("--question", required=True)
+    parser.add_argument(
+        "--retrieval",
+        choices=["direct", "mcp"],
+        help="Where the passages come from. Defaults to agent.retrieval in config.yml.",
+    )
     args = parser.parse_args(argv)
+    # After a lost connection the framework also warns that it could not close it; the error
+    # line below is the report.
+    logging.getLogger("agent_framework").setLevel(logging.ERROR)
 
     try:
         with setup_step("load the configuration"):
             config = AppConfig.load()
+        if args.retrieval:
+            config.agent.retrieval = args.retrieval
         adapter = None
         # Through MCP the server searches, so no database or model is loaded here.
         if config.agent.retrieval == "direct":

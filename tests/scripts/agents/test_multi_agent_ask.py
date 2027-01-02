@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 import pytest
@@ -89,3 +90,44 @@ def test_through_mcp_no_database_is_connected(monkeypatch, capsys):
 
     assert capsys.readouterr().out == "answer\n"
     assert opened == [None]
+
+
+def test_the_retrieval_option_wins_over_the_config(monkeypatch, capsys):
+    patch(monkeypatch, Adapter(ValueError("must not connect")))
+    seen = []
+
+    @asynccontextmanager
+    async def open_retrieve(config, adapter):
+        seen.append((config.agent.retrieval, adapter))
+        yield None
+
+    monkeypatch.setattr(multi_agent_ask, "open_retrieve", open_retrieve)
+
+    multi_agent_ask.main(["--question", "q", "--retrieval", "mcp"])
+
+    assert capsys.readouterr().out == "answer\n"
+    assert seen == [("mcp", None)]
+
+
+def test_an_unreachable_mcp_server_exits_with_one_line(monkeypatch):
+    patch(monkeypatch, Adapter())
+
+    @asynccontextmanager
+    async def open_retrieve(config, adapter):
+        raise AgentError("The MCP server could not be used.")
+        yield
+
+    monkeypatch.setattr(multi_agent_ask, "open_retrieve", open_retrieve)
+
+    with pytest.raises(SystemExit, match="^Error: The MCP server could not be used.$"):
+        multi_agent_ask.main(["--question", "q", "--retrieval", "mcp"])
+
+
+def test_framework_warnings_do_not_add_lines_to_the_output(monkeypatch):
+    patch(monkeypatch, Adapter())
+    logger = logging.getLogger("agent_framework")
+    monkeypatch.setattr(logger, "level", logging.NOTSET)
+
+    multi_agent_ask.main(["--question", "q"])
+
+    assert logger.level == logging.ERROR

@@ -11,9 +11,10 @@ VM_ASKS = {
     "deploy-rag-query": "eai.scripts.rag.rag_query",
     "deploy-agent-ask": "eai.scripts.agents.agent_ask",
     "deploy-multi-agent-ask": "eai.scripts.agents.multi_agent_ask",
+    "deploy-multi-agent-mcp-ask": "eai.scripts.agents.multi_agent_ask",
     "deploy-mcp-ask": "eai.mcp.client",
 }
-TARGETS = [*VM_ASKS, "smoke"]
+TARGETS = [*VM_ASKS, "multi-agent-mcp-ask", "smoke"]
 
 
 @pytest.mark.parametrize(("target", "module"), VM_ASKS.items())
@@ -31,6 +32,19 @@ def test_mcp_ask_uses_the_running_server():
 
     assert re.search(r"\bexec -T mcp\b", recipe)
     assert "--url http://127.0.0.1:3001/mcp" in recipe
+
+
+@pytest.mark.parametrize("target", ["multi-agent-mcp-ask", "deploy-multi-agent-mcp-ask"])
+def test_the_mcp_asks_choose_mcp_retrieval(target):
+    _, recipe = rule(target)
+
+    assert "--retrieval mcp" in recipe
+
+
+def test_the_vm_mcp_ask_runs_in_the_client_service():
+    _, recipe = rule("deploy-multi-agent-mcp-ask")
+
+    assert re.search(r"run --rm -T mcp-client\b", recipe)
 
 
 def test_the_old_name_is_gone():

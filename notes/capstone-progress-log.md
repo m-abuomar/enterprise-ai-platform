@@ -802,3 +802,4 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
   host-wide `docker system df` differ, and `capstone_docs` chunk counts (607, 609, 634, 660, 676)
   are different index states. Found in Story 1.7.6.
 - **A smoke check that never loads a model can pass while a real query fails** - the VM check passed with offline mode on, but the first query failed loading the reranker, which had not been cached. The check now loads the reranker and builds the embedding provider, and was shown to fail with a model name that is not cached. Found in Story 1.8.7.
+- **3.3.4 (Build)**: an MCP server that cannot be used or an unexpected search result ends in one error line; `make multi-agent-mcp-ask` and `deploy-multi-agent-mcp-ask` (a `mcp-client` service on the server's network) run the MCP path.

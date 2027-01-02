@@ -1,4 +1,4 @@
-.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-rag-query deploy-agent-ask deploy-multi-agent-ask deploy-mcp-ask smoke deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask multi-agent-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
+.PHONY: help build up up-dbs down logs ps clean check-mount shell venv test test-fast check-ollama check-chroma check-qdrant check-pgvector rag-demo rag-query rag-eval compare-dbs persistence-check reset-db measure-chunking oci-plan oci-apply oci-output oci-verify compute-output compute-ssh azure-plan azure-apply azure-output deploy-bootstrap deploy-image deploy-sync deploy-up deploy-index deploy-cache-fill deploy-rag-query deploy-agent-ask deploy-multi-agent-ask deploy-multi-agent-mcp-ask deploy-mcp-ask smoke deploy-status deploy-down deploy-stack deploy-smoke vm-launch vm-terminate vm-ip vm-env mcp-hello-server mcp-hello-client mcp-inspect mcp-server mcp-ask mcp-resources mcp-end-to-end agent-ask multi-agent-ask multi-agent-mcp-ask hf-cache-fill deploy-mcp-up deploy-mcp-down
 .DEFAULT_GOAL := help
 help:
 	@echo "Available targets:"
@@ -24,6 +24,7 @@ help:
 	@echo "  rag-query     - Ask a question (usage: make rag-query QUESTION=\"...\" [K=5] [DOC_TYPE=primary|meta] [MODE=vector|keyword|hybrid|all] [RERANK=true|false])"
 	@echo "  agent-ask     - Ask the agent a question; it calls the search itself (usage: make agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
 	@echo "  multi-agent-ask - Ask the planner, retriever and executor (usage: make multi-agent-ask QUESTION=\"...\"; needs make up and the model in config.yml)"
+	@echo "  multi-agent-mcp-ask - multi-agent-ask with the passages from the MCP server (usage: make multi-agent-mcp-ask QUESTION=\"...\"; first run make mcp-server MCP_TRANSPORT=streamable-http in another terminal)"
 	@echo "  rag-eval      - Evaluate the pipeline on the golden set (usage: make rag-eval [ARGS=\"--compare\"] or [ARGS=\"--pipeline plain|agent|graph\"])"
 	@echo "  compare-dbs   - Compare retrieval across all three vector DBs"
 	@echo "  persistence-check - Prove the Chroma volume survives a container recreate"
@@ -48,6 +49,7 @@ help:
 	@echo "  deploy-rag-query - Ask a question on the VM (usage: make deploy-rag-query QUESTION='...')"
 	@echo "  deploy-agent-ask - Ask the agent on the VM (usage: make deploy-agent-ask QUESTION='...')"
 	@echo "  deploy-multi-agent-ask - Ask the planner, retriever and executor on the VM (usage: make deploy-multi-agent-ask QUESTION='...')"
+	@echo "  deploy-multi-agent-mcp-ask - deploy-multi-agent-ask with the passages from the MCP server (usage: make deploy-multi-agent-mcp-ask QUESTION='...'; needs make deploy-mcp-up)"
 	@echo "  deploy-mcp-ask - Ask the running MCP server on the VM (usage: make deploy-mcp-ask QUESTION='...'; needs make deploy-mcp-up)"
 	@echo "  deploy-status - Show VM containers, memory, swap and disk"
 	@echo "  deploy-smoke  - Health check on the VM: Chroma, index, LLM call, agents, MCP server if started, memory"
@@ -134,6 +136,13 @@ multi-agent-ask:
 	fi
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)"
+multi-agent-mcp-ask:
+	@if [ -z "$(QUESTION)" ]; then \
+		echo "Error: QUESTION not set. Usage: make multi-agent-mcp-ask QUESTION=\"your question\""; \
+		exit 1; \
+	fi
+	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
+		app python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)" --retrieval mcp
 rag-eval:
 	@docker compose exec -e HF_HUB_DISABLE_PROGRESS_BARS=1 -e HF_HUB_VERBOSITY=error -e TRANSFORMERS_VERBOSITY=error \
 		app python -m eai.scripts.rag.rag_eval $(ARGS)
@@ -245,6 +254,10 @@ deploy-agent-ask:
 deploy-multi-agent-ask:
 	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-multi-agent-ask QUESTION="your question" (no quotes inside the question)'; exit 1; fi
 	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T app python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)"'
+
+deploy-multi-agent-mcp-ask:
+	@if [ -z "$(QUESTION)" ]; then echo 'Error: QUESTION not set. Usage: make deploy-multi-agent-mcp-ask QUESTION="your question" (no quotes inside the question)'; exit 1; fi
+	$(VM_SSH) '$(VM_COMPOSE) --profile cli run --rm -T mcp-client python -m eai.scripts.agents.multi_agent_ask --question "$(QUESTION)" --retrieval mcp'
 
 # Runs the client inside the running mcp container, so no tunnel is needed.
 deploy-mcp-ask:
