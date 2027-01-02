@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- The MCP `search` tool reranks by default, as `reranker.enabled` says, and takes `rerank` to turn it on or off; the multi-agent graph sends its own setting; `rag-eval --retrieval mcp` now accepts `--rerank` (3.3.5)
 - `make rag-eval ARGS="--pipeline graph --retrieval mcp"` runs the golden set through the MCP server without editing `config.yml`; the run is labelled and recorded as vector search without the reranker, and settings the server does not have are errors (3.3.5)
 - `make multi-agent-mcp-ask` and `deploy-multi-agent-mcp-ask` (with `multi_agent_ask --retrieval mcp`) ask the multi-agent graph with the passages from the MCP server; on the VM it runs in a new `mcp-client` service. An MCP server that cannot be used or an unexpected search result is one error line (3.3.4)
 - `agent.retrieval: mcp`, `agent.mcp_url` and `agent.mcp_timeout` in `config.yml`: the multi-agent graph gets its passages from the MCP server's `search` tool; `direct` stays the default (3.3.3)

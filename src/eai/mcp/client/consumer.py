@@ -141,7 +141,8 @@ async def run_question(
 
     hits: list[dict] = []
     if with_hits:
-        searched = await _call(session, SEARCH_TOOL, {"query": question, **options}, search_timeout)
+        arguments = {"query": question, "rerank": False, **options}
+        searched = await _call(session, SEARCH_TOOL, arguments, search_timeout)
         found = _structured(SEARCH_TOOL, searched).get("result")
         if not isinstance(found, list):
             raise UnexpectedResult("search returned no result list")

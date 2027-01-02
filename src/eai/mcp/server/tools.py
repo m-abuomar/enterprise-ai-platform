@@ -14,6 +14,7 @@ from typing import TypedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from eai.chunking.chunk import Chunk
 from eai.llm.answer_check import answer_problem
 from eai.loaders.doc_type import doc_type_problem
 from eai.mcp.server.failures import readable_errors
@@ -80,11 +81,34 @@ def tool_errors() -> contextlib.AbstractContextManager[None]:
     return readable_errors(ToolError)
 
 
-def run_search(context, query: str, k: int | None, doc_type: str | None) -> list[Hit]:
-    """Nearest chunks for a query, in raw vector-distance order (no reranking).
+def _rerank_hits(context, query: str, hits: list[Hit], top_n: int) -> list[Hit]:
+    """The top_n hits in the order the configured cross-encoder gives them."""
+    if not hits:
+        return []
+    chunks = [
+        Chunk.from_stored(
+            hit["id"],
+            hit["text"],
+            {key: hit[key] for key in ("source", "chunk_index", "doc_type")},
+        )
+        for hit in hits
+    ]
+    hit_of = {id(chunk): hit for chunk, hit in zip(chunks, hits, strict=True)}
+    model = context.config.reranker.model_name
+    ranked = context.pipeline.rerank(query, chunks, model, top_n=top_n)
+    return [hit_of[id(chunk)] for chunk in ranked]
+
+
+def run_search(
+    context, query: str, k: int | None, doc_type: str | None, rerank: bool | None = None
+) -> list[Hit]:
+    """Nearest chunks for a query; rerank None means the configured reranker.enabled.
 
     k defaults to config.retrieval.top_k. A k outside 1..max_results is rejected by the
-    adapter itself, and the message reaches the client through tool_errors().
+    adapter itself, and the message reaches the client through tool_errors(). Without
+    reranking the order is the raw vector distance. With it, hybrid_search.candidate_depth
+    chunks are fetched and the best k of them returned in the reranker's order, as the direct
+    retrieval does in vector mode.
     """
     if not query or not query.strip():
         raise ToolError("query must not be empty")
@@ -94,9 +118,14 @@ def run_search(context, query: str, k: int | None, doc_type: str | None) -> list
         adapter = context.adapter
         if adapter.count() == 0:
             raise ToolError("the collection is empty")
-        limit = context.config.retrieval.top_k if k is None else k
-        result = adapter.query(query, k=limit, doc_type=doc_type)
-        return flatten_query_result(result)
+        config = context.config
+        top_k = config.retrieval.top_k if k is None else k
+        if not (config.reranker.enabled if rerank is None else rerank):
+            return flatten_query_result(adapter.query(query, k=top_k, doc_type=doc_type))
+        # A k the adapter would reject is passed on, so the error is the same without reranking.
+        depth = max(config.hybrid_search.candidate_depth, top_k) if top_k >= 1 else top_k
+        result = adapter.query(query, k=depth, doc_type=doc_type)
+        return _rerank_hits(context, query, flatten_query_result(result), top_k)
 
 
 def run_ask(context, question: str, k: int | None, doc_type: str | None) -> AskResult:

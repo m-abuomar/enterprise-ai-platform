@@ -507,9 +507,9 @@ per question. `agent.max_queries` in `config.yml` limits the searches, the quest
 `agent.retrieval: mcp` in `config.yml` takes the passages from the MCP server's `search` tool at
 `agent.mcp_url` instead of searching directly (`direct`, the default), waiting up to
 `agent.mcp_timeout` seconds for each request. Start the server first, in a
-second terminal: `make mcp-server MCP_TRANSPORT=streamable-http`. `search` is plain vector search,
-so `retrieval.mode` and the reranker do not apply. It works with the local stack only; the VM is
-not wired up yet. An
+second terminal: `make mcp-server MCP_TRANSPORT=streamable-http`. `search` is vector search, so
+`retrieval.mode` does not apply; `reranker.enabled` does, and the server reranks. On the VM use
+`make deploy-multi-agent-mcp-ask`. An
 invalid plan, a failed model request or search, no passages, an empty
 answer or one that only names source files end in an error.
 `make rag-eval ARGS="--pipeline graph"` scores its answers on the golden set. The design and the
@@ -796,7 +796,7 @@ Offline mode: `--offline` (`make mcp-server MCP_OFFLINE=true`) loads the embedde
 
 | Tool | Inputs | Returns |
 |---|---|---|
-| `search` | `query`; optional `k`, `doc_type` | one entry per chunk: `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`, in raw distance order |
+| `search` | `query`; optional `k`, `doc_type`, `rerank` | one entry per chunk: `id`, `source`, `chunk_index`, `doc_type`, `text`, `distance`, in the reranker's order when `reranker.enabled` or `rerank` is true, else in raw distance order |
 | `ask` | `question`; optional `k`, `doc_type` | `answer`, `sources`, `contexts` from the RAG pipeline (reranked when enabled in config; slow: 49 to 130 s in the runs recorded) |
 
 `doc_type` is `primary`, `meta` or omitted (whole corpus); an empty string counts as omitted (tools only; the resource URIs are unchanged); `k` is 1 to `retrieval.max_results` (default 50). Mode and reranker stay in `config.yml`.

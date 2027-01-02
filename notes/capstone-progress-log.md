@@ -683,7 +683,7 @@ Sprint 9 (with Stories 2.4 and 2.5). Sub-tasks 2.3.1 to 2.3.4 were merged as PRs
 - **3.3.2 (Lab)**: `labs/agents/mcp_search_prototype.py` calls the MCP `search` tool from code; results are in `notes/mcp-orchestration-overview.md`. PR #268, CI 1252 passed, 8 skipped, 1 xfailed in 407.08 s.
 - **3.3.3 (Build)**: the agents' retrieval is async, so it can also come from the MCP `search` tool. PR #269, CI 1253 passed, 8 skipped, 1 xfailed in 395.87 s. `agent.retrieval: mcp` takes the graph's passages from the MCP server. PR #270, CI 1265 passed, 8 skipped, 1 xfailed in 441.13 s.
 - **3.3.4 (Build)**: an MCP server that cannot be used or an unexpected search result ends in one error line; `make multi-agent-mcp-ask` and `deploy-multi-agent-mcp-ask` (a `mcp-client` service on the server's network) run the MCP path. PR #271, CI 1285 passed, 8 skipped, 1 xfailed in 553.48 s.
-- **3.3.5 (Test and debug)**: `rag-eval` takes `--retrieval direct|mcp`, so an MCP run needs no edit of `config.yml`.
+- **3.3.5 (Test and debug)**: `rag-eval` takes `--retrieval direct|mcp`, so an MCP run needs no edit of `config.yml`. PR #272, CI 1296 passed, 8 skipped, 1 xfailed in 337.59 s. The MCP `search` tool reranks by default, and the graph's MCP retrieval follows `reranker.enabled`.
 
 ## Workflow patterns established (apply going forward)
 

@@ -73,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--retrieval",
         choices=["direct", "mcp"],
         help="Where the graph's passages come from. Defaults to agent.retrieval in config.yml. "
-        "mcp needs --pipeline graph and is always plain vector search without the reranker.",
+        "mcp needs --pipeline graph and is always vector search.",
     )
     parser.add_argument(
         "--mode",
@@ -146,14 +146,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _mcp_settings(args: argparse.Namespace) -> tuple[list[str], str]:
-    """The only mode and reranker setting of the server's search; other flags are errors."""
-    if args.compare or args.rerank in ("on", "both") or set(args.modes or ()) - {"vector"}:
+def _mcp_modes(args: argparse.Namespace) -> list[str]:
+    """The only mode of the server's search; flags asking for another are errors."""
+    if args.compare or set(args.modes or ()) - {"vector"}:
         raise EvaluationError(
-            "retrieval through MCP is vector search without the reranker: "
-            "leave out --compare, --rerank on|both and any --mode but vector"
+            "retrieval through MCP is vector search: leave out --compare and any --mode but vector"
         )
-    return ["vector"], "off"
+    return ["vector"]
 
 
 def connect(config: AppConfig, pipeline: str = "plain"):
@@ -207,12 +206,12 @@ def main(
         return 2
     started_at = datetime.now(UTC)
     try:
-        modes, rerank = args.modes, args.rerank
+        modes = args.modes
         # Only the graph follows agent.retrieval.
         if args.pipeline == "graph" and config.agent.retrieval == "mcp":
-            modes, rerank = _mcp_settings(args)
+            modes = _mcp_modes(args)
         combinations, skipped = resolve_combinations(
-            config, modes=modes, rerank=rerank, compare=args.compare
+            config, modes=modes, rerank=args.rerank, compare=args.compare
         )
         dataset = resolve_dataset_path(config)
         cases = load_golden_set(dataset)
