@@ -70,6 +70,28 @@ signature, not with the project's server.
 - The server runs one `search` at a time, and its first call waits for the set-up. Is 120 s enough
   on the VM?
 
+## Lab results (3.3.2)
+
+Run locally on 2027-01-02 with `labs/agents/mcp_search_prototype.py` against the project's server,
+the 9 golden set questions, one run.
+
+- The framework client connected (0.81 s and 0.65 s) and listed only `search`. The framework MCP
+  tool is confirmed as the client.
+- The real `search` result was read the same way as the stand-in's.
+- `k` and `doc_type` from the config reach the server: `search` returned the same 5 passages in the
+  same order as direct vector search without reranking, on 9 of 9 questions.
+- Against the configured direct retrieval (with reranking), the shared passages of 5 were
+  4, 4, 2, 4, 4, 2, 1, 1 and 2, in the order of the golden set. The order differed on all 9.
+- The expected source was found on 8 of 9 by all three. `python-version-local-dev` missed in all.
+- MCP search: 1.11 s for the first call, then 0.03 to 0.06 s.
+- Configured direct retrieval: 12.66 s for the first call (it loads the reranker), then 1.49 to
+  2.55 s.
+- Peak memory of the client process: 92 MiB calling only MCP; 856 MiB in compare mode, which also
+  loads the models for the direct searches. The server's memory was not measured.
+
+The design stands. Without reranking the passages differ; the effect on the answers is not measured
+yet (3.3.5).
+
 ## Leads
 
 - Some of the added ask commands and scripts print extra lines besides the answer, which is not
