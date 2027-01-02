@@ -85,3 +85,21 @@ def test_the_app_service_stays_a_one_off_cli_service():
 
     assert app["profiles"] == ["cli"]
     assert app["restart"] == "no"
+
+
+def test_the_mcp_client_is_a_one_off_service_on_the_server_network():
+    client = load_services()["mcp-client"]
+
+    assert client["profiles"] == ["cli"]
+    assert client["restart"] == "no"
+    assert client["network_mode"] == "service:mcp"
+    assert client["depends_on"]["mcp"]["condition"] == "service_healthy"
+    assert "ports" not in client
+    assert "extra_hosts" not in client
+
+
+def test_the_mcp_client_uses_the_app_image_and_the_same_environment():
+    services = load_services()
+
+    assert services["mcp-client"]["image"] == services["app"]["image"]
+    assert services["mcp-client"]["environment"] == services["app"]["environment"]

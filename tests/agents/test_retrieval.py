@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import socket
 
 import pytest
 from agent_framework import Content
+from agent_framework.exceptions import ToolException, ToolExecutionException
 
 from eai.agents import common, retrieval
 from eai.chunking.chunk import Chunk
@@ -115,6 +117,85 @@ def test_a_hit_becomes_a_chunk(tools):
         "guide.md:3", "passage", {"source": "guide.md", "chunk_index": 3, "doc_type": "primary"}
     )
     assert (chunk.source_id, chunk.chunk_index) == ("guide.md", 3)
+
+
+def failing_tool(monkeypatch, *, connect=None, result=None):
+    class Failing(FakeTool):
+        async def __aenter__(self):
+            if connect:
+                raise connect
+            return self
+
+        async def call_tool(self, name, **arguments):
+            return result
+
+    FakeTool.made = []
+    monkeypatch.setattr(retrieval, "MCPStreamableHTTPTool", Failing)
+
+
+@pytest.mark.parametrize(
+    ("cause", "shown"),
+    [
+        (ConnectionError("All connection\nattempts failed"), "ConnectionError: All connection"),
+        (ExceptionGroup("tasks", [TimeoutError("initialize timed out")]), "TimeoutError: init"),  # noqa: F821
+        (None, "ToolException: Failed to create"),
+    ],
+)
+def test_a_server_that_cannot_be_used_is_one_agent_error(monkeypatch, cause, shown):
+    error = ToolException("Failed to create MCP session")
+    error.__cause__ = cause
+    failing_tool(monkeypatch, connect=error)
+
+    with pytest.raises(common.AgentError) as raised:
+        search(mcp_config(), "q")
+
+    message = str(raised.value)
+    assert message.startswith("The MCP server at http://127.0.0.1:3001/mcp could not be used: ")
+    assert shown in message
+    assert "\n" not in message
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        [],
+        [Content.from_text("not json")],
+        [Content.from_text('{"other": []}')],
+        [Content.from_text('{"result": [{"nope": 1}]}')],
+    ],
+)
+def test_an_unexpected_search_result_is_an_agent_error(monkeypatch, result):
+    failing_tool(monkeypatch, result=result)
+
+    with pytest.raises(common.AgentError, match="returned an unexpected result"):
+        search(mcp_config(), "q")
+
+
+def test_a_failed_search_names_the_cause_once(monkeypatch):
+    error = ToolExecutionException("('timed out', MCPError(...))")
+    error.__cause__ = TimeoutError("Request 'tools/call' timed out")
+
+    class Failing(FakeTool):
+        async def call_tool(self, name, **arguments):
+            raise error
+
+    FakeTool.made = []
+    monkeypatch.setattr(retrieval, "MCPStreamableHTTPTool", Failing)
+
+    with pytest.raises(common.AgentError) as raised:
+        search(mcp_config(), "q")
+
+    assert str(raised.value) == "TimeoutError: Request 'tools/call' timed out"
+
+
+def test_a_server_that_is_not_listening_is_reported():
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        config = mcp_config()
+        config.agent.mcp_url = f"http://127.0.0.1:{unused.getsockname()[1]}/mcp"
+
+        with pytest.raises(common.AgentError, match="could not be used: ConnectError"):
+            search(config, "q")
 
 
 def test_an_unknown_retrieval_setting_is_rejected():

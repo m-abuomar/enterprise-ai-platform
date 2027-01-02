@@ -52,6 +52,20 @@ services:
       - "host.docker.internal:host-gateway"
     volumes: *app-volumes
 
+  # The multi-agent graph with its passages from the mcp service (Story 3.3.4). It shares that
+  # container's network, so the server is 127.0.0.1 and passes the server's Host check, and it
+  # has its own memory limit. Compose does not allow extra_hosts here.
+  mcp-client:
+    image: eai-app:prod
+    profiles: [cli]
+    restart: "no"
+    mem_limit: 700m
+    network_mode: "service:mcp"
+    depends_on:
+      mcp:
+        condition: service_healthy
+    environment: *app-environment
+
   # MCP server over streamable HTTP. No profile, so `up -d mcp` and `down` manage it.
   # mem_limit 700m: the value measured in Stories 2.6.2 and 2.6.4 (four runs, no OOM kill, RAM
   # peak up to 508 MiB, swap up to 425 MiB). It caps RAM and swap separately.

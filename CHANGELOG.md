@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `make multi-agent-mcp-ask` and `deploy-multi-agent-mcp-ask` (with `multi_agent_ask --retrieval mcp`) ask the multi-agent graph with the passages from the MCP server; on the VM it runs in a new `mcp-client` service. An MCP server that cannot be used or an unexpected search result is one error line (3.3.4)
 - `agent.retrieval: mcp`, `agent.mcp_url` and `agent.mcp_timeout` in `config.yml`: the multi-agent graph gets its passages from the MCP server's `search` tool; `direct` stays the default (3.3.3)
 - CI runs `ruff check` and `ruff format --check`, and builds the production image (3.2.7)
 - `make deploy-smoke` also checks that the agents build and, when it has been started, that the MCP server is healthy and lists its resources (3.2.6)

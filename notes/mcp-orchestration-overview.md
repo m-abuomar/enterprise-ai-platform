@@ -96,3 +96,11 @@ yet (3.3.5).
 
 - Some of the added ask commands and scripts print extra lines besides the answer, which is not
   consistent with `rag_query`. Find which ones and what they print, then make them consistent.
+
+## Failures and the VM (3.3.4)
+
+- A server that cannot be reached, refuses the connection or times out at connect, and a search
+  result of an unexpected shape, raise `AgentError`. A failed or timed-out search already did.
+- `multi_agent_ask --retrieval mcp` chooses the path per run; `config.yml` stays `direct`.
+- VM: the `mcp-client` service shares the network of the `mcp` container. The server's Host check
+  is unchanged, and the client does not use the server's 700 MB limit. On the VM (2027-01-02) one question was answered this way; the mcp container peaked at 505 MiB with no OOM events.
