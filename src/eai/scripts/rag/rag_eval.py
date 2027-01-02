@@ -8,6 +8,7 @@ clear message if the index is empty.
     make rag-eval                          # production config, one run
     make rag-eval ARGS="--compare"         # every valid mode x reranker combination
     make rag-eval ARGS="--pipeline graph"  # the multi-agent graph; "agent" is the single agent
+    make rag-eval ARGS="--pipeline graph --retrieval mcp"  # needs the MCP server running
     make rag-eval ARGS="--repeats 3 --strict --output eval/baselines/baseline.json"
 """
 
@@ -67,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="plain",
         help="What answers the questions: the plain query (default), the single agent or "
         "the multi-agent graph.",
+    )
+    parser.add_argument(
+        "--retrieval",
+        choices=["direct", "mcp"],
+        help="Where the graph's passages come from. Defaults to agent.retrieval in config.yml. "
+        "mcp needs --pipeline graph and is always plain vector search without the reranker.",
     )
     parser.add_argument(
         "--mode",
@@ -139,6 +146,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _mcp_settings(args: argparse.Namespace) -> tuple[list[str], str]:
+    """The only mode and reranker setting of the server's search; other flags are errors."""
+    if args.compare or args.rerank in ("on", "both") or set(args.modes or ()) - {"vector"}:
+        raise EvaluationError(
+            "retrieval through MCP is vector search without the reranker: "
+            "leave out --compare, --rerank on|both and any --mode but vector"
+        )
+    return ["vector"], "off"
+
+
 def connect(config: AppConfig, pipeline: str = "plain"):
     """Build the live adapter and a per-config answer function (heavy imports stay here)."""
     from eai.vector_db.connect import VectorDBConnectionError, connect_from_config
@@ -168,6 +185,8 @@ def main(
     args = parser.parse_args(argv)
     if args.compare and (args.modes or args.rerank):
         parser.error("--compare already covers every mode and reranker setting")
+    if args.retrieval == "mcp" and args.pipeline != "graph":
+        parser.error("--retrieval mcp needs --pipeline graph")
     if args.output is not None and args.no_output:
         parser.error("--output and --no-output cannot be combined")
 
@@ -181,14 +200,19 @@ def main(
                 candidate_depth=args.candidate_depth,
                 repeats=args.repeats,
                 dataset=args.dataset,
+                agent_retrieval=args.retrieval,
             )
     except SetupError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     started_at = datetime.now(UTC)
     try:
+        modes, rerank = args.modes, args.rerank
+        # Only the graph follows agent.retrieval.
+        if args.pipeline == "graph" and config.agent.retrieval == "mcp":
+            modes, rerank = _mcp_settings(args)
         combinations, skipped = resolve_combinations(
-            config, modes=args.modes, rerank=args.rerank, compare=args.compare
+            config, modes=modes, rerank=rerank, compare=args.compare
         )
         dataset = resolve_dataset_path(config)
         cases = load_golden_set(dataset)

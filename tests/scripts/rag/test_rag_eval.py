@@ -297,3 +297,80 @@ def test_default_output_goes_to_the_results_dir(tmp_path, monkeypatch, capsys):
     written = list((tmp_path / "results").glob("*-t.json"))
     assert len(written) == 1
     assert RESULTS_DIR.name == "results"
+
+
+# --- retrieval through MCP ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("flags", "agent"),
+    [(["--retrieval", "mcp"], {}), ([], {"retrieval": "mcp"})],
+    ids=["flag", "config"],
+)
+def test_mcp_retrieval_is_labelled_and_recorded_as_vector_without_rerank(tmp_path, flags, agent):
+    out = tmp_path / "results.json"
+    seen = []
+
+    code = main(
+        ["--pipeline", "graph", "--output", str(out), *flags],
+        connect_fn=make_connect(always(GOOD), seen=seen),
+        config=make_config(tmp_path, agent=agent),
+    )
+
+    payload = json.loads(out.read_text())
+    assert code == 0
+    assert seen[0].agent.retrieval == "mcp"
+    assert payload["config"]["agent"]["retrieval"] == "mcp"
+    assert payload["runs"][0]["combination"]["label"] == "vector/no-rerank"
+
+
+def test_the_retrieval_flag_overrides_the_config(tmp_path):
+    seen = []
+
+    main(
+        ["--pipeline", "graph", "--retrieval", "direct", "--rerank", "on", "--no-output"],
+        connect_fn=make_connect(always(GOOD), seen=seen),
+        config=make_config(tmp_path, agent={"retrieval": "mcp"}),
+    )
+
+    assert seen[0].agent.retrieval == "direct"
+
+
+@pytest.mark.parametrize("pipeline", ["plain", "agent"])
+def test_mcp_retrieval_needs_the_graph(tmp_path, pipeline):
+    with pytest.raises(SystemExit):
+        main(
+            ["--pipeline", pipeline, "--retrieval", "mcp", "--no-output"],
+            connect_fn=make_connect(always(GOOD)),
+            config=make_config(tmp_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [["--compare"], ["--rerank", "on"], ["--rerank", "both"], ["--mode", "hybrid"]],
+)
+def test_mcp_retrieval_rejects_settings_the_server_does_not_have(tmp_path, capsys, flags):
+    seen = []
+
+    code = main(
+        ["--pipeline", "graph", "--retrieval", "mcp", "--no-output", *flags],
+        connect_fn=make_connect(always(GOOD), seen=seen),
+        config=make_config(tmp_path),
+    )
+
+    assert code == 2
+    assert not seen
+    assert "without the reranker" in capsys.readouterr().err
+
+
+def test_the_other_pipelines_ignore_agent_retrieval_in_the_config(tmp_path):
+    out = tmp_path / "results.json"
+
+    main(
+        ["--rerank", "on", "--output", str(out)],
+        connect_fn=make_connect(always(GOOD)),
+        config=make_config(tmp_path, agent={"retrieval": "mcp"}),
+    )
+
+    assert json.loads(out.read_text())["runs"][0]["combination"]["label"] == "vector/rerank"
