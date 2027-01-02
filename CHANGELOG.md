@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `agent.retrieval: mcp`, `agent.mcp_url` and `agent.mcp_timeout` in `config.yml`: the multi-agent graph gets its passages from the MCP server's `search` tool; `direct` stays the default (3.3.3)
 - CI runs `ruff check` and `ruff format --check`, and builds the production image (3.2.7)
 - `make deploy-smoke` also checks that the agents build and, when it has been started, that the MCP server is healthy and lists its resources (3.2.6)
 - `make deploy-agent-ask`, `deploy-multi-agent-ask` and `deploy-mcp-ask` ask on the VM, and `make smoke` checks the local stack with the same checks as the VM smoke test (3.2.6)

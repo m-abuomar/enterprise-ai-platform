@@ -80,26 +80,29 @@ def _agent(adapter: VectorDBAdapter, config: AppConfig) -> Callable[[AppConfig],
 
 
 def _graph(adapter: VectorDBAdapter, config: AppConfig) -> Callable[[AppConfig], AnswerFn]:
-    from eai.agents.common import build_client, build_retrieve, output_limit
+    from eai.agents.common import build_client, output_limit
     from eai.agents.multi_agent import ask_multi_agent
+    from eai.agents.retrieval import open_retrieve
 
     build_client(config)  # fail at set-up, not once per case
 
     def answer_for(run_config: AppConfig) -> AnswerFn:
-        def answer(question: str) -> dict[str, Any]:
-            retrieve, found = _recording(build_retrieve(adapter, run_config))
-            text = asyncio.run(
-                ask_multi_agent(
+        async def run(question: str) -> dict[str, Any]:
+            async with open_retrieve(run_config, adapter) as retrieve:
+                record, found = _recording(retrieve)
+                text = await ask_multi_agent(
                     question,
                     build_client(run_config),  # its async client belongs to one event loop
-                    retrieve,
+                    record,
                     run_config.llm.prompt,
                     run_config.llm.temperature,
                     max_queries=run_config.agent.max_queries,
                     max_tokens=output_limit(run_config),
                 )
-            )
             return _result(text, found)
+
+        def answer(question: str) -> dict[str, Any]:
+            return asyncio.run(run(question))
 
         return answer
 

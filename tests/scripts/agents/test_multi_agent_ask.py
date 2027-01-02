@@ -1,5 +1,8 @@
+from contextlib import asynccontextmanager
+
 import pytest
 
+from eai.agents import common
 from eai.agents.common import AgentError
 from eai.scripts.agents import multi_agent_ask
 from eai.settings import AppConfig
@@ -25,7 +28,7 @@ def patch(monkeypatch, adapter, outcome="answer"):
     monkeypatch.setattr(connect, "get_embedding_provider_from_config", lambda config: None)
     monkeypatch.setattr(connect, "get_adapter_from_config", lambda *args, **kwargs: adapter)
     monkeypatch.setattr(multi_agent_ask, "build_client", lambda config: None)
-    monkeypatch.setattr(multi_agent_ask, "build_retrieve", lambda adapter, config: None)
+    monkeypatch.setattr(common, "build_retrieve", lambda adapter, config: None)
     monkeypatch.setattr(multi_agent_ask, "ask_multi_agent", ask)
 
 
@@ -67,3 +70,22 @@ def test_the_output_limit_is_passed_on(monkeypatch, provider, limit):
     multi_agent_ask.main(["--question", "q"])
 
     assert seen["max_tokens"] == limit
+
+
+def test_through_mcp_no_database_is_connected(monkeypatch, capsys):
+    patch(monkeypatch, Adapter(ValueError("must not connect")))
+    config = AppConfig.model_validate({"agent": {"retrieval": "mcp"}})
+    monkeypatch.setattr(multi_agent_ask.AppConfig, "load", lambda: config)
+    opened = []
+
+    @asynccontextmanager
+    async def open_retrieve(config, adapter):
+        opened.append(adapter)
+        yield None
+
+    monkeypatch.setattr(multi_agent_ask, "open_retrieve", open_retrieve)
+
+    multi_agent_ask.main(["--question", "q"])
+
+    assert capsys.readouterr().out == "answer\n"
+    assert opened == [None]

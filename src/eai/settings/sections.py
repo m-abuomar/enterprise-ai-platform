@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -71,6 +72,8 @@ class PromptConfig(BaseModel):
 DEFAULT_MAX_TOKENS = 512
 # Seconds one model call may take: llm.timeout, and every model client built without one.
 DEFAULT_MODEL_TIMEOUT = 120
+# Seconds one request to the MCP server may take: agent.mcp_timeout.
+DEFAULT_MCP_TIMEOUT = 120
 
 
 class LLMConfig(BaseModel):
@@ -95,6 +98,11 @@ class AgentConfig(BaseModel):
     max_tool_rounds: int = Field(default=3, ge=2)
     # Searches per question of the multi-agent graph: the question and the planner's queries.
     max_queries: int = Field(default=3, ge=1, le=3)
+    # Where the multi-agent graph gets its passages: the project's search, or the MCP `search` tool.
+    retrieval: Literal["direct", "mcp"] = "direct"
+    mcp_url: str = "http://127.0.0.1:3001/mcp"  # used when retrieval is "mcp"
+    # Seconds for each request; the server's first search also waits for its set-up.
+    mcp_timeout: int = Field(default=DEFAULT_MCP_TIMEOUT, gt=0)
 
 
 class RetrievalMode(str, Enum):

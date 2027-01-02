@@ -502,7 +502,14 @@ make multi-agent-ask QUESTION="Git commands leave files owned by root"
 
 It uses the same provider, model and retrieval settings as `make agent-ask`, with two model calls
 per question. `agent.max_queries` in `config.yml` limits the searches, the question included
-(1 to 3); at 1 the planner makes no model call. An
+(1 to 3); at 1 the planner makes no model call.
+
+`agent.retrieval: mcp` in `config.yml` takes the passages from the MCP server's `search` tool at
+`agent.mcp_url` instead of searching directly (`direct`, the default), waiting up to
+`agent.mcp_timeout` seconds for each request. Start the server first, in a
+second terminal: `make mcp-server MCP_TRANSPORT=streamable-http`. `search` is plain vector search,
+so `retrieval.mode` and the reranker do not apply. It works with the local stack only; the VM is
+not wired up yet. An
 invalid plan, a failed model request or search, no passages, an empty
 answer or one that only names source files end in an error.
 `make rag-eval ARGS="--pipeline graph"` scores its answers on the golden set. The design and the
